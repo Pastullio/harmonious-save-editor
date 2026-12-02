@@ -1,9 +1,9 @@
 {
-  "version": "2026.11.25.1842",
-  "date": "2026-11-25",
-  "size": 15363584,
-  "sha256": "b50f74958d1a9e2fb844626708e755bb8076db67292f8a31073a505839fd6b28",
-  "notes": "Exosuit is now called Traveller, and the picture-card page that was Traveller is now Holograms\nThat sidebar group now runs Traveller, Starships, Multi-tools, Freighter, Exocraft, Companions, Holograms (a sidebar you rearranged yourself keeps your order)\nLiveLink add-on 1.34.1 uses the new page names: get it again from DryDock and install it over the old one",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.11.25.1842/HarmoniousSaveEditor.exe",
+  "version": "2026.12.02.1333",
+  "date": "2026-12-02",
+  "size": 15364096,
+  "sha256": "2165861c03391f2301f6cdf0f9835ee0d57308e3cbe2af7b33ccc57ad7454c58",
+  "notes": "Moving, swapping or deleting an item in an inventory no longer sends the page back to the top.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.02.1333/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
