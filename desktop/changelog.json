@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.02.1441",
+  "date": "2026-12-02",
+  "notes": [
+   "Multi-tools: Choose parts no longer offers Test in the game… (the game ignores parts written into the save; it builds standard multi-tools from the seed)."
+  ]
+ },
+ {
   "version": "2026.12.02.1435",
   "date": "2026-12-02",
   "notes": [
