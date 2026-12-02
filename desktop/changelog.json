@@ -1,5 +1,15 @@
 [
  {
+  "version": "2026.12.02.1435",
+  "date": "2026-12-02",
+  "notes": [
+   "Moving an item in an inventory no longer sends the page back to the top.",
+   "Multi-tools: Choose parts can now record the parts the game really shows for a seed, to help work out how the game picks them.",
+   "Multi-tools: Test in the game… makes two test copies that try to tell the game the parts you chose.",
+   "Build a weapon can fill your empty slots with test seeds (Help work out the parts rule)."
+  ]
+ },
+ {
   "version": "2026.12.02.1333",
   "date": "2026-12-02",
   "notes": [

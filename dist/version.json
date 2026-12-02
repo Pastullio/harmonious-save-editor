@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.02.1333",
+  "version": "2026.12.02.1435",
   "date": "2026-12-02",
-  "size": 15364096,
-  "sha256": "2165861c03391f2301f6cdf0f9835ee0d57308e3cbe2af7b33ccc57ad7454c58",
-  "notes": "Moving, swapping or deleting an item in an inventory no longer sends the page back to the top.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.02.1333/HarmoniousSaveEditor.exe",
+  "size": 15371776,
+  "sha256": "3b6b3a1d5eff9ec0011a6aafaad1dd9bc20422ac743d23c5c8a19573cbbdfc6b",
+  "notes": "Moving an item in an inventory no longer sends the page back to the top.\nMulti-tools: Choose parts can now record the parts the game really shows for a seed, to help work out how the game picks them.\nMulti-tools: Test in the game… makes two test copies that try to tell the game the parts you chose.\nBuild a weapon can fill your empty slots with test seeds (Help work out the parts rule).",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.02.1435/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

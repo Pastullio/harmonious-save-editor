@@ -4414,6 +4414,9 @@ async function partsDialog(it, onSaved) {
   try { tree = await (await api('/api/model/parts?scene=' + encodeURIComponent(it.scene))).json(); }
   catch (e) { toast("This model's parts couldn't be read: " + e.message, true); return; }
   const picks = { ...(await partsOf(it.key)) };
+  // a standard multi-tool (not a staff, which keeps its parts in the save): its examples and the parts test
+  const seedLab = it.kind === 'tool' && it.seed && !/STAFF/i.test(it.scene || '');
+  let checked = seedLab && !!toolSeedLog().find((x) => x.seed === it.seed && x.scene === it.scene);
   // the groups that apply under the current choices (one-option groups need no choice)
   // a group name can repeat at different depths, so a pick holds one choice per depth joined with '|' (pickFor in models.go)
   const mine = (v, ids) => String(v || '').split('|').find((x) => ids.includes(x));
@@ -4437,7 +4440,8 @@ async function partsDialog(it, onSaved) {
       <div class="parts-list">${rows.length ? rows.map((row) => `<div class="parts-group" data-depth="${Math.min(row.depth, 4)}"><span class="pg-name">${esc(row.label)}${row.crumb ? ` <span class="dim">on ${esc(row.crumb.toLowerCase())}</span>` : ''}</span>
         <div class="parts-tiles">${row.ids.map((id) => `<button type="button" class="part-tile${id === row.cur ? ' on' : ''}" data-g="${esc(row.g.group)}" data-o="${esc(id)}" title="${esc(row.label + ': ' + optLabel(id))}">${/^(null|empty)$/i.test(id) ? '<span class="none">∅</span>' : `<canvas width="128" height="128" data-thumb="${esc(thumbUrl(row, id))}"></canvas>`}<span>${esc(optLabel(id))}</span></button>`).join('')}</div></div>`).join('')
         : '<p class="dim">This model has no parts to choose; it always looks the same.</p>'}</div></div>
-      <p class="dim small-print" data-keep>This sets DryDock's picture only; it doesn't change the model in the game. The game picks these from the seed with code that isn't in its files, so match them to yours by eye.</p>`;
+      ${seedLab ? `<label class="check parts-checked"><input type="checkbox" id="partsChecked"${checked ? ' checked' : ''}> I looked in the game: these are the parts this seed gives <span class="dim">(kept as an example for working out the game's rule)</span></label>` : ''}
+      <p class="dim small-print" data-keep>This sets DryDock's picture only; it doesn't change the model in the game. The game picks these from the seed with code that isn't in its files, so match them to yours by eye.${seedLab ? ' Test in the game makes two copies that try to tell the game these parts.' : ''}</p>`;
   };
   let angle = it.kind === 'tool' ? -1.25 : -.95, raf = 0, mesh = null, alive = true;
   const tint = (CLASS_TINT[it.cls] || [79, 193, 176]).join(',');
@@ -4465,6 +4469,7 @@ async function partsDialog(it, onSaved) {
   };
   const refresh = async () => { mesh = await fetchMesh(modelUrl(it.scene, it.seed, picks, 1)); };
   const wire = () => {
+    const ck = $('#partsChecked'); if (ck) ck.onchange = () => { checked = ck.checked; };
     $('#dlgBody').querySelectorAll('.part-tile').forEach((b) => b.onclick = async () => {
       const ids = [...b.parentNode.querySelectorAll('.part-tile')].map((x) => x.dataset.o);
       picks[b.dataset.g] = merge(picks[b.dataset.g], ids, b.dataset.o);
@@ -4475,14 +4480,63 @@ async function partsDialog(it, onSaved) {
     });
   };
   await refresh();
-  const done = dialog('Parts of ' + it.name, body(), [['Cancel', false, 'ghost'], ['Use the seed\'s guess', 'reset', 'ghost'], ['Save parts', true, 'primary']]);
+  const done = dialog('Parts of ' + it.name, body(), [['Cancel', false, 'ghost'], ['Use the seed\'s guess', 'reset', 'ghost'], ...(seedLab ? [['Test in the game…', 'test', 'ghost']] : []), ['Save parts', true, 'primary']]);
   $('#dlg').classList.add('wide'); wire(); thumbs(); raf = requestAnimationFrame(draw);
   const res = await done; alive = false; cancelAnimationFrame(raf); $('#dlg').classList.remove('wide');
   if (!res) return;
-  if (res === 'reset') { try { await IDB.del('parts:' + it.key); } catch (_) {} }
-  else { const all = {}; for (const { g, ids, cur } of visible(tree.groups)) all[g.group] = merge(all[g.group], ids, cur); try { await IDB.put('parts:' + it.key, all); } catch (_) {} }
+  if (res === 'test') { partsTest(it, visible(tree.groups), picks); return; }
+  if (res === 'reset') { try { await IDB.del('parts:' + it.key); } catch (_) {} toolSeedRecord(it, null); }
+  else { const all = {}; for (const { g, ids, cur } of visible(tree.groups)) all[g.group] = merge(all[g.group], ids, cur); try { await IDB.put('parts:' + it.key, all); } catch (_) {} if (seedLab) toolSeedRecord(it, checked ? all : null); }
   it.modelTried = false; it.model = null; it.still = null; COVER_MEM.model.delete(it.key); COVER_MEM.still.delete(it.key); await loadModel(it);
   toast('Parts saved for ' + it.name); onSaved && onSaved();
+}
+// ---- Working out how the game turns a multi-tool's seed into parts (owner 2026-12-02: "How do we make it so that
+// choosing parts actually creates the weapon?"). A standard multi-tool's save holds only its seed; the game picks the
+// parts from it with code that isn't in its files, and the customisation table has no groups for these tools (only
+// staffs, ships, exocraft…). Two ways in. (1) Examples: seeds whose parts the owner checked in the game, kept in
+// localStorage hse-tool-seeds and sent in the developer zip, to search for the rule (and, later, offer the nearest
+// known seed). (2) The parts test: two copies with a new seed whose DescriptorGroups name the chosen parts, as part IDs
+// (^_MULTITOOL_NORMAL) and as node names (^_MultiTool_Normal). The game reads DescriptorGroups on standard tools (a
+// staff's leftover groups gave three seeds the starter look), so in the game: the chosen parts = it works; the starter
+// multi-tool = unknown groups; some other weapon = it ignores them.
+function toolSeedLog() { try { const v = JSON.parse(localStorage.getItem('hse-tool-seeds') || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
+function toolSeedRecord(it, picks) {
+  const log = toolSeedLog().filter((x) => !(x.seed === it.seed && x.scene === it.scene));
+  if (picks) log.push({ seed: it.seed, scene: it.scene, name: it.name, picks, at: new Date().toISOString() });
+  try { localStorage.setItem('hse-tool-seeds', JSON.stringify(log)); } catch (_) {}
+}
+const partIds = (rows, names) => rows.map((r) => { const n = r.g.group + '_' + r.cur; return '^' + (names ? n : n.toUpperCase()); });
+function descriptorReady(ent) {
+  // a customisation block to write into: the tool's own, else an empty one shaped like another tool's
+  let cd = g(ent, 'CustomisationData');
+  if (cd instanceof Map && kOf(cd, 'DescriptorGroups') != null) return cd;
+  const like = (g(ps(), 'Multitools') || []).map((x) => g(x, 'CustomisationData')).find((x) => x instanceof Map && kOf(x, 'DescriptorGroups') != null);
+  if (!like) return null;
+  cd = cloneJSON(like); set(cd, 'DescriptorGroups', []); if (kOf(cd, 'Colours') != null) set(cd, 'Colours', []);
+  set(ent, 'CustomisationData', cd); return cd;
+}
+async function partsTest(it, rows, picks) {
+  const list = g(ps(), 'Multitools') || [], used = new Set(tools().map((x) => x.i)), free = list.map((s, i) => i).filter((i) => !used.has(i));
+  if (!rows.length) { toast('This model has no parts to choose.', true); return; }
+  if (!free.length) { toast(`The test needs an empty multi-tool slot; all ${list.length} are in use. Delete one first.`, true); return; }
+  const n = Math.min(2, free.length), src = list[it.i], cls = str(g(src, 'Store', 'Class', 'InventoryClass')) || 'C';
+  const ok = await dialog('Test these parts in the game?', `<p>This adds ${n === 2 ? 'two copies' : 'a copy'} of ${esc(it.name)} with a new seed, telling the game to use the parts you picked${n === 2 ? ' (each copy spells the parts its own way)' : ''}. Your other multi-tools aren't changed.</p>
+    <p>Then press Save to game, load the save and look at <b>Parts test A</b>${n === 2 ? ' and <b>Parts test B</b>' : ''}:</p>
+    <ul><li>It has the parts you picked: it works, and Choose parts can make real weapons.</li><li>It looks like the starter multi-tool: the game didn't know the parts.</li><li>It's some other weapon: the game ignores them.</li></ul>
+    <p>A screenshot of each to the developer settles it. Delete the copies afterwards.</p>`, [['Cancel', false, 'ghost'], ['Make the test', true, 'primary']]);
+  if (!ok) return;
+  const made = [];
+  for (let k = 0; k < n; k++) {
+    const name = 'Parts test ' + 'AB'[k], seed = randomSeed();
+    const slot = addSharedTool({ name, scene: it.scene, seed, cls, legacy: g(src, 'UseLegacyColours') === true, picks: { ...picks } }, it.i);
+    if (slot < 0) break;
+    const cd = descriptorReady(list[slot]);
+    if (!cd) { toast('This save\'s multi-tools have no customisation data, so the test can\'t be written.', true); break; }
+    set(cd, 'DescriptorGroups', partIds(rows, k === 1)); made.push(slot + 1);
+  }
+  if (!made.length) return;
+  markDirty(); S.sel = null; renderSide(); render();
+  toast(`Made ${made.length === 2 ? 'Parts test A and B' : 'Parts test A'} in slot ${made.join(' and ')}. Press Save to game, then look at them in the game.`);
 }
 function paintCover(canvas, it, angle) {
   const W = canvas.width, ctx = canvas.getContext('2d'), tint = (CLASS_TINT[it.cls] || [79, 193, 176]).join(',');
@@ -7372,7 +7426,10 @@ async function addToolDialog() {
           <div class="sb-add"><label class="field"><span>Name</span><input class="input" id="bwName" maxlength="42" value="Multi-tool"></label>
             <label class="field"><span>Class</span><select class="input" id="bwCls">${['S', 'A', 'B', 'C'].map((c) => `<option>${c}</option>`).join('')}</select></label>
             <label class="field"><span>Technology and size copied from</span><select class="input" id="bwDonor">${donorsPlain}</select></label></div>
-          <div class="toolbar"><button class="btn primary" type="button" id="bwAdd"${full || !have.length ? ' disabled' : ''}>Add to my save</button>${APP ? '<button class="btn ghost" type="button" data-sample>Save multi-tool files for the developer</button>' : ''}</div></div></div>
+          <div class="toolbar"><button class="btn primary" type="button" id="bwAdd"${full || !have.length ? ' disabled' : ''}>Add to my save</button>${APP ? '<button class="btn ghost" type="button" data-sample>Save multi-tool files for the developer</button>' : ''}</div>
+          <details class="bw-lab"${foldAttr('seed-lab')}><summary>Help work out the parts rule</summary>
+            <p class="dim">Fills your empty slots with this type on new seeds, named Seed test 1, 2… Load the save in the game, then for each one open Choose parts in DryDock, pick what the game shows, tick "I looked in the game" and save. Send the developer files when you have a few: every example brings real part picking closer.</p>
+            <div class="toolbar"><button class="btn" type="button" id="bwFill"${full || !have.length ? ' disabled' : ''}>Fill ${empty.length} empty slot${empty.length === 1 ? '' : 's'} with test seeds</button><span class="dim">${toolSeedLog().length} example${toolSeedLog().length === 1 ? '' : 's'} so far</span></div></details></div></div>
     </div>`,
     actions: [['Close', null]],
     wire: (body, finish) => {
@@ -7417,6 +7474,13 @@ async function addToolDialog() {
         const slot = addSharedTool({ name, scene: TOOL_MODELS[bw.m][1], seed: bw.seed, cls: $('#bwCls', body).value, legacy: g(list[donor], 'UseLegacyColours') === true, picks: {} }, donor);
         if (slot >= 0) { if (sb) sb.stop(); if (bwView) { bwView.stop(); if (bwView.model) GLTEX.free(bwView.model); } done(slot, name, finish); }
       };
+      $('#bwFill', body).onclick = () => {
+        const donor = +$('#bwDonor', body).value, [label, file] = TOOL_MODELS[bw.m]; let first = -1, n = 0;
+        for (let k = 0; k < empty.length; k++) { const slot = addSharedTool({ name: 'Seed test ' + (k + 1), scene: file, seed: randomSeed(), cls: $('#bwCls', body).value, legacy: g(list[donor], 'UseLegacyColours') === true, picks: {} }, donor); if (slot < 0) break; if (first < 0) first = slot; n++; }
+        if (!n) return; if (sb) sb.stop(); if (bwView) { bwView.stop(); if (bwView.model) GLTEX.free(bwView.model); }
+        finish(null); S.pick.tool = first; S.sel = null; renderSide(); render();
+        toast(`${n} ${label.toLowerCase()} test seed${n === 1 ? '' : 's'} added. Press Save to game, look at each in the game, then record its parts with Choose parts.`);
+      };
       const staffNow = () => { const st = sb.state(); return { ...st, name: $('#sbName', body).value.trim().slice(0, 42) || 'Staff', cls: $('#sbCls', body).value }; };
       $('#sbAdd', body).onclick = () => { const st = staffNow(), slot = addStaff(st, +$('#sbDonor', body).value); if (slot >= 0) { sb.stop(); done(slot, st.name, finish); } };
       $('#sbShare', body).onclick = async () => {
@@ -7459,7 +7523,9 @@ async function toolSample(btn) {
   btn.disabled = true; toast('Collecting the multi-tool files…');
   try {
     const mine = [];
-    for (const it of coverItems().filter((x) => x.kind === 'tool')) mine.push({ slot: it.i, name: it.name, scene: it.scene, seed: it.seed, picks: await partsOf(it.key) });
+    const log = toolSeedLog();
+    for (const it of coverItems().filter((x) => x.kind === 'tool')) { const ex = log.find((x) => x.seed === it.seed && x.scene === it.scene); mine.push({ slot: it.i, name: it.name, scene: it.scene, seed: it.seed, picks: ex ? ex.picks : await partsOf(it.key), checkedInGame: !!ex, descriptorGroups: (g(g(ps(), 'Multitools')[it.i], 'CustomisationData', 'DescriptorGroups') || []).map(str) }); }
+    for (const ex of log) if (!mine.some((m) => m.seed === ex.seed && m.scene === ex.scene)) mine.push({ slot: null, name: ex.name, scene: ex.scene, seed: ex.seed, picks: ex.picks, checkedInGame: true });
     const save = new Map([['Multitools', toPlain(cloneJSON(g(ps(), 'Multitools') || []))], ['ArchivedMultitools', toPlain(cloneJSON(g(ps(), 'ArchivedMultitools') || []))], ['ActiveMultioolIndex', g(ps(), 'ActiveMultioolIndex')], ['CharacterCustomisationData', toPlain(cloneJSON(g(ps(), 'CharacterCustomisationData') || []))]]);
     const r = await api('/api/model/tool/sample', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"tools":' + JSON.stringify(mine) + ',"save":' + C.stringifyJSON(save) + '}' });
     if (!r.ok) throw new Error((await r.text()).trim());
