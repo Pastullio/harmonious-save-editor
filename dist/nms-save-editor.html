@@ -2448,7 +2448,9 @@ function go(section) {
   $('#nav').querySelectorAll('button').forEach((b) => { if (b.dataset.s === section) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   render(); $('#main').scrollTop = 0;
 }
-function render() { const f = PAGES[S.section]; $('#page').innerHTML = ''; f($('#page')); if (S.section === 'overview') dockyardSpot($('#page')); if (NEW_SECTIONS[S.section] && S.section !== 'library') markSeen(S.section); }
+// a redraw of the same page keeps where you had scrolled to (owner 2026-12-02: every move in a cargo grid jumped back to
+// the top); go() still starts a new page at the top
+function render() { const f = PAGES[S.section], m = $('#main'), top = m ? m.scrollTop : 0, wy = window.scrollY; $('#page').innerHTML = ''; f($('#page')); if (m) m.scrollTop = top; if (wy) window.scrollTo(0, wy); if (S.section === 'overview') dockyardSpot($('#page')); if (NEW_SECTIONS[S.section] && S.section !== 'library') markSeen(S.section); }
 
 // ------------------------------------------------------------------ owned things
 const isInv = (v) => v instanceof Map && Array.isArray(g(v, 'Slots')) && Array.isArray(g(v, 'ValidSlotIndices'));
