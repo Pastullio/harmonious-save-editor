@@ -86,6 +86,7 @@ footer a{color:var(--dim)}
 .ddsteps{margin:4px 0 12px;padding-left:20px;color:var(--dim);font-size:15px}
 .ddsteps li{margin:4px 0}
 .ddsteps b{color:var(--ink)}
+.mlink{display:block;margin-top:6px;color:var(--dim);font-size:14.5px}
 .okbox{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;color:var(--dim);margin:10px 0 0}
 .okbox input{margin-top:4px;accent-color:var(--teal)}
 .btn.small{font-size:14px;padding:6px 14px;min-height:36px}
@@ -933,6 +934,7 @@ $('#postBtn').addEventListener('click', async () => {
     st.className = 'status ok';
     st.innerHTML = a.added ? `Your screenshot was added to your card in the gallery. It shows once it's been checked. ${link}.` : a.already ? (a.hidden ? 'This look was posted before and is waiting for a check.' : `This exact look is in the gallery already. ${link}.`)
       : `Posted! ${link}.${a.picture === 'waiting' ? ' Your screenshot shows once it\'s been checked.' : ''}`;
+    if (a.key) st.innerHTML += `<span class="mlink">Your private <a href="manage.html#t=${a.id}&k=${encodeURIComponent(a.key)}">manage link</a> renames, re-pictures or removes it later. Bookmark it and keep it to yourself.</span>`;
   } catch (e) { set(e.message, 'err'); btn.disabled = false; }
 });
 

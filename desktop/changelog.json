@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.06.2152",
+  "date": "2026-12-06",
+  "notes": [
+   "Post to the gallery gives you a private manage link to rename your traveller, change the credit, put up a new picture or remove it; Traveller › Share › Manage my gallery card opens it again."
+  ]
+ },
+ {
   "version": "2026.12.06.2125",
   "date": "2026-12-06",
   "notes": [

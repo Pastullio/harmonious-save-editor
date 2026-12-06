@@ -40,6 +40,9 @@ h1{font-size:30px;margin:0 0 4px;font-weight:600}
 .chip.ok{color:var(--teal);border-color:rgba(63,224,208,.5)}
 .reports{margin:6px 0 0;padding-left:18px;font-size:14px}
 .acts{display:flex;flex-direction:column;gap:6px;min-width:150px}
+.mk{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:-4px 0 12px;padding:12px 14px;border:1px solid var(--accent);border-radius:14px;background:var(--accent-soft)}
+.mk code{flex:1 1 360px;font:13px ui-monospace,Consolas,monospace;overflow-wrap:anywhere;padding:6px 8px;border-radius:8px}
+.mk .dim{flex-basis:100%;font-size:13.5px}
 .empty{color:var(--dim);padding:30px;text-align:center;border:1px dashed var(--edge);border-radius:14px}
 .msg{min-height:22px}
 .msg.err{color:var(--danger)}
@@ -112,6 +115,7 @@ function draw() {
       ${p.pic ? '<button class="btn bad" data-a="unpicture">Remove the picture</button>' : ''}
       ${p.hidden ? '<button class="btn main" data-a="show">Put it back</button>' : '<button class="btn" data-a="hide">Hide</button>'}
       ${p.reporters && !p.hidden ? '<button class="btn" data-a="clear">Clear reports</button>' : ''}
+      <button class="btn" data-a="newkey">Make a manage link</button>
       <button class="btn bad" data-a="delete">Delete</button>
     </div></div>`).join('') : `<div class="empty">Nothing here.</div>`;
   $('#list').querySelectorAll('.row').forEach(async (row) => { const img = $('img', row); if (img) img.src = await picUrl(row.dataset.id); });
@@ -129,6 +133,18 @@ $('#list').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const id = b.closest('.row').dataset.id, p = posts.find((x) => x.id === id);
   if (b.dataset.a === 'delete' && !confirm(`Delete ${p.name} for good?`)) return;
+  if (b.dataset.a === 'newkey') {   // a link to send the traveller's maker; any older link for it stops working
+    if (!confirm(`Make a new manage link for ${p.name}? Any link already given out for it stops working.`)) return;
+    try {
+      const a = await call('POST', { action: 'newkey', id }), url = new URL('manage.html#t=' + id + '&k=' + encodeURIComponent(a.key), location.href).href;
+      const box = document.createElement('div'); box.className = 'mk';
+      box.innerHTML = `<b>Manage link for ${esc(p.name)}</b><code></code><button class="btn" type="button">Copy</button><span class="dim">Send it privately (a Discord DM). Whoever has it can rename, re-picture or remove this traveller.</span>`;
+      box.querySelector('code').textContent = url;
+      box.querySelector('button').onclick = () => navigator.clipboard.writeText(url).then(() => say('Manage link copied.'));
+      b.closest('.row').after(box); say(`New manage link for ${p.name}.`);
+    } catch (err) { say(err.message, true); }
+    return;
+  }
   b.disabled = true;
   try { await call('POST', { action: b.dataset.a, id }); urls.delete(id); await load(); say(`${p.name}: done.`); } catch (err) { say(err.message, true); b.disabled = false; }
 });

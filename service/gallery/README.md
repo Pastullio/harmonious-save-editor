@@ -39,6 +39,10 @@ DryDock posts here too (Traveller › Share › Post to the gallery), with its o
 - With the Discord webhook set, each picture to check arrives in your channel with a link to `/admin.html`. Without it,
   open `/admin.html` now and then. On the gallery the card says "Picture waiting for approval" meanwhile. **Pictures waiting** are screenshots and DryDock pictures nobody sees until you press
   **Show the picture**; until then the card shows the traveller's colours.
+- Manage links: whoever posts a traveller gets a private link (`/manage.html#t=…&k=…`) to rename it, change its "Shared by"
+  credit, put up a new picture (it waits for you again) or remove it. On the website it shows after posting; DryDock shows
+  it and keeps it (Traveller › Share › Manage my gallery card). For a traveller you posted for someone else (like Dre's),
+  press **Make a manage link** on the admin page and send them the link privately; any older link for it stops working.
 - Three reports from different people hide a traveller until you look (**Put it back** clears its reports and keeps it
   up). **Delete** removes it for good.
 - Limits: 6 posts and 20 reports an hour from one place; pictures JPEG/PNG/WebP up to 1.5 MB (the page shrinks
