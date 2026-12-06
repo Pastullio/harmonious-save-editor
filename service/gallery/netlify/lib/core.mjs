@@ -74,7 +74,7 @@ export function readPicture(b64) {
 }
 
 // what anyone may see of a post
-export const publicOf = (p) => ({ id: p.id, name: p.name, code: p.code, parts: p.parts, colours: p.colours, finishes: p.finishes, from: p.from, created: p.created, pic: p.pic === 'ok' ? p.picV || 1 : 0 });
+export const publicOf = (p) => ({ id: p.id, name: p.name, code: p.code, parts: p.parts, colours: p.colours, finishes: p.finishes, from: p.from, created: p.created, pic: p.pic === 'ok' ? p.picV || 1 : 0, waiting: p.pic === 'waiting' });
 export const listed = (p) => !p.hidden;
 export const holdPictures = () => !/^(0|no|off|false)$/i.test(env('HOLD_PICTURES', '1'));
 export const reportsToHide = () => Math.max(1, parseInt(env('REPORTS_TO_HIDE', '3'), 10) || 3);
@@ -92,4 +92,25 @@ export async function readBody(req, max = 2.5 * 1024 * 1024) {
   const t = await req.text();
   if (t.length > max) throw new Error('Too much was sent.');
   try { return JSON.parse(t || '{}'); } catch (_) { throw new Error('That request wasn\'t readable.'); }
+}
+
+// a name as plain text in a Discord message
+export const md = (t) => String(t).replace(/[\\_*~`|>\[\]()#-]/g, '\\$&');
+// Tell the owner something needs a look: a message to a Discord channel of theirs (NOTIFY_DISCORD_WEBHOOK, a webhook URL
+// from Server Settings > Integrations > Webhooks), with the picture attached when there is one. Never holds up or fails
+// the request it came from: 4 seconds at most, errors ignored.
+export async function notify(req, text, pic) {
+  const hook = env('NOTIFY_DISCORD_WEBHOOK');
+  if (!/^https:\/\/(discord\.com|discordapp\.com|canary\.discord\.com)\/api\/webhooks\//.test(hook) && !env('NOTIFY_TEST_HOOK')) return false;
+  const url = env('NOTIFY_TEST_HOOK') || hook, site = new URL(req.url).origin;
+  const payload = { username: 'Traveller gallery', content: text.replace(/@/g, '@\u200b') + `\nReview: ${site}/admin.html`, allowed_mentions: { parse: [] } };
+  const ext = pic ? { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[pic.type] : '';
+  const form = new FormData();
+  if (pic) { payload.embeds = [{ image: { url: 'attachment://picture.' + ext } }]; form.append('files[0]', new Blob([pic.buf], { type: pic.type }), 'picture.' + ext); }
+  form.append('payload_json', JSON.stringify(payload));
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(url, { method: 'POST', body: form, signal: ctl.signal }); clearTimeout(t);
+    return r.ok;
+  } catch (_) { return false; }
 }

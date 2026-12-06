@@ -25,6 +25,10 @@ DryDock posts here too (Traveller › Share › Post to the gallery), with its o
    - `IP_SALT` (optional but good): any random text. Addresses are only ever kept as a hash mixed with it.
    - `HOLD_PICTURES` (optional): `0` to show pictures straight away. By default they wait for you.
    - `REPORTS_TO_HIDE` (optional): how many people must report a traveller before it hides itself (default 3).
+   - `NOTIFY_DISCORD_WEBHOOK` (recommended): a Discord webhook, so you hear about every picture waiting for your
+     approval (the picture comes with the message) and every traveller hidden by reports. In Discord: make a private
+     channel only you (and your moderators) can see, then its gear › Integrations › Webhooks › New Webhook › Copy Webhook
+     URL. Paste that as the value and tick Contains secret values.
    Then Deploys, Trigger deploy.
 3. Netlify Blobs (where posts and pictures are kept) needs nothing set up: it comes with the site.
 4. Your own address: Domain management, Add a domain, if you want one (for example `travellers.yoursite.com`). Tell the
@@ -32,7 +36,8 @@ DryDock posts here too (Traveller › Share › Post to the gallery), with its o
 
 ## Looking after it
 
-- Open `/admin.html` now and then. **Pictures waiting** are screenshots and DryDock pictures nobody sees until you press
+- With the Discord webhook set, each picture to check arrives in your channel with a link to `/admin.html`. Without it,
+  open `/admin.html` now and then. On the gallery the card says "Picture waiting for approval" meanwhile. **Pictures waiting** are screenshots and DryDock pictures nobody sees until you press
   **Show the picture**; until then the card shows the traveller's colours.
 - Three reports from different people hide a traveller until you look (**Put it back** clears its reports and keeps it
   up). **Delete** removes it for good.
