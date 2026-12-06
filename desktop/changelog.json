@@ -1,5 +1,14 @@
 [
  {
+  "version": "2026.12.06.2125",
+  "date": "2026-12-06",
+  "notes": [
+   "Traveller: Export for Blender, Share and Shared travellers lead the card; Make a picture and Get LiveLink sit under it.",
+   "Shared travellers shows the whole traveller gallery (Gallery tab, with a search) beside your own list.",
+   "Post a traveller from your list to the gallery with a Shared by credit."
+  ]
+ },
+ {
   "version": "2026.12.06.2056",
   "date": "2026-12-06",
   "notes": [

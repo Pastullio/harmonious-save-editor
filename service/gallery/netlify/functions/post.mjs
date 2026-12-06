@@ -1,6 +1,6 @@
 // POST /api/post {code, picture?, ok?, from?}: put a traveller in the gallery. Answers {id, key, picture} (key lets the
 // poster remove it later), or {id, already: true} when that exact look is in the gallery already.
-import { store, json, fail, sha, newKey, ipHash, rateOk, readCode, readPicture, holdPictures, putInIndex, readBody, notify, md } from '../lib/core.mjs';
+import { store, json, fail, sha, newKey, ipHash, rateOk, readCode, readPicture, holdPictures, putInIndex, readBody, notify, md, cleanBy } from '../lib/core.mjs';
 
 export default async (req, context) => {
   if (req.method !== 'POST') return fail('Use POST.', 405);
@@ -25,11 +25,11 @@ export default async (req, context) => {
   const who = ipHash(req, context);
   if (!(await rateOk(s, 'post', who, 6))) return fail('That\'s a lot of travellers in one hour. Try again later.', 429);
   const key = newKey();
-  const p = { ...t, id, from: body.from === 'drydock' ? 'drydock' : 'web', created: Date.now(), pic: pic ? (holdPictures() ? 'waiting' : 'ok') : '', picV: 1, hidden: false, reports: [], keyHash: sha(key), who };
+  const p = { ...t, id, by: cleanBy(body.by), from: body.from === 'drydock' ? 'drydock' : 'web', created: Date.now(), pic: pic ? (holdPictures() ? 'waiting' : 'ok') : '', picV: 1, hidden: false, reports: [], keyHash: sha(key), who };
   if (pic) await s.set('img/' + id, pic.buf, { metadata: { type: pic.type } });
   await s.setJSON('posts/' + id, p);
   await putInIndex(s, p);
-  if (p.pic === 'waiting') await notify(req, `🖼️ **${md(p.name)}** was posted ${p.from === 'drydock' ? 'from DryDock' : 'on the website'} with a picture waiting for your approval.`, pic);
+  if (p.pic === 'waiting') await notify(req, `🖼️ **${md(p.name)}**${p.by ? ` (shared by ${md(p.by)})` : ''} was posted ${p.from === 'drydock' ? 'from DryDock' : 'on the website'} with a picture waiting for your approval.`, pic);
   return json({ id, key, picture: p.pic });
 };
 export const config = { path: '/api/post' };

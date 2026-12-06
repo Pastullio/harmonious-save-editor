@@ -164,7 +164,7 @@ function cardHtml(p) {
     <div class="art">${art}<div class="sweep"></div>${p.pic && p.from === 'drydock' ? '<span class="badge drawn">Drawn by DryDock</span>' : ''}${p.waiting ? `<span class="wait">${mine().some((x) => x.id === p.id) ? 'Your picture is waiting for approval' : 'Picture waiting for approval'}</span>` : ''}</div>
     <div class="body">
       <div class="name">${esc(p.name)}</div>
-      <div class="meta">${plural(p.parts, 'part')} · ${plural(p.colours.length, 'colour')} · ${ago(p.created)}</div>
+      <div class="meta">${p.by ? `Shared by ${esc(p.by)} · ` : ''}${plural(p.parts, 'part')} · ${plural(p.colours.length, 'colour')} · ${ago(p.created)}</div>
       <div class="dots">${p.colours.slice(0, 12).map((h) => `<i style="background:${h}"></i>`).join('')}</div>
       <div class="acts"><button class="btn main small" type="button" data-a="copy">Copy code</button>
         <details class="more"><summary class="btn small" aria-label="More for ${esc(p.name)}">⋯</summary><div class="menu">

@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.06.2056",
+  "version": "2026.12.06.2125",
   "date": "2026-12-06",
-  "size": 15389184,
-  "sha256": "69cf5fa319692d0011b35a2c516edc1e2a985e7939eeda077e4a30ce0dc9892d",
-  "notes": "Post to the gallery: when your traveller is already in the gallery as a colour card, DryDock's picture is added to that card.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.2056/HarmoniousSaveEditor.exe",
+  "size": 15403008,
+  "sha256": "2702d326adbe47b804215a9ce1ea91978fbdb44baf91ff482a8ca4754c8cb85c",
+  "notes": "Traveller: Export for Blender, Share and Shared travellers lead the card; Make a picture and Get LiveLink sit under it.\nShared travellers shows the whole traveller gallery (Gallery tab, with a search) beside your own list.\nPost a traveller from your list to the gallery with a Shared by credit.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.2125/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

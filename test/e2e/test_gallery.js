@@ -168,6 +168,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   for (const f of ['save3.hg', 'mf_save3.hg']) fs.copyFileSync(path.join(out, f), path.join(st, f));
   const proc = spawn(path.join(__dirname, '../../dist/hse-linux'), ['-no-window', '-root', aroot, '-port', '48077'], { env: { ...process.env, HOME: path.join(T, 'home'), XDG_CONFIG_HOME: path.join(T, 'cfg'), HSE_BLENDER: '/nonexistent', HSE_GALLERY_URL: SITE } });
   const appUrl = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(appUrl).origin });
   const d = await ctx.newPage(); d.on('pageerror', (e) => errs.push('app: ' + e.message));
   await d.goto(appUrl); await d.waitForSelector('.slot-row'); await d.click('.slot-row'); await d.waitForSelector('#app:not(.hidden)');
   await d.click('nav button[data-s="exosuit"]'); d.evaluate(() => travellerShareCode()).catch(() => {}); await d.waitForSelector('#tsPost');
@@ -181,7 +182,33 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   ok('the gallery has it as DryDock\'s, with the same code DryDock makes', dp && dp.from === 'drydock' && dp.code === myCode);
   await g.goto(link); await g.waitForSelector(`#t-${did[1]}.hl`);
   ok('opening that link highlights it and this browser may remove it', !!(await g.$(`#t-${did[1]} [data-a="remove"]`)) && !/&k=/.test(await g.evaluate(() => location.hash)));
+  // Shared travellers: the gallery is a tab in DryDock; one from there can be kept; one from My list goes up with a credit
+  await d.keyboard.press('Escape'); await d.waitForTimeout(200);
+  await d.evaluate(() => navigator.clipboard.writeText('nothing'));
+  d.evaluate(() => sharedTravellersDialog()).catch(() => {});
+  await d.waitForSelector('#stList .st-gal');
+  const galNames = await d.$$eval('#stList .st-gal b', (l) => l.map((x) => x.textContent));
+  ok('Shared travellers opens on the gallery\'s travellers', (await d.getAttribute('.st-tabs [data-tab="gallery"]', 'aria-pressed')) === 'true' && galNames.includes('Rate3') && galNames.length >= 6);
+  await d.fill('#stFind', 'rate5'); await d.waitForFunction(() => document.querySelectorAll('#stList .st-gal').length === 1);
+  ok('…with a search by name', (await d.textContent('#stList .st-gal b')) === 'Rate5');
+  await d.click('#stList .st-gal'); await d.waitForSelector('#stView [data-st="keep"]');
+  ok('a gallery traveller shows with Add to Blender and Keep in my list', /from the gallery/.test(await d.textContent('#stView')) && await d.isVisible('#stView [data-st="blender"]'));
+  await d.click('#stView [data-st="keep"]'); await d.click('.st-tabs [data-tab="mine"]');
+  ok('Keep puts it in My list', (await d.textContent('#stList')).includes('Rate5') && /\(1\)/.test(await d.textContent('#stCount')));
+  // a friend's code pasted from Discord, posted with a credit
+  const friend = codeFor('Echo', ['HEAD_GEK', 'TORSO_GEK'], [[0.9, 0.8, 0.1, 1]]);
+  await d.fill('#stPaste', 'Echo (Dre\'s Clone) ' + friend); await d.click('#stAdd'); await d.waitForSelector('#stView [data-st="post"]');
+  await d.click('#stView [data-st="post"]'); await d.waitForSelector('#tgBy');
+  await d.fill('#tgBy', '4gotAboutDre'); await d.click('#tgPost'); await d.waitForSelector('#tgNote a');
+  const ep = (await (await api('/api/posts?q=echo')).json()).posts[0];
+  ok('a friend\'s traveller goes up with the credit', ep && ep.name === 'Echo' && ep.by === '4gotAboutDre' && ep.from === 'drydock');
+  await g.goto(SITE + '/gallery.html#t=' + ep.id); await g.waitForSelector(`#t-${ep.id}`);
+  ok('…and the gallery card says who shared it', /Shared by 4gotAboutDre/.test(await g.textContent(`#t-${ep.id} .meta`)));
   proc.kill();
+
+  // the front page leads with DryDock, then the in-browser way
+  await p.goto(SITE + '/'); await p.waitForSelector('.dd.top');
+  ok('the front page puts DryDock first, then "Or do it right here"', await p.evaluate(() => { const dd = document.querySelector('.dd.top'), get = document.querySelector('#getBtn'); return !!(dd.compareDocumentPosition(get) & Node.DOCUMENT_POSITION_FOLLOWING) && /easiest way/i.test(dd.textContent) && /Or do it right here/.test(document.querySelector('.or-here').textContent); }));
 
   // phones
   for (const [pg, url] of [[p, '/'], [g, '/gallery.html'], [a, '/admin.html']]) {
