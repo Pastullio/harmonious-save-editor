@@ -45,12 +45,15 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:
 .card.hl{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 40px -6px rgba(63,224,208,.6)}
 .art{position:relative;aspect-ratio:4/5;background:#050912;overflow:hidden}
 .art img{width:100%;height:100%;object-fit:cover;display:block}
+.art img.whole{object-fit:contain;padding:10px 6px 22px;background:radial-gradient(ellipse 80% 60% at 50% 45%,rgba(167,123,255,.22),transparent 70%)}
 .bands{display:flex;height:100%}
 .bands i{flex:1}
 .art .sweep{position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(11,18,34,.95)),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 5px);pointer-events:none}
 .art .initial{position:absolute;z-index:1;left:14px;bottom:8px;font-size:64px;font-weight:700;line-height:1;color:rgba(255,255,255,.9);text-shadow:0 4px 30px rgba(0,0,0,.6)}
-.badge{position:absolute;top:10px;left:10px;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:rgba(7,11,22,.75);border:1px solid var(--edge);color:var(--ink);backdrop-filter:blur(4px)}
-.badge.dd{border-color:rgba(167,123,255,.6)}
+.badge{position:absolute;right:8px;bottom:8px;z-index:2;font-size:11px;font-weight:600;line-height:1.4;border-radius:99px;padding:1px 8px;background:rgba(7,11,22,.8);border:1px solid var(--edge);color:var(--dim);white-space:nowrap}
+.wait{position:absolute;left:10px;right:10px;top:10px;z-index:2;font-size:13px;font-weight:600;line-height:1.3;text-align:center;border-radius:12px;padding:6px 10px;background:rgba(7,11,22,.82);border:1px solid rgba(255,211,107,.55);color:#ffe3a3;backdrop-filter:blur(4px)}
+.wait::before{content:'⏳ '}
+.badge.drawn{border-color:rgba(167,123,255,.6)}
 .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
 .name{font-size:20px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
 .meta{color:var(--dim);font-size:14px}
@@ -156,9 +159,9 @@ if (focus && hash.get('k')) { keepMine([{ id: focus, key: hash.get('k'), name: '
 let posts = [], next = 0, q = '', busy = false, total = 0;
 function cardHtml(p) {
   const mineK = mine().some((x) => x.id === p.id), cols = p.colours.length ? p.colours : ['#3fe0d0', '#a77bff', '#ff3fa0'];
-  const art = p.pic ? `<img src="api/img?id=${p.id}&v=${p.pic}" alt="${esc(p.name)}" loading="lazy">` : `<div class="bands">${cols.slice(0, 10).map((h) => `<i style="background:${h}"></i>`).join('')}</div><span class="initial" aria-hidden="true">${esc([...p.name][0] || '?')}</span>`;
+  const art = p.pic ? `<img src="api/img?id=${p.id}&v=${p.pic}" alt="${esc(p.name)}" loading="lazy"${p.from === 'drydock' ? ' class="whole"' : ''}>` : `<div class="bands">${cols.slice(0, 10).map((h) => `<i style="background:${h}"></i>`).join('')}</div><span class="initial" aria-hidden="true">${esc([...p.name][0] || '?')}</span>`;
   return `<article class="card${p.id === focus ? ' hl' : ''}" id="t-${p.id}" data-id="${p.id}">
-    <div class="art">${art}<div class="sweep"></div>${p.pic && p.from === 'drydock' ? '<span class="badge dd">Drawn by DryDock</span>' : ''}</div>
+    <div class="art">${art}<div class="sweep"></div>${p.pic && p.from === 'drydock' ? '<span class="badge drawn">Drawn by DryDock</span>' : ''}${p.waiting ? `<span class="wait">${mine().some((x) => x.id === p.id) ? 'Your picture is waiting for approval' : 'Picture waiting for approval'}</span>` : ''}</div>
     <div class="body">
       <div class="name">${esc(p.name)}</div>
       <div class="meta">${plural(p.parts, 'part')} · ${plural(p.colours.length, 'colour')} · ${ago(p.created)}</div>

@@ -23,6 +23,10 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
 
 (async () => {
   globalThis.__HDT_STORE = new Store();
+  // a stand-in for the owner's Discord webhook: what would have been posted
+  const pings = [];
+  const hook = http.createServer(async (req, res) => { const chunks = []; for await (const c of req) chunks.push(c); pings.push(Buffer.concat(chunks).toString('latin1')); res.writeHead(204); res.end(); });
+  await new Promise((r) => hook.listen(0, '127.0.0.1', r)); process.env.NOTIFY_TEST_HOOK = 'http://127.0.0.1:' + hook.address().port;
   process.env.ADMIN_TOKEN = ADMIN; delete process.env.HOLD_PICTURES;
   const fns = {}; for (const n of ['post', 'posts', 'img', 'report', 'remove', 'admin']) fns['/api/' + n] = (await import(path.join(FN, n + '.mjs'))).default;
   const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript' };
@@ -79,6 +83,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   ok('this browser keeps the key to remove it', mine.length === 1 && mine[0].key && mine[0].name === 'Traveller');
   const id = mine[0].id, stored = await globalThis.__HDT_STORE.get('posts/' + id, { type: 'json' });
   ok('the screenshot was shrunk to WebP (no photo data kept)', (await globalThis.__HDT_STORE.getWithMetadata('img/' + id, { type: 'arrayBuffer' })).metadata.type === 'image/webp' && stored.pic === 'waiting' && !JSON.stringify(stored).includes('10.0.0.1'));
+  ok('the owner gets a Discord message with the picture to approve', pings.length === 1 && /was posted on the website with a picture waiting for your approval/.test(pings[0]) && /admin\.html/.test(pings[0]) && /filename="picture\.webp"/.test(pings[0]) && /RIFF/.test(pings[0]));
   const again = await (await api('/api/post', { code: myCode })).json();
   ok('the same look again is "already in the gallery"', again.already === true && again.id === id && !again.key);
   ok('a waiting picture isn\'t shown to anyone', (await api('/api/img?id=' + id)).status === 404);
@@ -87,6 +92,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   const g = await ctx.newPage(); g.on('pageerror', (e) => errs.push(e.message)); g.on('dialog', (d) => d.accept());
   await g.goto(SITE + '/gallery.html#t=' + id); await g.waitForSelector('.card');
   ok('Show more is hidden when everything is shown', await g.isHidden('#more'));
+  ok('the card says the picture is waiting, as the poster\'s own', /Your picture is waiting for approval/.test(await g.textContent(`#t-${id} .wait`)));
   ok('the gallery shows the traveller as a colour card until the picture is checked', await g.isVisible(`#t-${id}.hl .bands`) && (await g.textContent('#count')) === '1 traveller');
   await g.click(`#t-${id} [data-a="copy"]`); await g.waitForTimeout(150);
   ok('Copy code copies the code and says where to paste it', (await g.evaluate(() => navigator.clipboard.readText())) === myCode && /Shared travellers/.test(await g.textContent('#toast')));
@@ -101,13 +107,14 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   await a.click('.row [data-a="approve"]'); await a.waitForFunction(() => /done/.test(document.querySelector('#msg').textContent));
   ok('approved: the picture is public now', (await api('/api/img?id=' + id)).status === 200);
   await g.reload(); await g.waitForFunction((i) => { const im = document.querySelector(`#t-${i} img`); return im && im.complete && im.naturalWidth > 0; }, id);
-  ok('the gallery shows the screenshot', true);
+  ok('the gallery shows the screenshot, and the waiting note is gone', !(await g.$(`#t-${id} .wait`)));
 
   // reports: three people hide it; the owner puts it back and further reports don't hide it again
   for (const ip of ['1.1.1.1', '2.2.2.2']) await api('/api/report', { id, reason: 'name' }, ip);
   await api('/api/report', { id, reason: 'name' }, '2.2.2.2');   // the same person twice counts once
   ok('two reports leave it up', (await (await api('/api/posts')).json()).total === 1);
   await g.click(`#t-${id} summary`); await g.click(`#t-${id} [data-a="report"]`); await g.check('#rep input[value="picture"]'); await g.fill('#repNote', 'not ok'); await g.click('#repSend'); await g.waitForTimeout(250);
+  ok('hiding by reports tells the owner too', pings.some((x) => /reported 3 times and is hidden/.test(x)));
   ok('the third report (from the page) hides it', /Thanks/.test(await g.textContent('#toast')) && (await (await api('/api/posts')).json()).total === 0);
   await a.click('#tabs [data-v="hidden"]'); await a.click('#out'); await a.fill('#tok', ADMIN); await a.click('#login button[type=submit]'); await a.waitForSelector('#main:not([hidden])');
   await a.click('#tabs [data-v="hidden"]');
@@ -130,10 +137,16 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   const first = await (await api('/api/post', { code: cc }, '6.6.6.6')).json();
   const add = await (await api('/api/post', { code: cc, picture: tiny, ok: true, from: 'drydock' }, '6.6.6.7')).json();
   const ap = await globalThis.__HDT_STORE.get('posts/' + first.id, { type: 'json' });
+  ok('…and that tells the owner too', pings.some((x) => /A picture for \*\*Later\*\* is waiting for your approval \(added from DryDock\)/.test(x)));
   ok('a picture for a card without one is added, waiting for a check', add.added === true && add.picture === 'waiting' && ap.pic === 'waiting' && ap.from === 'drydock');
   const again2 = await (await api('/api/post', { code: cc, picture: tiny, ok: true }, '6.6.6.8')).json();
   ok('…but never replaces one already there', again2.already === true && !again2.added);
   ok('a picture still needs the box ticked when added', (await api('/api/post', { code: codeFor('Later2', ['HEAD_GEK']), picture: tiny }, '6.6.6.9')).status === 400);
+  await api('/api/admin', { action: 'approve', id: first.id }, '1.1.1.1', { authorization: 'Bearer ' + ADMIN });
+  await g.goto(SITE + '/gallery.html#t=' + first.id); await g.waitForFunction((i) => { const im = document.querySelector(`#t-${i} img`); return im && im.complete && im.naturalWidth > 0; }, first.id);
+  const badge = await g.evaluate((i) => { const a = document.querySelector(`#t-${i} .art`).getBoundingClientRect(), b = document.querySelector(`#t-${i} .badge`).getBoundingClientRect(); return { below: b.top > a.top + a.height * 0.8, small: b.height < 24 && b.width < a.width * 0.75, whole: getComputedStyle(document.querySelector(`#t-${i} img`)).objectFit === 'contain' }; }, first.id);
+  ok('Drawn by DryDock is a small tag in the bottom corner, and the picture shows whole', badge.below && badge.small && badge.whole);
+  await (await g.$(`#t-${first.id}`)).screenshot({ path: path.join(out, 'drydock-card.png') });
   await api('/api/admin', { action: 'delete', id: first.id }, '1.1.1.1', { authorization: 'Bearer ' + ADMIN });
   ok('removing someone else\'s post is refused', (await api('/api/remove', { id, key: 'guess' })).status === 403);
   ok('admin pictures need the key', (await api('/api/admin?img=' + id)).status === 401);
@@ -179,5 +192,5 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   await g.setViewportSize({ width: 1280, height: 900 }); await g.goto(SITE + '/gallery.html'); await g.waitForSelector('.card'); await g.screenshot({ path: path.join(out, 'gallery.png') });
   await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(SITE + '/'); await p.screenshot({ path: path.join(out, 'front.png'), fullPage: true });
   ok('no page errors', errs.length === 0); if (errs.length) console.log(errs);
-  await b.close(); server.close(); console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS'); process.exit(fails.length ? 1 : 0);
+  await b.close(); server.close(); hook.close(); console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS'); process.exit(fails.length ? 1 : 0);
 })();
