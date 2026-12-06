@@ -15,7 +15,7 @@ Pose your traveller in Blender, make pictures and 3D prints. Formerly Harmonious
 </tr>
 </table>
 
-<p align="center"><a href="https://discord.gg/3PfZfPYDn">Join the Discord</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/Harmonious-Save-Editor-Guide.html">User guide</a> · <a href="docs/FEATURES.md">Every feature</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases">All releases</a> · <a href="https://www.patreon.com/pastullio">Patreon</a></p>
+<p align="center"><a href="https://discord.gg/3PfZfPYDn">Join the Discord</a> · <a href="https://claude.ai/artifact/F1hfbgjoUG6A6oKYZSzzf2">Get your traveller's share code (no download)</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/Harmonious-Save-Editor-Guide.html">User guide</a> · <a href="docs/FEATURES.md">Every feature</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases">All releases</a> · <a href="https://www.patreon.com/pastullio">Patreon</a></p>
 
 > [!IMPORTANT]
 > Every save is backed up before it's replaced, and nothing is uploaded anywhere. Item names, icons and 3D models come from your own copy of the game. Close No Man's Sky before you save.

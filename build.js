@@ -54,3 +54,17 @@ fs.writeFileSync(path.join(__dirname, 'dist/Harmonious Save Editor Guide.html'),
 fs.writeFileSync(path.join(__dirname, 'desktop/guide.html'), guide);
 console.log('built the guide', (guide.length / 1024).toFixed(0) + ' KB,', shotsUsed.size, 'screenshots');
 console.log('built dist/nms-save-editor.html', (html.length / 1024).toFixed(0) + ' KB', 'mapping keys', Object.keys(save).length, 'libMBIN', mb.libMBIN_version);
+
+// The traveller share-code page (owner 2026-12-06): anyone gets their traveller's code from a save in the browser,
+// without DryDock or Discord. Same codec and the same code as DryDock's Traveller › Share; only the keys it reads.
+{
+  const want = ['BaseContext', 'ExpeditionContext', 'ActiveContext', 'PlayerStateData', 'CharacterCustomisationData', 'CustomData', 'DescriptorGroups', 'Colours', 'Palette', 'ColourAlt', 'Colour', 'TextureOptions', 'TextureOptionGroupName', 'TextureOptionName', 'PersistentPlayerBases', 'Owner', 'USN'];
+  const keys = {};
+  for (const [o, n] of Object.entries(save)) if (want.includes(n) && !(n in keys)) keys[n] = o;
+  const missing = want.filter((n) => !(n in keys));
+  if (missing.length) throw new Error('traveller code page: no obfuscated key for ' + missing.join(', '));
+  const page = fs.readFileSync(path.join(__dirname, 'src/travcode.html'), 'utf8')
+    .replace('@@LOGO@@', () => logo).replace('/*@@CODEC@@*/', () => codec).replace('/*@@KEYS@@*/{}', () => JSON.stringify(keys));
+  fs.writeFileSync(path.join(__dirname, 'dist/traveller-code.html'), page);
+  console.log('built dist/traveller-code.html', (page.length / 1024).toFixed(0) + ' KB');
+}
