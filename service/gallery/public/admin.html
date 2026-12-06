@@ -6,9 +6,11 @@
 <meta name="robots" content="noindex">
 <title>Gallery Admin</title>
 <link rel="icon" href="logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="theme.js"></script>
 <style>
 /* the owner's page: pictures waiting, reports, everything. Plain and dense; same colours as the gallery. */
-:root{color-scheme:dark;--bg:#070b16;--panel:#0f1628;--edge:rgba(126,232,255,.18);--ink:#eef4ff;--dim:#a9b6cc;--teal:#3fe0d0;--violet:#a77bff;--mag:#ff3fa0;--warn:#ffb86b;--bad:#ff8aa8}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Jost,"Segoe UI",system-ui,sans-serif;padding:24px max(4vw,16px) 40px}
@@ -18,7 +20,7 @@ h1{font-size:30px;margin:0 0 4px;font-weight:600}
 .btn{font:inherit;font-weight:600;font-size:14px;border-radius:99px;padding:6px 14px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);background:rgba(255,255,255,.04);min-height:36px}
 .btn:hover{border-color:var(--teal)}
 .btn.main{background:var(--teal);border-color:var(--teal);color:#04201c}
-.btn.bad{color:var(--bad);border-color:rgba(255,138,168,.4)}
+.btn.bad{color:var(--danger);border-color:rgba(255,138,168,.4)}
 .login{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
 .login input{flex:1 1 280px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:8px 12px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
@@ -27,25 +29,28 @@ h1{font-size:30px;margin:0 0 4px;font-weight:600}
 .tabs b{font-weight:700}
 .row{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:16px;align-items:start;background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px;margin-bottom:10px}
 .row.hidden{border-color:rgba(255,138,168,.45)}
-.thumb{width:120px;aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:#050912;display:flex}
+.thumb{width:120px;aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:var(--stage);display:flex}
 .thumb img{width:100%;height:100%;object-fit:cover}
 .thumb i{flex:1}
 .name{font-size:19px;font-weight:600;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .chip{font-size:12.5px;border-radius:99px;padding:1px 9px;border:1px solid var(--edge);color:var(--dim)}
 .chip.warn{color:var(--warn);border-color:rgba(255,184,107,.5)}
-.chip.bad{color:var(--bad);border-color:rgba(255,138,168,.5)}
+.chip.bad{color:var(--danger);border-color:rgba(255,138,168,.5)}
 .chip.ok{color:var(--teal);border-color:rgba(63,224,208,.5)}
 .reports{margin:6px 0 0;padding-left:18px;font-size:14px}
 .acts{display:flex;flex-direction:column;gap:6px;min-width:150px}
 .empty{color:var(--dim);padding:30px;text-align:center;border:1px dashed var(--edge);border-radius:14px}
 .msg{min-height:22px}
-.msg.err{color:var(--bad)}
+.msg.err{color:var(--danger)}
 @media(max-width:640px){.row{grid-template-columns:90px minmax(0,1fr)}.thumb{width:90px}.acts{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}}
 </style>
+<link rel="stylesheet" href="theme.css">
+<style>:root{--warn:#b86e12}:root[data-theme=dark]{--warn:#ffb86b}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--warn:#ffb86b}}.chip.ok{color:var(--ok)!important}.chip.bad{color:var(--danger)!important}.btn.bad{color:var(--danger)!important}.row.hidden{border-color:var(--danger)!important}.top{display:flex;justify-content:flex-end;margin:-8px 0 4px}</style>
 </head>
 <body>
 <div class="wrap">
+  <nav class="top" aria-label="Site"><button class="theme" type="button" aria-label="Dark mode"></button></nav>
   <h1>Gallery admin</h1>
   <p class="dim" style="margin:0">Pictures waiting for a check, reported travellers and everything else. <a href="gallery.html" style="color:var(--teal)">Open the gallery</a></p>
   <form class="login" id="login">

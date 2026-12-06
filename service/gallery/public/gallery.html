@@ -6,12 +6,12 @@
 <title>Traveller Gallery · Harmonious DryDock</title>
 <meta name="description" content="No Man's Sky travellers shared by players. Copy a code and add the traveller in Harmonious DryDock.">
 <link rel="icon" href="logo.webp">
+<script src="theme.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* the gallery: same look as the front page (deep space, ice ink, DryDock's teal/violet/magenta, Jost).
+/* the gallery: DryDock's own look (theme.css, light and dark), Jost.
    Cards are 4:5 like a portrait: the screenshot, or the traveller's colours as bands. */
-:root{color-scheme:dark;--bg:#070b16;--panel:#0f1628;--edge:rgba(126,232,255,.18);--ink:#eef4ff;--dim:#a9b6cc;--teal:#3fe0d0;--violet:#a77bff;--mag:#ff3fa0}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{background:var(--bg)}
@@ -29,7 +29,7 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:
 .search{flex:1 1 260px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:99px;padding:10px 18px;min-height:44px}
 .search:focus{outline:2px solid var(--teal);outline-offset:2px}
 .count{color:var(--dim);font-size:15px}
-.btn{font:inherit;font-weight:600;font-size:15px;border-radius:99px;padding:9px 18px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);background:rgba(255,255,255,.04);min-height:42px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn{font:inherit;font-weight:600;font-size:15px;border-radius:99px;padding:9px 18px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);background:var(--field);min-height:42px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.main{background:linear-gradient(90deg,var(--violet),var(--mag));border-color:transparent;color:#fff}
 .btn:hover{border-color:var(--teal)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -37,50 +37,50 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:
 .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 22px}
 .how div{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px 16px;font-size:15px;color:var(--dim)}
 .how b{color:var(--ink);display:block;font-weight:600}
-.how i{font-style:normal;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--teal);color:#04201c;font-weight:700;font-size:13px;margin-right:6px}
+.how i{font-style:normal;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--teal);color:var(--accent-ink);font-weight:700;font-size:13px;margin-right:6px}
 .how a{color:var(--teal)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
-.card{background:#0b1222;border:1px solid var(--edge);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
-.card:hover{border-color:rgba(167,123,255,.5)}
-.card.hl{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 40px -6px rgba(63,224,208,.6)}
-.art{position:relative;aspect-ratio:4/5;background:#050912;overflow:hidden}
+.card{background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--edge);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:var(--accent)}
+.card.hl{border-color:var(--teal);box-shadow:0 0 0 2px var(--accent),0 0 40px -6px var(--glow)}
+.art{position:relative;aspect-ratio:4/5;background:var(--stage);overflow:hidden}
 .art img{width:100%;height:100%;object-fit:cover;display:block}
-.art img.whole{object-fit:contain;padding:10px 6px 22px;background:radial-gradient(ellipse 80% 60% at 50% 45%,rgba(167,123,255,.22),transparent 70%)}
+.art img.whole{object-fit:contain;padding:10px 6px 22px;background:radial-gradient(ellipse 80% 60% at 50% 45%,rgba(120,220,240,.18),transparent 70%)}
 .bands{display:flex;height:100%}
 .bands i{flex:1}
 .art .sweep{position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(11,18,34,.95)),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 5px);pointer-events:none}
 .art .initial{position:absolute;z-index:1;left:14px;bottom:8px;font-size:64px;font-weight:700;line-height:1;color:rgba(255,255,255,.9);text-shadow:0 4px 30px rgba(0,0,0,.6)}
-.badge{position:absolute;right:8px;bottom:8px;z-index:2;font-size:11px;font-weight:600;line-height:1.4;border-radius:99px;padding:1px 8px;background:rgba(7,11,22,.8);border:1px solid var(--edge);color:var(--dim);white-space:nowrap}
-.wait{position:absolute;left:10px;right:10px;top:10px;z-index:2;font-size:13px;font-weight:600;line-height:1.3;text-align:center;border-radius:12px;padding:6px 10px;background:rgba(7,11,22,.82);border:1px solid rgba(255,211,107,.55);color:#ffe3a3;backdrop-filter:blur(4px)}
+.badge{position:absolute;right:8px;bottom:8px;z-index:2;font-size:11px;font-weight:600;line-height:1.4;border-radius:99px;padding:1px 8px;background:rgba(4,24,32,.8);border:1px solid rgba(255,255,255,.2);color:#d8f3f8;white-space:nowrap}
+.wait{position:absolute;left:10px;right:10px;top:10px;z-index:2;font-size:13px;font-weight:600;line-height:1.3;text-align:center;border-radius:12px;padding:6px 10px;background:rgba(4,24,32,.86);border:1px solid #3cc3dc;color:#fff;backdrop-filter:blur(4px)}
 .wait::before{content:'⏳ '}
-.badge.drawn{border-color:rgba(167,123,255,.6)}
+.badge.drawn{border-color:#3cc3dc;color:#d8f3f8}
 .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
 .name{font-size:20px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
 .meta{color:var(--dim);font-size:14px}
 .dots{display:flex;gap:4px;flex-wrap:wrap}
-.dots i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.15)}
+.dots i{width:14px;height:14px;border-radius:50%;border:1px solid var(--line-2)}
 .acts{display:flex;gap:8px;margin-top:auto;align-items:center}
 .acts .btn.main{flex:1}
 .more{position:relative}
 .more summary{list-style:none;cursor:pointer}
 .more summary::-webkit-details-marker{display:none}
-.menu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:5;background:#121b31;border:1px solid var(--edge);border-radius:12px;padding:6px;min-width:190px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.menu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:5;background:var(--surface);border:1px solid var(--edge);border-radius:12px;padding:6px;min-width:190px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
 .menu button{display:block;width:100%;text-align:left;font:inherit;font-size:15px;color:var(--ink);background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer}
-.menu button:hover{background:rgba(255,255,255,.07)}
-.menu button.danger{color:#ff8aa8}
+.menu button:hover{background:var(--well)}
+.menu button.danger{color:var(--danger)}
 .empty{color:var(--dim);text-align:center;padding:50px 10px;border:1px dashed var(--edge);border-radius:18px}
 .loadmore{display:flex;justify-content:center;margin-top:22px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#12223a;border:1px solid var(--teal);color:var(--ink);border-radius:99px;padding:10px 20px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:calc(100vw - 32px)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--surface);border:1px solid var(--accent);color:var(--ink);border-radius:99px;padding:10px 20px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:calc(100vw - 32px)}
 .toast.on{opacity:1}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:18px;padding:22px;max-width:min(460px,calc(100vw - 32px));width:100%}
 dialog::backdrop{background:rgba(3,6,14,.7)}
 dialog h2{margin:0 0 6px;font-size:22px;font-weight:600}
 dialog label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:15.5px}
 dialog input[type=radio]{accent-color:var(--teal)}
-dialog textarea{width:100%;font:inherit;font-size:15px;color:var(--ink);background:#050912;border:1px solid var(--edge);border-radius:10px;padding:8px 10px;margin-top:6px}
+dialog textarea{width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--field);border:1px solid var(--edge);border-radius:10px;padding:8px 10px;margin-top:6px}
 dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 .dim{color:var(--dim)}
-.dd{margin-top:30px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;background:linear-gradient(100deg,rgba(167,123,255,.16),rgba(255,63,160,.1) 60%,rgba(63,224,208,.08));border:1px solid rgba(167,123,255,.35);border-radius:18px;padding:18px 22px}
+.dd{margin-top:30px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;background:linear-gradient(100deg,var(--accent-soft),var(--surface) 75%);border:1px solid var(--line-2);border-radius:18px;padding:18px 22px}
 .dd img{width:60px}
 .dd h2{margin:0 0 4px;font-size:21px;font-weight:600}
 .dd p{margin:0;color:var(--dim)}
@@ -90,10 +90,11 @@ footer a{color:var(--dim)}
 @media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.name{font-size:17px}.body{padding:10px}.acts{flex-wrap:wrap}.art .initial{font-size:44px}}
 @media(prefers-reduced-motion:reduce){.card,.toast{transition:none}}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <div class="sky"><div class="wrap">
-  <nav class="top" aria-label="Site"><a href="./">Get your code</a><a href="gallery.html" aria-current="page">Traveller gallery</a><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock</a></nav>
+  <nav class="top" aria-label="Site"><a href="./">Get your code</a><a href="gallery.html" aria-current="page">Traveller gallery</a><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock</a><button class="theme" type="button" aria-label="Dark mode"></button></nav>
   <header>
     <img src="logo.webp" alt="Harmonious DryDock">
     <div>

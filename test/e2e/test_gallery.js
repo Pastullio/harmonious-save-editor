@@ -29,7 +29,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   await new Promise((r) => hook.listen(0, '127.0.0.1', r)); process.env.NOTIFY_TEST_HOOK = 'http://127.0.0.1:' + hook.address().port;
   process.env.ADMIN_TOKEN = ADMIN; delete process.env.HOLD_PICTURES;
   const fns = {}; for (const n of ['post', 'posts', 'img', 'report', 'remove', 'admin']) fns['/api/' + n] = (await import(path.join(FN, n + '.mjs'))).default;
-  const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript' };
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript', '.css': 'text/css' };
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     if (fns[u.pathname]) {
@@ -209,6 +209,22 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   // the front page leads with DryDock, then the in-browser way
   await p.goto(SITE + '/'); await p.waitForSelector('.dd.top');
   ok('the front page puts DryDock first, then "Or do it right here"', await p.evaluate(() => { const dd = document.querySelector('.dd.top'), get = document.querySelector('#getBtn'); return !!(dd.compareDocumentPosition(get) & Node.DOCUMENT_POSITION_FOLLOWING) && /easiest way/i.test(dd.textContent) && /Or do it right here/.test(document.querySelector('.or-here').textContent); }));
+
+  // DryDock's look, light and dark: the switch on every page, remembered across pages
+  for (const [pg, url] of [[p, '/'], [g, '/gallery.html']]) { await pg.goto(SITE + url); await pg.waitForSelector('.theme svg'); }
+  await p.emulateMedia({ colorScheme: 'light' }); await g.emulateMedia({ colorScheme: 'light' });
+  const bgOf = (pg) => pg.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  ok('light by default (DryDock\'s icy background)', (await bgOf(p)) === 'rgb(230, 240, 245)' && (await bgOf(g)) === 'rgb(230, 240, 245)');
+  await p.screenshot({ path: path.join(out, 'front-light.png'), fullPage: true }); await g.screenshot({ path: path.join(out, 'gallery-light.png') });
+  await p.click('.top .theme');
+  ok('the switch turns the page dark', (await bgOf(p)) === 'rgb(8, 20, 26)' && /Light mode/.test(await p.getAttribute('.top .theme', 'aria-label')));
+  await g.reload(); await g.waitForSelector('.theme svg');
+  ok('…and the other pages follow', (await bgOf(g)) === 'rgb(8, 20, 26)');
+  await p.screenshot({ path: path.join(out, 'front-dark.png'), fullPage: true }); await g.screenshot({ path: path.join(out, 'gallery-dark.png') });
+  await a.goto(SITE + '/admin.html'); await a.fill('#tok', ADMIN); await a.click('#login button[type=submit]'); await a.waitForSelector('#main:not([hidden])'); await a.click('#tabs [data-v="all"]');
+  await a.screenshot({ path: path.join(out, 'admin-dark.png') });
+  ok('the admin page is themed too', (await bgOf(a)) === 'rgb(8, 20, 26)');
+  await p.click('.top .theme');
 
   // phones
   for (const [pg, url] of [[p, '/'], [g, '/gallery.html'], [a, '/admin.html']]) {
