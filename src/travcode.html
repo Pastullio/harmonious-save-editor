@@ -329,9 +329,12 @@ $('#code').addEventListener('focus', (e) => e.target.select());
 // Get my traveller: open the file box and copy the save folder's address, so it's paste, Enter, Ctrl+A, Open
 const SAVE_DIR = { win: '%APPDATA%\\HelloGames\\NMS', mac: '~/Library/Application Support/HelloGames/NMS', linux: '~/.local/share/Steam/steamapps/compatdata/275850/pfx/drive_c/users/steamuser/AppData/Roaming/HelloGames/NMS' };
 $('#getBtn').addEventListener('click', async () => {
-  $('#file').value = ''; $('#file').click();   // first, while the click still counts as the person's
-  const os = guess, dir = SAVE_DIR[os]; let copied = false;
-  try { await navigator.clipboard.writeText(dir); copied = true; } catch (_) {}
+  // copy first, while the page still has focus (copying after the file box opens makes the browser ask for permission),
+  // then open the file box, still inside the click
+  const os = guess, dir = SAVE_DIR[os];
+  const copying = navigator.clipboard ? navigator.clipboard.writeText(dir).then(() => true, () => false) : Promise.resolve(false);
+  $('#file').value = ''; $('#file').click();
+  const copied = await copying;
   const paste = os === 'mac' ? 'Press Cmd+Shift+G, paste (Cmd+V), press Enter.' : os === 'linux' ? 'Press Ctrl+L, paste (Ctrl+V), press Enter. On Steam Deck use Desktop Mode.' : 'Click the address bar at the top, paste (Ctrl+V), press Enter.';
   const esc = (x) => x.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   $('#howto').innerHTML = (copied ? '<li><span class="cp">Your save folder\'s address is copied.</span></li>' : `<li>Your save folder: <code>${esc(dir)}</code></li>`)
