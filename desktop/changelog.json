@@ -1,5 +1,13 @@
 [
  {
+  "version": "2026.12.06.1844",
+  "date": "2026-12-06",
+  "notes": [
+   "Linux: exports, the Dock Yard and backups now go to your own Documents folder whatever it's called in your language (Dokumente, Documentos…). Before, they could land in a hidden folder, so Blender couldn't see the LiveLink add-on. Anything already saved there is moved across when DryDock starts.",
+   "LiveLink add-on 1.34.2: finds DryDock from a Flatpak Blender on Linux too."
+  ]
+ },
+ {
   "version": "2026.12.06.1752",
   "date": "2026-12-06",
   "notes": [

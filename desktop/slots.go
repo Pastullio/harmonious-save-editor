@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -60,14 +62,73 @@ func handleCreate(w http.ResponseWriter, r *http.Request) {
 // fullBackupDir is where whole-folder backups go: Documents\Harmonious Save Editor backups, so they
 // are easy to find (and get picked up by OneDrive if the owner uses it). Falls back to the app folder.
 func fullBackupDir() string {
-	home, _ := os.UserHomeDir()
-	for _, d := range []string{"OneDrive/Documents", "Documents"} {
-		p := filepath.Join(home, filepath.FromSlash(d))
-		if home != "" && fileExists(p) {
-			return filepath.Join(p, "Harmonious Save Editor backups")
-		}
+	if d := documentsDir(); d != "" {
+		return filepath.Join(d, "Harmonious Save Editor backups")
 	}
 	return filepath.Join(appDir, "full-backups")
+}
+
+// documentsDir is the person's Documents folder, or "" when there is none. On Linux its name depends on the
+// language ("Dokumente", "Documentos"…), so the desktop's own setting (~/.config/user-dirs.dirs, XDG_DOCUMENTS_DIR)
+// is read first (owner 2026-12-06: a German Linux player's Exports landed in a hidden folder under ~/.config, which
+// Blender's file browser didn't show, so the LiveLink add-on couldn't be installed).
+func documentsDir() string {
+	home, _ := os.UserHomeDir()
+	if home == "" {
+		return ""
+	}
+	if d := xdgDocuments(home); d != "" && d != home && fileExists(d) {
+		return d
+	}
+	for _, d := range []string{"OneDrive/Documents", "Documents"} {
+		if p := filepath.Join(home, filepath.FromSlash(d)); fileExists(p) {
+			return p
+		}
+	}
+	return ""
+}
+
+var xdgDocsRe = regexp.MustCompile(`(?m)^\s*XDG_DOCUMENTS_DIR\s*=\s*"?([^"\n]*)"?`)
+
+func xdgDocuments(home string) string {
+	if runtime.GOOS != "linux" {
+		return ""
+	}
+	cfg := os.Getenv("XDG_CONFIG_HOME")
+	if cfg == "" {
+		cfg = filepath.Join(home, ".config")
+	}
+	b, err := os.ReadFile(filepath.Join(cfg, "user-dirs.dirs"))
+	if err != nil {
+		return ""
+	}
+	m := xdgDocsRe.FindStringSubmatch(string(b))
+	if m == nil {
+		return ""
+	}
+	d := strings.Replace(strings.TrimSpace(m[1]), "$HOME", home, 1)
+	if !filepath.IsAbs(d) {
+		return ""
+	}
+	return filepath.Clean(d)
+}
+
+// moveToDocuments: a Linux build that found no Documents folder kept its Exports, Dock Yard and backups in the app's
+// own (hidden) folder; once the Documents folder is known they are moved there, unless something is already there.
+func moveToDocuments() {
+	d := documentsDir()
+	if d == "" || appDir == "" {
+		return
+	}
+	for _, mv := range [][2]string{{filepath.Join(appDir, "Harmonious Save Editor"), filepath.Join(d, "Harmonious Save Editor")}, {filepath.Join(appDir, "full-backups"), filepath.Join(d, "Harmonious Save Editor backups")}} {
+		if fileExists(mv[0]) && !fileExists(mv[1]) {
+			if err := os.Rename(mv[0], mv[1]); err != nil {
+				log.Printf("couldn't move %s to %s: %v", mv[0], mv[1], err)
+			} else {
+				log.Printf("moved %s to %s", mv[0], mv[1])
+			}
+		}
+	}
 }
 
 // handleBackupAll zips every file in an account folder (all slots, meta files, accountdata).

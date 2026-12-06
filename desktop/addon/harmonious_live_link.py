@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 34, 1),
+    "version": (1, 34, 2),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -42,7 +42,12 @@ def live_file():
     elif sys.platform == "darwin":
         base = os.path.expanduser("~/Library/Application Support")
     else:
-        base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+        # Flatpak's Blender points XDG_CONFIG_HOME into its own sandbox, while DryDock writes to the real ~/.config
+        found = [os.path.join(b, "HarmoniousSaveEditor", "live.json") for b in (os.environ.get("XDG_CONFIG_HOME"), os.path.expanduser("~/.config")) if b]
+        for f in found:
+            if os.path.exists(f):
+                return f
+        return found[0]
     return os.path.join(base, "HarmoniousSaveEditor", "live.json")
 
 
