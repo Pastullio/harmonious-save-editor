@@ -69,6 +69,7 @@ func main() {
 	}
 
 	cleanOldVersion()
+	moveToDocuments()
 	roots = defaultRoots()
 	if *rootFlag != "" {
 		roots = []string{*rootFlag}
