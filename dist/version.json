@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.02.1441",
-  "date": "2026-12-02",
-  "size": 15372288,
-  "sha256": "761b3084e096a37bfe3205047762fd665e8ec60f67b81f67dff0f73717a8037a",
-  "notes": "Multi-tools: Choose parts no longer offers Test in the game… (the game ignores parts written into the save; it builds standard multi-tools from the seed).",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.02.1441/HarmoniousSaveEditor.exe",
+  "version": "2026.12.06.1752",
+  "date": "2026-12-06",
+  "size": 15373312,
+  "sha256": "3c70b235ac819931ad4164ffd29f23671886f5340b68747ca51a498fd0a6ca34",
+  "notes": "A first Linux and Steam Deck test build (HarmoniousDryDock-Linux.tar.gz on the release page): finds saves in Steam's Proton folder (native, Flatpak and Snap Steam) and in Heroic, Lutris and Bottles, the game's files in every Steam library, and Blender. Run ./install.sh to add it to your app menu. New and not yet tried on a real Linux PC: please send a Report.\nLinux: file choosers use your desktop's own (zenity or kdialog), and the Report lists where DryDock looked.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.1752/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

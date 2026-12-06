@@ -1,0 +1,46 @@
+Harmonious DryDock for Linux and Steam Deck: TEST BUILD @VERSION@
+==================================================================
+
+This is an early test build. Please report what works and what doesn't
+(Discord: https://discord.gg/NzTHwmQpy).
+
+BACK UP YOUR SAVES FIRST. With Steam (Proton) they are in
+    ~/.local/share/Steam/steamapps/compatdata/275850/pfx/drive_c/users/steamuser/AppData/Roaming/HelloGames/NMS
+Copy the st_... folder somewhere safe. (DryDock also keeps its own backup every time
+it writes a save.)
+
+1. STARTING IT
+   Unpack this folder anywhere, then either:
+   - run ./install.sh to add Harmonious DryDock to your app menu (no root needed), or
+   - just run ./harmonious-drydock
+   If your file manager won't start it, right-click > Properties > Permissions and tick
+   "Allow executing file as program", or in a terminal: chmod +x harmonious-drydock
+
+2. WHAT HAPPENS
+   DryDock opens in its own window if you have Chrome, Chromium, Edge, Brave or
+   Vivaldi, otherwise as a page in your default browser. It quits by itself a few
+   seconds after you close that window.
+   On Steam Deck, use Desktop Mode.
+
+3. WHERE IT LOOKS
+   - Saves: Steam's Proton prefix for the game in every Steam library (native, Flatpak
+     and Snap Steam), and Heroic, Lutris, Bottles and ~/.wine prefixes for GOG copies.
+     If yours aren't listed, use "Use a different folder" on the first screen.
+   - The game's files (for names, icons and 3D models): steamapps/common/No Man's Sky
+     in every Steam library, and Heroic/GOG game folders.
+   - Blender: blender on your PATH, /opt/blender*, ~/blender*, Steam's Blender, Snap
+     and Flatpak. Settings (the gear) shows what was found and lets you set it.
+   - File choosers use zenity or kdialog. Without either, type paths instead.
+
+4. PLEASE SEND A REPORT
+   On the first screen, top right, click Report. It saves a zip and opens its folder.
+   Send that zip to the developer, even if everything seems to work. It lists where
+   DryDock looked and what it found. Nothing from inside your saves is in it. Folder
+   paths include your user name.
+
+KNOWN LIMITS OF THIS BUILD
+   - It doesn't update itself; it tells you when a newer build is out. Download it,
+     unpack it over this folder and run ./install.sh again.
+   - No window of its own yet (it uses your browser).
+   - Flatpak Blender may not be able to render covers (its sandbox); the official
+     download from blender.org works best.

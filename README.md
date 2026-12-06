@@ -8,9 +8,10 @@ Pose your traveller in Blender, make pictures and 3D prints. Formerly Harmonious
 
 <table align="center">
 <tr>
-<td align="center" width="33%"><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/HarmoniousSaveEditor.exe"><b>Download for Windows</b></a><br><sub>One program, no installer. Updates itself.</sub></td>
-<td align="center" width="33%"><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/HarmoniousDryDock-Mac.zip"><b>Download for Mac</b></a><br><sub>Test build, Apple Silicon and Intel. Not signed.</sub></td>
-<td align="center" width="33%"><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/nms-save-editor-browser.html"><b>Browser version</b></a><br><sub>One web page for Chrome or Edge. Editing only.</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/HarmoniousSaveEditor.exe"><b>Download for Windows</b></a><br><sub>One program, no installer. Updates itself.</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/HarmoniousDryDock-Mac.zip"><b>Download for Mac</b></a><br><sub>Test build, Apple Silicon and Intel. Not signed.</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/HarmoniousDryDock-Linux.tar.gz"><b>Download for Linux</b></a><br><sub>Test build, desktops and Steam Deck (Proton).</sub></td>
+<td align="center" width="25%"><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/nms-save-editor-browser.html"><b>Browser version</b></a><br><sub>One web page for Chrome or Edge. Editing only.</sub></td>
 </tr>
 </table>
 
@@ -310,6 +311,7 @@ Rename bases, copy parts between them, add prefabs, or load a base from Blender.
 1. **Download** DryDock for your system from the top of this page and run it.
    - **Windows**: the program isn't code-signed, so SmartScreen warns the first time. Choose **More info**, then **Run anyway**.
    - **Mac**: unzip, then follow READ ME FIRST.txt to open it past Gatekeeper.
+   - **Linux / Steam Deck**: unpack it and run `./install.sh` to add it to your app menu (or just run `./harmonious-drydock`). READ ME FIRST.txt has the details.
 2. It finds your saves and opens in its own window. Pick a save.
 3. On first start it builds an item library from your No Man's Sky install (about a minute).
 4. Make your changes, then press **Save to game**. Close No Man's Sky first.
@@ -324,6 +326,7 @@ No Man's Sky on **Steam** or **GOG** (Frontiers 3.60 or newer, checked on 7.15).
 | --- | --- | --- |
 | Windows 10 / 11 | `HarmoniousSaveEditor.exe` | Tested with real saves and in the game |
 | macOS (Apple Silicon and Intel) | `HarmoniousDryDock-Mac.zip` | Test build. Checked by a tester on an M3 Mac with Steam |
+| Linux and Steam Deck (x86-64) | `HarmoniousDryDock-Linux.tar.gz` | Test build. Finds saves in Proton (native, Flatpak and Snap Steam) and in Heroic, Lutris and Bottles prefixes |
 | Any, in Chrome or Edge | `nms-save-editor-browser.html` | Edits saves; no Dock Yard, models, renders or LiveLink |
 
 For the Blender features: [Blender](https://www.blender.org) 4.2 or newer. Corvettes need [Charon Forge](https://github.com/xX-Charon-Xx/charon_forge) and bases need NMS Base Builder. DryDock finds them on your computer and never includes anything from them. Get the LiveLink add-on from inside DryDock (**Get LiveLink**).
