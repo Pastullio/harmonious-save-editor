@@ -2371,7 +2371,7 @@ async function postToGallery(t, code) {
           const ans = await r.json().catch(() => ({ error: 'The gallery didn\'t answer.' }));
           if (!r.ok) throw new Error(ans.error || 'The gallery didn\'t take it.');
           const link = `${ans.site || GALLERY_SITE}/gallery.html#t=${ans.id}${ans.key ? '&k=' + encodeURIComponent(ans.key) : ''}`;
-          note.className = ''; note.innerHTML = (ans.already ? `${esc(t.name)}'s look is in the gallery already.` : `Posted!${ans.picture === 'waiting' ? ' The picture shows once it\'s been checked.' : ''}`) + ` <a href="${esc(link)}" target="_blank" rel="noopener">Open the gallery</a>`;
+          note.className = ''; note.innerHTML = (ans.added ? `DryDock's picture was added to ${esc(t.name)}'s card. It shows once it's been checked.` : ans.already ? `${esc(t.name)}'s look is in the gallery already.` : `Posted!${ans.picture === 'waiting' ? ' The picture shows once it\'s been checked.' : ''}`) + ` <a href="${esc(link)}" target="_blank" rel="noopener">Open the gallery</a>`;
           toast(ans.already ? 'Already in the gallery.' : t.name + ' is in the traveller gallery.');
         } catch (e) { note.className = 'warn'; note.textContent = e.message; btn.disabled = false; }
       };

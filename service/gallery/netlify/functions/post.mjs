@@ -9,7 +9,18 @@ export default async (req, context) => {
   if (pic && body.ok !== true) return fail('Tick the box to say the picture is yours to share.');
   const s = await store(), id = sha(t.code).slice(0, 12);
   const had = await s.get('posts/' + id, { type: 'json' });
-  if (had) return json({ id, already: true, hidden: !!had.hidden });
+  if (had) {
+    // the same look again with a picture, on a card that has none (a colour card posted on the website, then DryDock):
+    // the picture is added. Codes are public, so anyone could try this: such a picture always waits for the owner's check.
+    if (pic && !had.pic && !had.hidden) {
+      if (!(await rateOk(s, 'post', ipHash(req, context), 6))) return fail('That\'s a lot of travellers in one hour. Try again later.', 429);
+      await s.set('img/' + id, pic.buf, { metadata: { type: pic.type } });
+      had.pic = 'waiting'; had.picV = (had.picV || 1) + 1; if (had.from !== 'drydock' && body.from === 'drydock') had.from = 'drydock';
+      await s.setJSON('posts/' + id, had); await putInIndex(s, had);
+      return json({ id, already: true, added: true, picture: 'waiting' });
+    }
+    return json({ id, already: true, hidden: !!had.hidden });
+  }
   const who = ipHash(req, context);
   if (!(await rateOk(s, 'post', who, 6))) return fail('That\'s a lot of travellers in one hour. Try again later.', 429);
   const key = newKey();

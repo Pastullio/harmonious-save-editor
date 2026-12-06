@@ -64,6 +64,10 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   ok('picks the newest save of everything selected', /save3\.hg, your newest save/.test(await p.textContent('#status')) && /3 parts/.test(await p.textContent('#facts')));
   ok('…and offers to post it', await p.isVisible('#postbox') && await p.isVisible('#postBtn'));
   const myCode = await p.inputValue('#code');
+  await p.click('#picTabs button[data-pic="dd"]');
+  ok('Picture from DryDock shows the steps and its own buttons, not Post', await p.isHidden('#postBtn') && /Post to the gallery/.test(await p.textContent('.ddsteps')) && await p.isVisible('[data-picpane="dd"] a.btn.main'));
+  await p.click('#picTabs button[data-pic="none"]');
+  ok('…and Colour card brings Post back', await p.isVisible('#postBtn'));
   // with a screenshot: refused until the box is ticked
   const shot = path.join(out, 'shot.png'); await p.screenshot({ path: shot, clip: { x: 0, y: 0, width: 640, height: 800 } });
   await p.click('#picTabs button[data-pic="shot"]'); await p.setInputFiles('#shot', shot); await p.waitForSelector('#shotPrev:not([hidden])');
@@ -82,6 +86,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   // the gallery
   const g = await ctx.newPage(); g.on('pageerror', (e) => errs.push(e.message)); g.on('dialog', (d) => d.accept());
   await g.goto(SITE + '/gallery.html#t=' + id); await g.waitForSelector('.card');
+  ok('Show more is hidden when everything is shown', await g.isHidden('#more'));
   ok('the gallery shows the traveller as a colour card until the picture is checked', await g.isVisible(`#t-${id}.hl .bands`) && (await g.textContent('#count')) === '1 traveller');
   await g.click(`#t-${id} [data-a="copy"]`); await g.waitForTimeout(150);
   ok('Copy code copies the code and says where to paste it', (await g.evaluate(() => navigator.clipboard.readText())) === myCode && /Shared travellers/.test(await g.textContent('#toast')));
@@ -120,6 +125,16 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   ok('a picture that isn\'t an image is refused', (await api('/api/post', { code: codeFor('Pic', ['HEAD_GEK']), picture: Buffer.from('<svg onload=alert(1)>' + 'x'.repeat(100)).toString('base64'), ok: true }, '7.7.7.7')).status === 400);
   let codes = 0; for (let k = 0; k < 7; k++) { const r = await api('/api/post', { code: codeFor('Rate' + k, ['HEAD_GEK', 'TORSO_' + k]) }, '8.8.8.8'); if (r.status === 200) codes++; else ok('the 7th post in an hour from one place is refused', r.status === 429); }
   ok('six posts an hour from one place are fine', codes === 6);
+  // a colour card first, then the same look with a picture (DryDock after the website): the picture joins the card
+  const tiny = fs.readFileSync(shot).toString('base64'), cc = codeFor('Later', ['HEAD_KORVAX']);
+  const first = await (await api('/api/post', { code: cc }, '6.6.6.6')).json();
+  const add = await (await api('/api/post', { code: cc, picture: tiny, ok: true, from: 'drydock' }, '6.6.6.7')).json();
+  const ap = await globalThis.__HDT_STORE.get('posts/' + first.id, { type: 'json' });
+  ok('a picture for a card without one is added, waiting for a check', add.added === true && add.picture === 'waiting' && ap.pic === 'waiting' && ap.from === 'drydock');
+  const again2 = await (await api('/api/post', { code: cc, picture: tiny, ok: true }, '6.6.6.8')).json();
+  ok('…but never replaces one already there', again2.already === true && !again2.added);
+  ok('a picture still needs the box ticked when added', (await api('/api/post', { code: codeFor('Later2', ['HEAD_GEK']), picture: tiny }, '6.6.6.9')).status === 400);
+  await api('/api/admin', { action: 'delete', id: first.id }, '1.1.1.1', { authorization: 'Bearer ' + ADMIN });
   ok('removing someone else\'s post is refused', (await api('/api/remove', { id, key: 'guess' })).status === 403);
   ok('admin pictures need the key', (await api('/api/admin?img=' + id)).status === 401);
   ok('posts never show who posted or the key', !/keyHash|"who"/.test(JSON.stringify(await (await api('/api/posts')).json())));

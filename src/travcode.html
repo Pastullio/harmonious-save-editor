@@ -11,6 +11,7 @@
    LAYOUT laptop: title row, then drop zone + steps left, card right; phone: title, card, drop zone, steps */
 :root{color-scheme:dark;--bg:#070b16;--panel:#0f1628;--edge:rgba(126,232,255,.18);--ink:#eef4ff;--dim:#a9b6cc;--teal:#3fe0d0;--violet:#a77bff;--mag:#ff3fa0}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
 .sky{background:radial-gradient(ellipse 70% 60% at 85% 0%,rgba(167,123,255,.22),transparent 70%),radial-gradient(ellipse 60% 60% at 0% 100%,rgba(63,224,208,.12),transparent 70%),var(--bg);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
@@ -83,6 +84,9 @@ footer a{color:var(--dim)}
 .postbox .tabs{margin:10px 0}
 .shotrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .shotrow img{max-height:96px;max-width:170px;border-radius:10px;border:1px solid var(--edge)}
+.ddsteps{margin:4px 0 12px;padding-left:20px;color:var(--dim);font-size:15px}
+.ddsteps li{margin:4px 0}
+.ddsteps b{color:var(--ink)}
 .okbox{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;color:var(--dim);margin:10px 0 0}
 .okbox input{margin-top:4px;accent-color:var(--teal)}
 .btn.small{font-size:14px;padding:6px 14px;min-height:36px}
@@ -178,7 +182,14 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
               <label class="okbox"><input type="checkbox" id="shotOk"> It's my own screenshot and fine for everyone to see.</label>
               <p class="note">Photo mode shots work great. Pictures show once they've been checked; until then your card shows your colours.</p>
             </div>
-            <div data-picpane="dd" hidden><p class="note" style="margin:0 0 12px">DryDock draws your traveller from your own game and posts the picture for you: <b>Traveller › Share › Post to the gallery</b>. One click, no screenshot. <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock</a> (free).</p></div>
+            <div data-picpane="dd" hidden>
+              <ol class="ddsteps">
+                <li>Open <b>DryDock</b> (free; it finds your save by itself).</li>
+                <li>Go to <b>Traveller</b>, press <b>Share</b>, then <b>Post to the gallery</b>.</li>
+                <li>DryDock draws your traveller from your own game and posts that picture. If you post a colour card here first, DryDock adds its picture to the same card.</li>
+              </ol>
+              <div class="btns" style="margin:0 0 4px"><a class="btn main" href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock, free</a><a class="btn" href="https://github.com/Pastullio/harmonious-save-editor#readme">What is DryDock?</a></div>
+            </div>
             <button class="btn main" type="button" id="postBtn">Post to the gallery</button>
             <p class="status" id="postStatus" role="status"></p>
           </div>
@@ -344,7 +355,7 @@ $('#getBtn').addEventListener('click', async () => {
 
 // Post to the gallery (the site only): an optional screenshot, shrunk here (which also drops its hidden photo data)
 let shot = null;
-const picTab = (k) => { document.querySelectorAll('#picTabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pic === k))); document.querySelectorAll('[data-picpane]').forEach((p) => { p.hidden = p.dataset.picpane !== k; }); state.picKind = k; };
+const picTab = (k) => { document.querySelectorAll('#picTabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pic === k))); document.querySelectorAll('[data-picpane]').forEach((p) => { p.hidden = p.dataset.picpane !== k; }); state.picKind = k; $('#postBtn').hidden = k === 'dd'; if (k === 'dd') $('#postStatus').textContent = ''; };
 document.querySelectorAll('#picTabs button').forEach((b) => b.addEventListener('click', () => picTab(b.dataset.pic)));
 picTab('none');
 async function shrink(file) {
@@ -378,7 +389,7 @@ $('#postBtn').addEventListener('click', async () => {
     if (a.key) { try { localStorage.setItem('hdt-my-posts', JSON.stringify([{ id: a.id, key: a.key, name: state.t.name }, ...myPosts().filter((x) => x.id !== a.id)].slice(0, 50))); } catch (_) {} }
     const link = `<a href="gallery.html#t=${a.id}">See it in the gallery</a>`;
     st.className = 'status ok';
-    st.innerHTML = a.already ? (a.hidden ? 'This look was posted before and is waiting for a check.' : `This exact look is in the gallery already. ${link}.`)
+    st.innerHTML = a.added ? `Your screenshot was added to your card in the gallery. It shows once it's been checked. ${link}.` : a.already ? (a.hidden ? 'This look was posted before and is waiting for a check.' : `This exact look is in the gallery already. ${link}.`)
       : `Posted! ${link}.${a.picture === 'waiting' ? ' Your screenshot shows once it\'s been checked.' : ''}`;
   } catch (e) { set(e.message, 'err'); btn.disabled = false; }
 });

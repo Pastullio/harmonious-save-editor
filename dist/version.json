@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.06.2012",
+  "version": "2026.12.06.2056",
   "date": "2026-12-06",
-  "size": 15388672,
-  "sha256": "bc9de8898d8967203dfb38401323ecbca183869a83840e1b0aff018912cbcbc2",
-  "notes": "Traveller › Share › Post to the gallery: put your traveller on the new traveller gallery website with DryDock's own picture of them, in one click.\nThe gallery website: anyone can get their traveller's code from their save in the browser and post it; others copy codes from there into Shared travellers.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.2012/HarmoniousSaveEditor.exe",
+  "size": 15389184,
+  "sha256": "69cf5fa319692d0011b35a2c516edc1e2a985e7939eeda077e4a30ce0dc9892d",
+  "notes": "Post to the gallery: when your traveller is already in the gallery as a colour card, DryDock's picture is added to that card.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.2056/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
