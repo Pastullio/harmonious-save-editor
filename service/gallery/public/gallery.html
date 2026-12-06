@@ -165,7 +165,7 @@ function cardHtml(p) {
         <details class="more"><summary class="btn small" aria-label="More for ${esc(p.name)}">⋯</summary><div class="menu">
           <button type="button" data-a="discord">Copy for Discord</button>
           <button type="button" data-a="link">Copy a link to this traveller</button>
-          ${mineK ? '<button type="button" class="danger" data-a="remove">Remove my traveller</button>' : ''}
+          ${mineK ? '<button type="button" data-a="manage">Manage my traveller</button><button type="button" class="danger" data-a="remove">Remove my traveller</button>' : ''}
           <button type="button" class="danger" data-a="report">Report</button>
         </div></details></div>
     </div></article>`;
@@ -199,6 +199,7 @@ $('#grid').addEventListener('click', async (e) => {
   if (b.dataset.a === 'copy') copy(p.code, `${p.name}'s code copied. Open DryDock › Traveller › Shared travellers.`);
   if (b.dataset.a === 'discord') copy('```\n' + p.code + '\n```', 'Copied for Discord.');
   if (b.dataset.a === 'link') copy(location.origin + location.pathname + '#t=' + p.id, 'Link copied.');
+  if (b.dataset.a === 'manage') { const m = mine().find((x) => x.id === p.id); if (m) location.href = 'manage.html#t=' + p.id + '&k=' + encodeURIComponent(m.key); }
   if (b.dataset.a === 'report') { repId = p.id; $('#repName').textContent = p.name; $('#repNote').value = ''; $('#rep').showModal(); }
   if (b.dataset.a === 'remove') {
     if (!confirm(`Take ${p.name} out of the gallery?`)) return;

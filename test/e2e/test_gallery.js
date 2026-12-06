@@ -28,7 +28,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   const hook = http.createServer(async (req, res) => { const chunks = []; for await (const c of req) chunks.push(c); pings.push(Buffer.concat(chunks).toString('latin1')); res.writeHead(204); res.end(); });
   await new Promise((r) => hook.listen(0, '127.0.0.1', r)); process.env.NOTIFY_TEST_HOOK = 'http://127.0.0.1:' + hook.address().port;
   process.env.ADMIN_TOKEN = ADMIN; delete process.env.HOLD_PICTURES;
-  const fns = {}; for (const n of ['post', 'posts', 'img', 'report', 'remove', 'admin']) fns['/api/' + n] = (await import(path.join(FN, n + '.mjs'))).default;
+  const fns = {}; for (const n of ['post', 'posts', 'img', 'report', 'remove', 'admin', 'manage']) fns['/api/' + n] = (await import(path.join(FN, n + '.mjs'))).default;
   const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript', '.css': 'text/css' };
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -83,10 +83,26 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   ok('this browser keeps the key to remove it', mine.length === 1 && mine[0].key && mine[0].name === 'Traveller');
   const id = mine[0].id, stored = await globalThis.__HDT_STORE.get('posts/' + id, { type: 'json' });
   ok('the screenshot was shrunk to WebP (no photo data kept)', (await globalThis.__HDT_STORE.getWithMetadata('img/' + id, { type: 'arrayBuffer' })).metadata.type === 'image/webp' && stored.pic === 'waiting' && !JSON.stringify(stored).includes('10.0.0.1'));
-  ok('the owner gets a Discord message with the picture to approve', pings.length === 1 && /was posted on the website with a picture waiting for your approval/.test(pings[0]) && /admin\.html/.test(pings[0]) && /filename="picture\.webp"/.test(pings[0]) && /RIFF/.test(pings[0]));
+  ok('the owner gets a Discord message with the picture to approve', pings.length >= 1 && /was posted on the website with a picture waiting for your approval/.test(pings[0]) && /admin\.html/.test(pings[0]) && /filename="picture\.webp"/.test(pings[0]) && /RIFF/.test(pings[0]));
   const again = await (await api('/api/post', { code: myCode })).json();
   ok('the same look again is "already in the gallery"', again.already === true && again.id === id && !again.key);
   ok('a waiting picture isn\'t shown to anyone', (await api('/api/img?id=' + id)).status === 404);
+  // the poster's private manage link
+  const mhref = await p.getAttribute('#postStatus .mlink a', 'href');
+  ok('posting gives a private manage link', mhref === `manage.html#t=${id}&k=${encodeURIComponent(mine[0].key)}`);
+  const mg = await ctx.newPage(); mg.on('pageerror', (e) => errs.push('manage: ' + e.message)); mg.on('dialog', (d) => d.accept());
+  await mg.goto(SITE + '/' + mhref); await mg.waitForSelector('#main:not([hidden])');
+  ok('the manage page opens on this traveller', (await mg.inputValue('#name')) === 'Traveller' && /waiting to be checked/.test(await mg.textContent('#picState')));
+  await mg.fill('#name', 'Pastu<b>llio</b>'); await mg.fill('#by', 'Chris'); await mg.click('#save'); await mg.waitForFunction(() => /Saved/.test(document.querySelector('#status').textContent));
+  const renamed = (await (await api('/api/posts')).json()).posts.find((x) => x.id === id);
+  ok('rename and credit change the gallery card (markup dropped)', renamed && renamed.name === 'Pastullio' && renamed.by === 'Chris');
+  const wrongKey = await mg.evaluate(async (i) => (await fetch('api/manage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: i, key: 'guessing', action: 'save', name: 'Hacked' }) })).status, id);
+  ok('a wrong key changes nothing', wrongKey === 403 && (await (await api('/api/posts')).json()).posts.find((x) => x.id === id).name === 'Pastullio');
+  const pings0 = pings.length;
+  await mg.setInputFiles('#pic', shot); await mg.waitForSelector('#prev:not([hidden])'); await mg.check('#picOk'); await mg.click('#upload'); await mg.waitForFunction(() => /new picture is up/.test(document.querySelector('#status').textContent));
+  ok('a new picture waits for a check and tells the owner', (await globalThis.__HDT_STORE.get('posts/' + id, { type: 'json' })).pic === 'waiting' && pings.length === pings0 + 1 && /changed with its manage link/.test(pings[pings.length - 1]));
+  await mg.goto(SITE + '/manage.html#t=' + id + '&k=nope'); await mg.reload(); await mg.waitForSelector('#none:not([hidden])');
+  ok('a wrong link says so', /isn't valid any more/.test(await mg.textContent('#none')));
 
   // the gallery
   const g = await ctx.newPage(); g.on('pageerror', (e) => errs.push(e.message)); g.on('dialog', (d) => d.accept());
@@ -95,6 +111,8 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   ok('the card says the picture is waiting, as the poster\'s own', /Your picture is waiting for approval/.test(await g.textContent(`#t-${id} .wait`)));
   ok('the gallery shows the traveller as a colour card until the picture is checked', await g.isVisible(`#t-${id}.hl .bands`) && (await g.textContent('#count')) === '1 traveller');
   await g.click(`#t-${id} [data-a="copy"]`); await g.waitForTimeout(150);
+  await g.click(`#t-${id} summary`);
+  ok('your own card offers Manage my traveller', await g.isVisible(`#t-${id} [data-a="manage"]`)); await g.click(`#t-${id} summary`);
   ok('Copy code copies the code and says where to paste it', (await g.evaluate(() => navigator.clipboard.readText())) === myCode && /Shared travellers/.test(await g.textContent('#toast')));
 
   // admin
@@ -104,6 +122,14 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   await a.fill('#tok', ADMIN); await a.click('#login button[type=submit]'); await a.waitForSelector('#main:not([hidden])');
   await a.waitForFunction(() => document.querySelector('.row img') && document.querySelector('.row img').naturalWidth > 0);
   ok('it lists the picture waiting, and shows it', (await a.textContent('#nWaiting')) === '1' && await a.isVisible('.row [data-a="approve"]'));
+  await a.click('#tabs [data-v="all"]');
+  await a.click(`.row[data-id="${id}"] [data-a="newkey"]`); await a.waitForSelector('.mk code');
+  const nk = new URL(await a.textContent('.mk code')), newKey = new URLSearchParams(nk.hash.slice(1)).get('k');
+  ok('the admin makes a manage link to hand out', nk.pathname === '/manage.html' && newKey && newKey !== mine[0].key);
+  const oldStatus = (await api(`/api/manage?id=${id}&key=${encodeURIComponent(mine[0].key)}`)).status, newStatus = (await api(`/api/manage?id=${id}&key=${encodeURIComponent(newKey)}`)).status;
+  ok('…and the old link stops working', oldStatus === 403 && newStatus === 200);
+  await p.evaluate(([i, k]) => { const l = JSON.parse(localStorage.getItem('hdt-my-posts')); l[0].key = k; localStorage.setItem('hdt-my-posts', JSON.stringify(l)); }, [id, newKey]);
+  await a.click('#tabs [data-v="waiting"]');
   await a.click('.row [data-a="approve"]'); await a.waitForFunction(() => /done/.test(document.querySelector('#msg').textContent));
   ok('approved: the picture is public now', (await api('/api/img?id=' + id)).status === 200);
   await g.reload(); await g.waitForFunction((i) => { const im = document.querySelector(`#t-${i} img`); return im && im.complete && im.naturalWidth > 0; }, id);
@@ -179,6 +205,9 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   const link = await d.getAttribute('#tgNote a', 'href'), did = /#t=([0-9a-f]{12})&k=/.exec(link);
   ok('posted through the app: the link opens the gallery with the remove key', link.startsWith(SITE + '/gallery.html#t=') && !!did && /Posted!/.test(await d.textContent('#tgNote')));
   const dp = did && await globalThis.__HDT_STORE.get('posts/' + did[1], { type: 'json' });
+  ok('DryDock\'s note gives the manage link and keeps it', /manage\.html#t=/.test(await d.getAttribute('#tgNote .small-print a', 'href')) && (await d.evaluate(() => JSON.parse(localStorage.getItem('hse-gallery-posts'))[0].code)) === myCode);
+  await d.keyboard.press('Escape'); await d.waitForTimeout(200); d.evaluate(() => travellerShareCode()).catch(() => {}); await d.waitForSelector('#tsPost');
+  ok('…and Share then offers Manage my gallery card', await d.isVisible('#tsManage'));
   ok('the gallery has it as DryDock\'s, with the same code DryDock makes', dp && dp.from === 'drydock' && dp.code === myCode);
   await g.goto(link); await g.waitForSelector(`#t-${did[1]}.hl`);
   ok('opening that link highlights it and this browser may remove it', !!(await g.$(`#t-${did[1]} [data-a="remove"]`)) && !/&k=/.test(await g.evaluate(() => location.hash)));

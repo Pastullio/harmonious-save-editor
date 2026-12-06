@@ -2791,10 +2791,11 @@ async function travellerShareCode() {
     <textarea id="tsCode" class="mono" readonly rows="6" style="width:100%">${esc(post)}</textarea>
     <p class="${fits ? 'dim' : 'warn'}" data-keep>${code.length.toLocaleString()} characters. ${fits ? `Fits in one Discord message (up to ${DISCORD_MAX.toLocaleString()}).` : `Longer than one Discord message (${DISCORD_MAX.toLocaleString()}): save it as a text file and post the file instead.`}</p>
     <div class="toolbar"><button class="btn primary" type="button" id="tsCopy">Copy the code</button><button class="btn" type="button" id="tsPic">Save a picture to post with it</button>${fits ? '' : '<button class="btn" type="button" id="tsFile">Save as a text file</button>'}</div>
-    <div class="ts-gal"><div><b>Traveller gallery</b><span class="dim">Put ${esc(t.name)} on the gallery website, where other players find travellers to add.</span></div><button class="btn primary" type="button" id="tsPost">${APP ? 'Post to the gallery' : 'Open the gallery'}</button></div>`,
+    <div class="ts-gal"><div><b>Traveller gallery</b><span class="dim">Put ${esc(t.name)} on the gallery website, where other players find travellers to add.</span></div><div class="toolbar" style="margin:0">${APP && galleryPostFor(code) ? '<button class="btn" type="button" id="tsManage">Manage my gallery card</button>' : ''}<button class="btn primary" type="button" id="tsPost">${APP ? 'Post to the gallery' : 'Open the gallery'}</button></div></div>`,
     actions: [['Close', null]],
     wire: (body) => {
       $('#tsCopy', body).onclick = copy;
+      const tm = $('#tsManage', body); if (tm) tm.onclick = () => { const m = galleryPostFor(code); if (m) window.open(`${m.site || GALLERY_SITE}/manage.html#t=${m.id}&k=${encodeURIComponent(m.key)}`, '_blank'); };
       $('#tsPost', body).onclick = () => (APP ? postToGallery(t, code) : window.open(GALLERY_SITE + '/gallery.html', '_blank'));
       $('#tsCode', body).onfocus = (e) => e.target.select();
       const tf = $('#tsFile', body); if (tf) tf.onclick = () => downloadText(t.name + ' traveller code.txt', code);
@@ -2804,6 +2805,9 @@ async function travellerShareCode() {
 // The traveller gallery (owner 2026-12-06; service/gallery): the code and DryDock's own picture of the traveller go
 // through the app (/api/gallery/post) to the gallery site; the gallery link comes back with this browser's remove key.
 const GALLERY_SITE = 'https://harmonious-travellers.netlify.app';
+// the gallery card this look was posted as from here (its id is sha256 of the code; the manage key came back then)
+const galleryPosts = () => { try { const l = JSON.parse(localStorage.getItem('hse-gallery-posts') || '[]'); return Array.isArray(l) ? l : []; } catch (_) { return []; } };
+const galleryPostFor = (code) => { const l = galleryPosts(); return l.find((x) => x.code === code) || null; };
 async function postToGallery(t, code, opt = {}) {
   let pic = null, picUrl = '';
   await customDialog({ title: 'Post ' + t.name + ' to the gallery', html: `<div class="tg-wrap"><div class="tg-pic" id="tgPic"><span class="live-dot"></span></div>
@@ -2825,7 +2829,9 @@ async function postToGallery(t, code, opt = {}) {
           const ans = await r.json().catch(() => ({ error: 'The gallery didn\'t answer.' }));
           if (!r.ok) throw new Error(ans.error || 'The gallery didn\'t take it.');
           const link = `${ans.site || GALLERY_SITE}/gallery.html#t=${ans.id}${ans.key ? '&k=' + encodeURIComponent(ans.key) : ''}`;
-          note.className = ''; note.innerHTML = (ans.added ? `DryDock's picture was added to ${esc(t.name)}'s card. It shows once it's been checked.` : ans.already ? `${esc(t.name)}'s look is in the gallery already.` : `Posted!${ans.picture === 'waiting' ? ' The picture shows once it\'s been checked.' : ''}`) + ` <a href="${esc(link)}" target="_blank" rel="noopener">Open the gallery</a>`;
+          if (ans.key) { try { const l = JSON.parse(localStorage.getItem('hse-gallery-posts') || '[]').filter((x) => x.id !== ans.id); l.unshift({ id: ans.id, key: ans.key, name: t.name, code, site: ans.site || GALLERY_SITE }); localStorage.setItem('hse-gallery-posts', JSON.stringify(l.slice(0, 100))); } catch (_) {} }
+          const manage = ans.key ? `${ans.site || GALLERY_SITE}/manage.html#t=${ans.id}&k=${encodeURIComponent(ans.key)}` : '';
+          note.className = ''; note.innerHTML = (ans.added ? `DryDock's picture was added to ${esc(t.name)}'s card. It shows once it's been checked.` : ans.already ? `${esc(t.name)}'s look is in the gallery already.` : `Posted!${ans.picture === 'waiting' ? ' The picture shows once it\'s been checked.' : ''}`) + ` <a href="${esc(link)}" target="_blank" rel="noopener">Open the gallery</a>` + (manage ? `<br><span class="dim small-print">Your private <a href="${esc(manage)}" target="_blank" rel="noopener">manage link</a> renames, re-pictures or removes it later; DryDock keeps it under Share › Manage my gallery card.</span>` : '');
           toast(ans.already ? 'Already in the gallery.' : t.name + ' is in the traveller gallery.');
         } catch (e) { note.className = 'warn'; note.textContent = e.message; btn.disabled = false; }
       };

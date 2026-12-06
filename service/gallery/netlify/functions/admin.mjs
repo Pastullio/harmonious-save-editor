@@ -1,8 +1,8 @@
 // The owner's page (/admin.html) talks to this with "Authorization: Bearer <ADMIN_TOKEN>".
 // GET /api/admin: every post with its reports and picture state. GET /api/admin?img=<id>: any picture, approved or not.
 // POST /api/admin {action, id}: approve (the picture shows), unpicture (the picture goes), hide, show (also clears reports),
-// clear (reports only), delete; {action: 'rebuild'} rebuilds the index from the posts.
-import { store, json, fail, env, sameSecret, putInIndex, dropFromIndex, readBody, holdPictures, reportsToHide } from '../lib/core.mjs';
+// clear (reports only), delete, newkey (a new manage link, returned as key); {action: 'rebuild'} rebuilds the index from the posts.
+import { store, json, fail, env, sameSecret, putInIndex, dropFromIndex, readBody, holdPictures, reportsToHide, sha, newKey } from '../lib/core.mjs';
 
 export default async (req) => {
   const token = env('ADMIN_TOKEN');
@@ -38,6 +38,11 @@ export default async (req) => {
     case 'hide': p.hidden = true; break;
     case 'show': p.hidden = false; p.reports = []; p.cleared = true; break;
     case 'clear': p.reports = []; break;
+    case 'newkey': {   // a manage link to hand to the traveller's maker; the old one stops working
+      const key = newKey(); p.keyHash = sha(key);
+      await s.setJSON('posts/' + id, p);
+      return json({ ok: true, key });
+    }
     case 'delete': await s.delete('posts/' + id); await s.delete('img/' + id); await dropFromIndex(s, id); return json({ ok: true });
     default: return fail('Unknown action.');
   }

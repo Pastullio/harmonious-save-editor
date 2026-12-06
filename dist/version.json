@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.06.2125",
+  "version": "2026.12.06.2152",
   "date": "2026-12-06",
-  "size": 15403008,
-  "sha256": "2702d326adbe47b804215a9ce1ea91978fbdb44baf91ff482a8ca4754c8cb85c",
-  "notes": "Traveller: Export for Blender, Share and Shared travellers lead the card; Make a picture and Get LiveLink sit under it.\nShared travellers shows the whole traveller gallery (Gallery tab, with a search) beside your own list.\nPost a traveller from your list to the gallery with a Shared by credit.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.2125/HarmoniousSaveEditor.exe",
+  "size": 15404544,
+  "sha256": "56a128f92ef57fa520f416e675464402937583efc2db7d87c7d1193c98711937",
+  "notes": "Post to the gallery gives you a private manage link to rename your traveller, change the credit, put up a new picture or remove it; Traveller › Share › Manage my gallery card opens it again.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.2152/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
