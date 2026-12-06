@@ -21,9 +21,60 @@ func defaultRoots() []string {
 		boxed, _ := filepath.Glob(filepath.Join(home, "Library", "Containers", "*", "Data", "Library", "Application Support", "HelloGames", "NMS"))
 		return append(roots, boxed...)
 	}
-	// Steam Deck / Linux under Proton
-	return []string{filepath.Join(home, ".local", "share", "Steam", "steamapps", "compatdata", "275850", "pfx",
-		"drive_c", "users", "steamuser", "Application Data", "HelloGames", "NMS")}
+	return linuxSaveRoots(home)
+}
+
+// linuxSaveRoots (owner 2026-12-06, a Linux player asked): the game is Windows-only and runs under Proton or Wine,
+// so its saves sit in the Windows profile of a prefix. Steam keeps a prefix per game in the library the game is
+// installed in (compatdata/275850), whichever Steam it is (native, Flatpak, Snap, Steam Deck); GOG copies run
+// through Heroic, Lutris or Bottles each keep their own. Folders that exist come first; with none, Steam's usual
+// place is still listed so the no-saves message names it.
+func linuxSaveRoots(home string) []string {
+	var found []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		if st, err := os.Stat(p); err != nil || !st.IsDir() {
+			return
+		}
+		key := p
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			key = r
+		}
+		if !seen[key] {
+			seen[key] = true
+			found = append(found, p)
+		}
+	}
+	profile := func(prefix string) {
+		for _, user := range []string{"steamuser", "*"} {
+			for _, roam := range []string{filepath.Join("AppData", "Roaming"), "Application Data"} {
+				ms, _ := filepath.Glob(filepath.Join(prefix, "drive_c", "users", user, roam, "HelloGames", "NMS"))
+				for _, m := range ms {
+					add(m)
+				}
+			}
+		}
+	}
+	for _, lib := range steamLibraries() {
+		profile(filepath.Join(lib, "steamapps", "compatdata", "275850", "pfx"))
+	}
+	for _, pat := range []string{
+		filepath.Join(home, "Games", "Heroic", "Prefixes", "*"), filepath.Join(home, "Games", "Heroic", "Prefixes", "*", "*"),
+		filepath.Join(home, "Games", "*"), filepath.Join(home, ".wine"),
+		filepath.Join(home, ".local", "share", "bottles", "bottles", "*"),
+		filepath.Join(home, ".var", "app", "com.usebottles.bottles", "data", "bottles", "bottles", "*"),
+		filepath.Join(home, ".var", "app", "com.heroicgameslauncher.hgl", "config", "heroic", "Prefixes", "*"),
+	} {
+		ms, _ := filepath.Glob(pat)
+		for _, m := range ms {
+			profile(m)
+		}
+	}
+	if len(found) == 0 {
+		found = []string{filepath.Join(home, ".local", "share", "Steam", "steamapps", "compatdata", "275850", "pfx",
+			"drive_c", "users", "steamuser", "AppData", "Roaming", "HelloGames", "NMS")}
+	}
+	return found
 }
 
 func appDataDir() string {
@@ -51,7 +102,7 @@ func macBrowsers() []string {
 }
 
 func openWindow(url, profile string) error {
-	exes := []string{"microsoft-edge", "google-chrome", "chromium", "chromium-browser"}
+	exes := []string{"microsoft-edge", "microsoft-edge-stable", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser", "brave", "vivaldi", "vivaldi-stable"}
 	if runtime.GOOS == "darwin" {
 		// a Chrome-family browser gives the editor a window of its own; without one the default browser opens it
 		exes = macBrowsers()
@@ -76,7 +127,7 @@ func blenderConfigDirs() []string {
 	if runtime.GOOS == "darwin" {
 		return []string{filepath.Join(home, "Library", "Application Support", "Blender")}
 	}
-	return []string{filepath.Join(home, ".config", "blender")}
+	return []string{filepath.Join(home, ".config", "blender"), filepath.Join(home, ".var", "app", "org.blender.Blender", "config", "blender")}
 }
 
 func findBlender() string {
@@ -97,6 +148,22 @@ func findBlender() string {
 			cands = append(cands, filepath.Join(lib, "steamapps", "common", "Blender", "Blender.app", "Contents", "MacOS", "Blender"))
 		}
 	}
+	if runtime.GOOS == "linux" {
+		// the official download unpacked somewhere (newest name last in a glob, so walk it backwards), Steam's copy,
+		// then Flatpak's launchers (sandboxed: last, as its /tmp is its own)
+		home, _ := os.UserHomeDir()
+		for _, pat := range []string{"/opt/blender*/blender", filepath.Join(home, "blender*", "blender"), filepath.Join(home, "Applications", "blender*", "blender"),
+			filepath.Join(home, "Downloads", "blender*", "blender"), filepath.Join(home, ".local", "share", "blender*", "blender")} {
+			more, _ := filepath.Glob(pat)
+			for i := len(more) - 1; i >= 0; i-- {
+				cands = append(cands, more[i])
+			}
+		}
+		for _, lib := range steamLibraries() {
+			cands = append(cands, filepath.Join(lib, "steamapps", "common", "Blender", "blender"))
+		}
+		cands = append(cands, filepath.Join(home, ".local", "share", "flatpak", "exports", "bin", "org.blender.Blender"), "/var/lib/flatpak/exports/bin/org.blender.Blender")
+	}
 	for _, c := range cands {
 		if p, err := exec.LookPath(c); err == nil {
 			return p
@@ -113,7 +180,22 @@ func steamRoots() []string {
 	if runtime.GOOS == "darwin" {
 		return []string{filepath.Join(home, "Library", "Application Support", "Steam")}
 	}
-	return []string{filepath.Join(home, ".steam", "steam"), filepath.Join(home, ".local", "share", "Steam")}
+	// native Steam (~/.steam/steam is usually a link to ~/.local/share/Steam), Flatpak's and Snap's
+	var out []string
+	seen := map[string]bool{}
+	for _, p := range []string{filepath.Join(home, ".local", "share", "Steam"), filepath.Join(home, ".steam", "steam"), filepath.Join(home, ".steam", "root"),
+		filepath.Join(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"), filepath.Join(home, ".var", "app", "com.valvesoftware.Steam", "data", "Steam"),
+		filepath.Join(home, "snap", "steam", "common", ".local", "share", "Steam")} {
+		key := p
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			key = r
+		}
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func gameRunning() bool {
@@ -126,10 +208,12 @@ func gameRunning() bool {
 // extraGameFolders: places beside the Steam libraries where the game may be. On a Mac the App Store's copy (and a
 // copy dragged out of Steam's folder) is an app in an Applications folder.
 func extraGameFolders() []string {
-	if runtime.GOOS != "darwin" {
-		return nil
-	}
 	home, _ := os.UserHomeDir()
+	if runtime.GOOS != "darwin" { // GOG's copy through Heroic, Lutris or by hand
+		out := []string{filepath.Join(home, "Games", "Heroic", "No Man's Sky"), filepath.Join(home, "GOG Games", "No Man's Sky")}
+		more, _ := filepath.Glob(filepath.Join(home, "Games", "*[Nn]o*[Mm]an*"))
+		return append(out, more...)
+	}
 	return []string{"/Applications/No Man's Sky.app", filepath.Join(home, "Applications", "No Man's Sky.app"), "/Applications", filepath.Join(home, "Applications")}
 }
 
@@ -189,14 +273,66 @@ func pickFile(title, filter, startDir string) (string, error) {
 		}
 		return macChoose("file", title, startDir, types)
 	}
-	return "", fmt.Errorf("choosing a file needs the Windows or Mac app")
+	return linuxChoose(false, title, filter, startDir)
 }
 
 func pickFolder(title string) (string, error) {
 	if runtime.GOOS == "darwin" {
 		return macChoose("folder", title, "", nil)
 	}
-	return "", fmt.Errorf("choosing a folder needs the Windows or Mac app; type the folder's path instead")
+	return linuxChoose(true, title, "", "")
+}
+
+// linuxChoose shows the desktop's own chooser: zenity (GNOME and most others) or kdialog (KDE). Cancelling gives "".
+func linuxChoose(folder bool, title, filter, startDir string) (string, error) {
+	var exts []string
+	if i := strings.LastIndex(filter, "|"); i >= 0 {
+		for _, m := range pickExtRe.FindAllStringSubmatch(filter[i+1:], -1) {
+			exts = append(exts, "*."+m[1])
+		}
+	}
+	label := "Files"
+	if i := strings.Index(filter, "|"); i > 0 {
+		label = strings.TrimSpace(strings.SplitN(filter[:i], "(", 2)[0])
+	}
+	start := startDir
+	if st, err := os.Stat(start); err != nil || !st.IsDir() {
+		start, _ = os.UserHomeDir()
+	}
+	var cmd *exec.Cmd
+	kde := strings.Contains(strings.ToUpper(os.Getenv("XDG_CURRENT_DESKTOP")), "KDE")
+	zen, zerr := exec.LookPath("zenity")
+	kd, kerr := exec.LookPath("kdialog")
+	switch {
+	case kerr == nil && (kde || zerr != nil):
+		if folder {
+			cmd = exec.Command(kd, "--title", title, "--getexistingdirectory", start)
+		} else {
+			f := ""
+			if len(exts) > 0 {
+				f = strings.Join(exts, " ") + "|" + label
+			}
+			cmd = exec.Command(kd, "--title", title, "--getopenfilename", start, f)
+		}
+	case zerr == nil:
+		args := []string{"--file-selection", "--title=" + title, "--filename=" + start + "/"}
+		if folder {
+			args = append(args, "--directory")
+		} else if len(exts) > 0 {
+			args = append(args, "--file-filter="+label+" | "+strings.Join(exts, " "), "--file-filter=All files | *")
+		}
+		cmd = exec.Command(zen, args...)
+	default:
+		return "", fmt.Errorf("no file chooser was found (install zenity or kdialog), so type the path instead")
+	}
+	out, err := cmd.Output()
+	if err != nil {
+		if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 { // both say 1 for Cancel
+			return "", nil
+		}
+		return "", fmt.Errorf("the chooser couldn't be opened: %v", err)
+	}
+	return strings.TrimRight(strings.TrimSpace(string(out)), "/"), nil
 }
 
 // the editor's own window is Windows only for now; elsewhere the browser window is used

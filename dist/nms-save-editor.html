@@ -1885,6 +1885,7 @@ const S = {
 function kOf(m, name) { if (!(m instanceof Map)) return null; const o = NAME2OBF[name]; if (o && m.has(o)) return o; if (m.has(name)) return name; return null; }
 function g(m, ...names) { let v = m; for (const n of names) { if (!(v instanceof Map)) return undefined; const k = kOf(v, n); if (k == null) return undefined; v = v.get(k); } return v; }
 const IS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent || '');
+const IS_LINUX = !IS_MAC && /Linux|X11|CrOS/i.test(navigator.platform || navigator.userAgent || '') && !/Android/i.test(navigator.userAgent || '');
 function keyFor(name) { return S.obf && NAME2OBF[name] ? NAME2OBF[name] : name; }
 function set(m, name, val) { const k = kOf(m, name) ?? keyFor(name); m.set(k, val); markDirty(); }
 const num = (v) => (v == null ? 0 : Number(v instanceof Num ? v.raw : v));
@@ -5534,8 +5535,8 @@ async function autoRenderCorvettes() {
 async function renderSettingsDialog() {
   let s; try { s = await renderSetup(); } catch (e) { toast(e.message, true); return; }
   const okP = dialog('Settings', `<h3 class="label">Corvette covers</h3><p>Corvettes are rendered by your own Blender with Charon Forge's part models. Leave a box empty to find it automatically.</p>
-    <label class="field"><span>Blender (${IS_MAC ? 'Blender.app' : 'blender.exe'})${s.blender ? ', found: ' + esc(s.blender) : ', not found'}</span><input class="input mono" id="rsB" value="${esc(s.blenderSet || '')}" placeholder="${IS_MAC ? '/Applications/Blender.app/Contents/MacOS/Blender' : 'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe'}"></label>
-    <label class="field" style="margin-top:10px"><span>Charon Forge folder${s.charon ? ', found: ' + esc(s.charon) : ', not found'}</span><input class="input mono" id="rsC" value="${esc(s.charonSet || '')}" placeholder="${IS_MAC ? '~/Library/Application Support/Blender/5.0/extensions/user_default' : '...\\Blender\\5.0\\extensions\\user_default'}"></label>
+    <label class="field"><span>Blender (${IS_MAC ? 'Blender.app' : IS_LINUX ? 'the blender program' : 'blender.exe'})${s.blender ? ', found: ' + esc(s.blender) : ', not found'}</span><input class="input mono" id="rsB" value="${esc(s.blenderSet || '')}" placeholder="${IS_MAC ? '/Applications/Blender.app/Contents/MacOS/Blender' : IS_LINUX ? '/usr/bin/blender' : 'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe'}"></label>
+    <label class="field" style="margin-top:10px"><span>Charon Forge folder${s.charon ? ', found: ' + esc(s.charon) : ', not found'}</span><input class="input mono" id="rsC" value="${esc(s.charonSet || '')}" placeholder="${IS_MAC ? '~/Library/Application Support/Blender/5.0/extensions/user_default' : IS_LINUX ? '~/.config/blender/5.0/extensions/user_default' : '...\\Blender\\5.0\\extensions\\user_default'}"></label>
     <label class="field" style="margin-top:10px"><span>Screenshot folder (optional; Steam's No Man's Sky folder is used anyway)</span><input class="input mono" id="rsSh" value="${esc(s.shots || '')}" placeholder="D:\\Pictures\\No Man's Sky"></label>
     <div class="two" style="margin-top:10px"><label class="field"><span>Size (pixels)</span><input class="input" id="rsS" type="number" min="256" max="2048" value="${s.size}"></label><label class="field"><span>Quality (samples)</span><input class="input" id="rsQ" type="number" min="4" max="512" value="${s.samples}"></label></div>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="rsAuto"${s.autoRender !== false ? ' checked' : ''}> Render corvettes without a cover automatically, in the background, when a save opens</label>
@@ -12231,7 +12232,7 @@ PAGES.items = (el) => {
           : lib.items ? `<h3>${lib.items.toLocaleString()} items from your game</h3><p class="dim">Built ${esc(new Date(lib.built).toLocaleString())} from <span class="mono">${esc(lib.builtFrom || '')}</span>${lib.missingIcons ? `. ${lib.missingIcons.toLocaleString()} icons couldn't be read.` : '.'}${lib.stale ? ' <b>The game has been updated since; rebuild to match.</b>' : ''}</p>`
           : `<h3>No item library yet</h3><p class="dim">${lib.game ? 'Build it from your game. It takes about a minute.' : "No Man's Sky wasn't found through Steam. Paste the game's folder below (the one that contains GAMEDATA; on a Mac, the No Man's Sky app or the folder it is in)."}</p>`}
         ${st.state === 'error' || S.libError ? `<p class="err">${esc(st.error || S.libError)}</p>` : ''}
-        <form class="row db-form" id="gameForm"><label class="field"><span>No Man's Sky folder</span><input class="input mono" id="gamePath" placeholder="${IS_MAC ? "~/Library/Application Support/Steam/steamapps/common/No Man's Sky" : "C:\\Program Files (x86)\\Steam\\steamapps\\common\\No Man's Sky"}" value="${esc(lib.gameSet || (lib.game || '').replace(/[\\/]GAMEDATA[\\/](PCBANKS|MACOSBANKS)$/i, ''))}"></label><button class="btn" type="submit">Use this folder</button></form>
+        <form class="row db-form" id="gameForm"><label class="field"><span>No Man's Sky folder</span><input class="input mono" id="gamePath" placeholder="${IS_MAC ? "~/Library/Application Support/Steam/steamapps/common/No Man's Sky" : IS_LINUX ? "~/.local/share/Steam/steamapps/common/No Man's Sky" : "C:\\Program Files (x86)\\Steam\\steamapps\\common\\No Man's Sky"}" value="${esc(lib.gameSet || (lib.game || '').replace(/[\\/]GAMEDATA[\\/](PCBANKS|MACOSBANKS)$/i, ''))}"></label><button class="btn" type="submit">Use this folder</button></form>
         <div class="toolbar"><button class="btn primary" id="libBuild"${building ? ' disabled' : ''}>${lib.items ? 'Rebuild from the game' : 'Build item library'}</button></div>
       </div>
       <details class="panel gf-panel"${foldAttr('itemdb-jar')}><summary><h3>Goatfungus's item database (optional)</h3></summary>
@@ -12455,7 +12456,7 @@ async function saveReport(btn) {
   try {
     const r = await api('/api/report', { method: 'POST' }); if (!r.ok) throw new Error((await r.text()).trim());
     const d = await r.json();
-    await dialog('Report saved', `<p>Saved as <b>${esc(d.path.split(/[\\/]/).pop())}</b> and shown in ${IS_MAC ? 'Finder' : 'Explorer'}. Send that zip to the developer.</p>${d.changed ? `<p data-keep><b>The game has changed ${d.changed === 1 ? 'one table' : d.changed + ' tables'} since this version of DryDock was made.</b> Some names, pictures or sizes may be missing until DryDock is updated; your saves are not affected. The changed ${d.changed === 1 ? 'table is' : 'tables are'} in the zip.</p>` : ''}<p class="dim">It lists the folders DryDock looked in and what it found, how the game's files are packed, and a few small sample files. Nothing from inside your saves is in it. Folder paths include your user name.</p>
+    await dialog('Report saved', `<p>Saved as <b>${esc(d.path.split(/[\\/]/).pop())}</b> and shown in ${IS_MAC ? 'Finder' : IS_LINUX ? 'your file manager' : 'Explorer'}. Send that zip to the developer.</p>${d.changed ? `<p data-keep><b>The game has changed ${d.changed === 1 ? 'one table' : d.changed + ' tables'} since this version of DryDock was made.</b> Some names, pictures or sizes may be missing until DryDock is updated; your saves are not affected. The changed ${d.changed === 1 ? 'table is' : 'tables are'} in the zip.</p>` : ''}<p class="dim">It lists the folders DryDock looked in and what it found, how the game's files are packed, and a few small sample files. Nothing from inside your saves is in it. Folder paths include your user name.</p>
       <details class="menu" style="margin-top:10px"><summary>What it says</summary><pre class="report-text">${esc(d.text || '')}</pre></details><p class="dim small-print mono" data-keep>${esc(d.path)}</p>`, [['Close', false]]);
   } catch (e) { toast('The report couldn\'t be made: ' + e.message, true); }
   if (btn) btn.disabled = false;
@@ -12472,6 +12473,7 @@ async function appLoadRoots() {
   $('#appWhere').innerHTML = accts.length ? `Saves found in ${where}.` : `No saves found in ${where}. If yours are somewhere else, use a different folder below. If you can't find them either, <button class="link report-btn" type="button">save a report for the developer</button>.`;
   wireReportBtns($('#appWhere'));
   if (IS_MAC) $('#otherPath').placeholder = '/Users/you/Library/Application Support/HelloGames/NMS/st_7656…';
+  if (IS_LINUX) $('#otherPath').placeholder = '~/.local/share/Steam/steamapps/compatdata/275850/pfx/drive_c/users/steamuser/AppData/Roaming/HelloGames/NMS/st_7656…';
   const box = $('#acctList'); box.innerHTML = '';
   if (accts.length > 1) {
     box.innerHTML = accts.map((a, i) => `<button class="pick" data-i="${i}" aria-pressed="false"><span class="pn">${esc(a.label)}</span><span class="ps">${a.saves} saves, last played ${esc(fmtWhen(a.newest))}</span></button>`).join('');

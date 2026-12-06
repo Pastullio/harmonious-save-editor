@@ -129,6 +129,19 @@ func buildReport() *reportOut {
 			o.say("  %s/: %d save files, %d other entries%s", e.Name(), saves, other, map[bool]string{true: "  <- an account DryDock lists", false: ""}[acctRe.MatchString(e.Name())])
 		}
 	}
+	if runtime.GOOS == "linux" { // Proton and Wine prefixes the game might run in
+		for _, lib := range steamLibraries() {
+			pfx := filepath.Join(lib, "steamapps", "compatdata", "275850")
+			o.say("Steam's prefix for the game in %s: %s", lib, there(pfx))
+			if there(pfx) == "folder" {
+				users := filepath.Join(pfx, "pfx", "drive_c", "users")
+				o.tree(users, 4, 40)
+			}
+		}
+		hg, _ := filepath.Glob(filepath.Join(home, "*", "*", "drive_c", "users", "*", "AppData", "Roaming", "HelloGames"))
+		more, _ := filepath.Glob(filepath.Join(home, "Games", "Heroic", "Prefixes", "*", "*", "drive_c", "users", "*", "AppData", "Roaming", "HelloGames"))
+		o.say("Other Wine prefixes with a HelloGames folder: %v", append(hg, more...))
+	}
 	if runtime.GOOS == "darwin" { // where else a Mac might keep them
 		for _, d := range []string{filepath.Join(home, "Library", "Application Support", "HelloGames"), filepath.Join(home, "Library", "Application Support", "Steam", "userdata")} {
 			o.say("%s (%s)", d, there(d))
@@ -197,6 +210,23 @@ func buildReport() *reportOut {
 	o.say("Charon Forge found: %s", orNone(findCharon()))
 
 	o.head("Window")
+	if runtime.GOOS == "linux" {
+		o.say("Desktop: %q, session: %q, display: %q / wayland %q", os.Getenv("XDG_CURRENT_DESKTOP"), os.Getenv("XDG_SESSION_TYPE"), os.Getenv("DISPLAY"), os.Getenv("WAYLAND_DISPLAY"))
+		if b, err := os.ReadFile("/etc/os-release"); err == nil {
+			for _, l := range strings.Split(string(b), "\n") {
+				if strings.HasPrefix(l, "PRETTY_NAME=") {
+					o.say("System: %s", strings.Trim(strings.TrimPrefix(l, "PRETTY_NAME="), `"`))
+				}
+			}
+		}
+		for _, t := range []string{"microsoft-edge", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser", "vivaldi", "xdg-open", "zenity", "kdialog", "flatpak"} {
+			p, err := exec.LookPath(t)
+			if err != nil {
+				p = "(not found)"
+			}
+			o.say("%s: %s", t, p)
+		}
+	}
 	if runtime.GOOS == "darwin" {
 		for _, b := range macBrowsers() {
 			o.say("%s (%s)", b, there(b))

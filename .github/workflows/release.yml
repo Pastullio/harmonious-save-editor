@@ -46,3 +46,14 @@ jobs:
           node build.js
           tools/build-mac.sh "$VERSION"
           gh release upload "v$VERSION" dist-mac/HarmoniousDryDock-Mac.zip
+      # The Linux and Steam Deck test build (2026-12-06), added the same way.
+      - name: Add the Linux test build
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(jq -r .version dist/version.json)
+          if gh release view "v$VERSION" --json assets --jq '.assets[].name' | grep -qx HarmoniousDryDock-Linux.tar.gz; then echo "the Linux build is already there"; exit 0; fi
+          [ -f desktop/index.html ] || node build.js
+          tools/build-linux.sh "$VERSION"
+          gh release upload "v$VERSION" dist-linux/HarmoniousDryDock-Linux.tar.gz

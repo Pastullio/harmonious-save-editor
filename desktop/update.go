@@ -147,10 +147,14 @@ func manualDownload() string {
 	if runtime.GOOS == "darwin" {
 		return releasesURL + "/download/" + macZipName
 	}
+	if runtime.GOOS == "linux" {
+		return releasesURL + "/download/" + linuxTarName
+	}
 	return releasesURL
 }
 
 const macZipName = "HarmoniousDryDock-Mac.zip"
+const linuxTarName = "HarmoniousDryDock-Linux.tar.gz"
 
 func handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {

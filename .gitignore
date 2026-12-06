@@ -9,3 +9,4 @@ __pycache__/
 desktop/harmonious-save-editor
 desktop/guide.html
 dist-mac/
+dist-linux/
