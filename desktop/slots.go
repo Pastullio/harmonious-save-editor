@@ -77,13 +77,24 @@ func documentsDir() string {
 	if home == "" {
 		return ""
 	}
+	var cands []string
 	if d := xdgDocuments(home); d != "" && d != home && fileExists(d) {
-		return d
+		cands = append(cands, d)
 	}
 	for _, d := range []string{"OneDrive/Documents", "Documents"} {
 		if p := filepath.Join(home, filepath.FromSlash(d)); fileExists(p) {
-			return p
+			cands = append(cands, p)
 		}
+	}
+	// the folder that already holds DryDock's files wins, so the Dock Yard and Exports never seem to vanish (a PC
+	// can have both ~/Documents and a language's own folder; the Linux tester's files were in ~/Documents)
+	for _, c := range cands {
+		if fileExists(filepath.Join(c, "Harmonious Save Editor")) || fileExists(filepath.Join(c, "Harmonious Save Editor backups")) {
+			return c
+		}
+	}
+	if len(cands) > 0 {
+		return cands[0]
 	}
 	return ""
 }

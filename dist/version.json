@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.06.1844",
+  "version": "2026.12.06.1857",
   "date": "2026-12-06",
-  "size": 15376896,
-  "sha256": "8cb666a3ef23a7ccb218c5360de1e436f4113dcebb0f6eb777a8714cff873376",
-  "notes": "Linux: exports, the Dock Yard and backups now go to your own Documents folder whatever it's called in your language (Dokumente, Documentos…). Before, they could land in a hidden folder, so Blender couldn't see the LiveLink add-on. Anything already saved there is moved across when DryDock starts.\nLiveLink add-on 1.34.2: finds DryDock from a Flatpak Blender on Linux too.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.1844/HarmoniousSaveEditor.exe",
+  "size": 15377920,
+  "sha256": "dbe62ec6297b8f4569ce30dd832bd4d27cb3c8f7bd0723b1c57aecfd7f983f8d",
+  "notes": "Linux: DryDock keeps using the Documents folder that already holds your Dock Yard and Exports, even when your desktop names another one.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.1857/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

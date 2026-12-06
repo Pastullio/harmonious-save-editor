@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.06.1857",
+  "date": "2026-12-06",
+  "notes": [
+   "Linux: DryDock keeps using the Documents folder that already holds your Dock Yard and Exports, even when your desktop names another one."
+  ]
+ },
+ {
   "version": "2026.12.06.1844",
   "date": "2026-12-06",
   "notes": [
