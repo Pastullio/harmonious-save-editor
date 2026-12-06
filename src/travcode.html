@@ -1,0 +1,265 @@
+<title>Traveller Share Code</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, a little occasion: a portal you step through to share your traveller
+   IDEA a transmission card from the game's world: your traveller's name, their outfit colours as a spectrum, the code as the signal
+   PICTURE the card, drawn large: colour bands from the save's own palette, name, code and copy buttons
+   COLOUR deep space #070b16, ice white ink, DryDock's teal #3fe0d0, violet #a77bff, magenta #ff3fa0
+   TYPE Jost 600 display + Jost text (DryDock's own face)
+   LAYOUT laptop: title row, then drop zone + steps left, card right; phone: title, card, drop zone, steps */
+:root{color-scheme:dark;--bg:#070b16;--panel:#0f1628;--edge:rgba(126,232,255,.18);--ink:#eef4ff;--dim:#a9b6cc;--teal:#3fe0d0;--violet:#a77bff;--mag:#ff3fa0}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.sky{background:radial-gradient(ellipse 70% 60% at 85% 0%,rgba(167,123,255,.22),transparent 70%),radial-gradient(ellipse 60% 60% at 0% 100%,rgba(63,224,208,.12),transparent 70%),var(--bg);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
+.band{padding-bottom:40px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+header{display:flex;gap:18px;align-items:center;margin-bottom:26px}
+header img{width:92px;height:auto;flex:none;filter:drop-shadow(0 0 18px rgba(167,123,255,.35))}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:600}
+.lede{color:var(--dim);margin:6px 0 0;font-size:17px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:start}
+.left{display:grid;gap:18px}
+.drop{border:2px dashed rgba(63,224,208,.45);border-radius:18px;background:rgba(63,224,208,.05);padding:26px 22px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--teal);background:rgba(63,224,208,.1)}
+.drop:focus-within{outline:2px solid var(--teal);outline-offset:3px}
+.drop b{display:block;font-size:21px;font-weight:600}
+.drop span{color:var(--dim)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop .pick{display:inline-block;margin-top:14px;background:var(--teal);color:#04201c;font-weight:600;border-radius:99px;padding:10px 22px}
+.status{min-height:24px;margin:0;font-size:15px}
+.status.err{color:#ff8aa8}
+.status.ok{color:var(--teal)}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:18px 20px}
+.panel h2{font-size:19px;margin:0 0 8px;font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button{font:inherit;font-size:14px;color:var(--dim);background:none;border:1px solid var(--edge);border-radius:99px;padding:5px 13px;cursor:pointer}
+.tabs button[aria-pressed=true]{color:#04201c;background:var(--teal);border-color:var(--teal)}
+.where{margin:0;padding-left:20px}
+.where li{margin:4px 0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:rgba(255,255,255,.07);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+.note{color:var(--dim);font-size:14.5px;margin:10px 0 0}
+.card{position:relative;border-radius:22px;overflow:hidden;background:#0b1222;border:1px solid var(--edge);box-shadow:0 0 0 1px rgba(167,123,255,.08),0 20px 60px -30px rgba(167,123,255,.5)}
+.bands{display:flex;height:150px}
+.bands i{flex:1}
+.sweep{position:absolute;left:0;right:0;top:0;height:150px;background:linear-gradient(180deg,transparent 40%,#0b1222),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 5px);pointer-events:none}
+.cardbody{position:relative;padding:0 24px 22px;margin-top:-46px}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:#04201c;background:var(--teal);border-radius:99px;padding:3px 11px}
+.tag.ex{background:#ffd36b33;color:#ffe3a3;border:1px solid #ffd36b55}
+.name{font-size:clamp(30px,4vw,42px);font-weight:600;line-height:1.05;letter-spacing:-.02em;margin:10px 0 4px;overflow-wrap:anywhere}
+.facts{color:var(--dim);font-size:15px;margin:0 0 16px}
+.dots{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 16px}
+.dots i{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.14)}
+.codebox{width:100%;height:118px;resize:vertical;font:13px/1.45 ui-monospace,Consolas,monospace;color:#cfe9ff;background:#050912;border:1px solid var(--edge);border-radius:12px;padding:10px 12px;overflow-wrap:anywhere}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{font:inherit;font-weight:600;font-size:15px;border-radius:99px;padding:10px 18px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);background:rgba(255,255,255,.04);min-height:44px}
+.btn.main{background:linear-gradient(90deg,var(--violet),var(--mag));border-color:transparent;color:#fff}
+.btn:hover{border-color:var(--teal)}
+.btn:disabled{opacity:.45;cursor:default}
+.fit{font-size:14px;color:var(--dim);margin:10px 0 0}
+.next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+.next .panel p{margin:0;color:var(--dim);font-size:15px}
+.next a{color:var(--teal)}
+.ctx{display:flex;gap:8px;align-items:center;margin:0 0 14px;font-size:14.5px;color:var(--dim);flex-wrap:wrap}
+.ctx button{font:inherit;font-size:14px;border-radius:99px;border:1px solid var(--edge);background:none;color:var(--dim);padding:4px 12px;cursor:pointer}
+.ctx button[aria-pressed=true]{background:var(--violet);border-color:var(--violet);color:#fff}
+footer{color:var(--dim);font-size:14px;margin-top:26px}
+footer a{color:var(--dim)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.card{order:-1}.next{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){header img{width:64px}.bands{height:110px}.sweep{height:110px}.cardbody{margin-top:-36px;padding:0 16px 18px}}
+@media(prefers-reduced-motion:reduce){.drop{transition:none}}
+</style>
+
+<div class="sky band"><div class="wrap">
+  <header>
+    <img src="@@LOGO@@" alt="Harmonious DryDock">
+    <div>
+      <h1>Get your traveller's share code</h1>
+      <p class="lede">Drop in your No Man's Sky save and get a short code for your traveller's look, ready to post anywhere. No download, no sign-up. Your save never leaves this page.</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="left">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".hg" multiple>
+        <b>Drop your save here</b>
+        <span>a file called <code>save.hg</code>, <code>save2.hg</code>, <code>save3.hg</code>…</span><br>
+        <span class="pick">Choose save file</span>
+      </label>
+      <p class="status" id="status" role="status"></p>
+
+      <div class="panel">
+        <h2>Where is my save?</h2>
+        <div class="tabs" id="tabs">
+          <button type="button" data-os="win" aria-pressed="true">Windows</button>
+          <button type="button" data-os="mac" aria-pressed="false">Mac</button>
+          <button type="button" data-os="linux" aria-pressed="false">Linux / Steam Deck</button>
+        </div>
+        <div data-pane="win">
+          <ol class="where">
+            <li>Press <b>Choose save file</b>.</li>
+            <li>Paste <code>%APPDATA%\HelloGames\NMS</code> into the file box's address bar and press Enter.</li>
+            <li>Open the <code>st_</code> folder (Steam) or <code>DefaultUser</code> (GOG) and pick the newest <code>save…hg</code>.</li>
+          </ol>
+        </div>
+        <div data-pane="mac" hidden>
+          <ol class="where">
+            <li>Press <b>Choose save file</b>, then Cmd+Shift+G.</li>
+            <li>Paste <code>~/Library/Application Support/HelloGames/NMS</code> and press Enter.</li>
+            <li>Open the <code>st_</code> folder and pick the newest <code>save…hg</code>.</li>
+          </ol>
+        </div>
+        <div data-pane="linux" hidden>
+          <ol class="where">
+            <li>Press <b>Choose save file</b> (on Steam Deck, use Desktop Mode).</li>
+            <li>Go to <code>~/.local/share/Steam/steamapps/compatdata/275850/pfx/drive_c/users/steamuser/AppData/Roaming/HelloGames/NMS</code> (Ctrl+H shows hidden folders).</li>
+            <li>Open the <code>st_</code> folder and pick the newest <code>save…hg</code>.</li>
+          </ol>
+        </div>
+        <p class="note">Any slot works: your look is the same in every save of that game. The small <code>mf_</code> files aren't needed.</p>
+      </div>
+    </div>
+
+    <div class="card" id="card" aria-live="polite">
+      <div class="bands" id="bands"></div><div class="sweep"></div>
+      <div class="cardbody">
+        <span class="tag ex" id="tag">Example traveller</span>
+        <div class="name" id="name">Pastullio</div>
+        <p class="facts" id="facts"></p>
+        <div class="ctx" id="ctx" hidden>Look from: <button type="button" data-c="BaseContext">Main game</button><button type="button" data-c="ExpeditionContext">Expedition</button></div>
+        <div class="dots" id="dots"></div>
+        <textarea class="codebox" id="code" readonly spellcheck="false" aria-label="Share code"></textarea>
+        <div class="btns">
+          <button class="btn main" type="button" id="copyPost">Copy for Discord</button>
+          <button class="btn" type="button" id="copyCode">Copy the code</button>
+        </div>
+        <p class="fit" id="fit"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="next">
+    <div class="panel"><h2>Post it anywhere</h2><p>The code is plain text: Discord, Reddit, Steam, X. <b>Copy for Discord</b> wraps it so Discord keeps it whole with its own copy button. Share it in the <a href="https://discord.gg/NzTHwmQpy">DryDock Discord</a> traveller channel.</p></div>
+    <div class="panel"><h2>Use one you were sent</h2><p>In <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Harmonious DryDock</a>, open <b>Traveller › Shared travellers</b> and paste the code. DryDock builds the traveller from your own copy of the game, ready to pose in Blender, render or 3D print.</p></div>
+    <div class="panel"><h2>What's in a code</h2><p>Only the look: which parts your traveller wears, their colours and finishes, and your name. No coordinates, inventory, bases or Steam ID. It never changes anyone's save.</p></div>
+  </div>
+
+  <footer>Made with <a href="https://github.com/Pastullio/harmonious-save-editor">Harmonious DryDock</a> by Pastullio the Harmonious. Steam and GOG PC saves (Frontiers and later). The code is the same one DryDock makes with Traveller › Share.</footer>
+</div></div>
+
+<script>
+{
+/*@@CODEC@@*/
+const OBF = /*@@KEYS@@*/{};
+const C = window.NMSCodec, $ = (s) => document.querySelector(s);
+const kOf = (m, n) => (m instanceof Map ? (OBF[n] && m.has(OBF[n]) ? OBF[n] : m.has(n) ? n : null) : null);
+const g = (m, ...ns) => { let v = m; for (const n of ns) { const k = kOf(v, n); if (k == null) return undefined; v = v.get(k); } return v; };
+const str = (v) => (v == null ? '' : String(v));
+const num = (v) => (v == null ? 0 : Number(v instanceof C.Num ? v.raw : v));
+const untag = (t) => String(t || '').replace(/<[^>]*>/g, '').trim();
+
+// the same code DryDock's Traveller › Share makes (travCodeMake in DryDock's page)
+const TRAV_CODE = 'HDT', TRAV_CODE_V = 1, DISCORD_MAX = 2000;
+async function travCodeMake(t) {
+  const r4 = (x) => Math.round(x * 1e4) / 1e4, look = t.look || { c: [], t: [] };
+  const doc = { v: TRAV_CODE_V, n: String(t.name || 'Traveller').slice(0, 60), g: t.groups.map((x) => x.replace(/^\^/, '')), c: (look.c || []).map((x) => [x.p, x.a, ...x.c.slice(0, 4).map(r4)]), t: look.t || [] };
+  const raw = new Uint8Array(await new Response(new Blob([JSON.stringify(doc)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let bin = ''; for (const b of raw) bin += String.fromCharCode(b);
+  return TRAV_CODE + TRAV_CODE_V + ':' + btoa(bin).replace(/=+$/, '');
+}
+function lookOf(e) {
+  const cd = e && g(e, 'CustomData'); if (!cd) return null;
+  const c = (g(cd, 'Colours') || []).map((x) => ({ p: str(g(x, 'Palette', 'Palette')), a: str(g(x, 'Palette', 'ColourAlt')), c: (g(x, 'Colour') || []).map(num) })).filter((x) => x.p && x.c.length >= 3);
+  const t = (g(cd, 'TextureOptions') || []).map((x) => [str(g(x, 'TextureOptionGroupName')).replace(/^\^/, ''), str(g(x, 'TextureOptionName')).replace(/^\^/, '')]).filter(([a, b]) => a && b);
+  return c.length || t.length ? { c, t } : null;
+}
+function travellerOf(ps) {
+  const cc = g(ps, 'CharacterCustomisationData'), e = Array.isArray(cc) ? cc[0] : null;
+  const groups = ((e && g(e, 'CustomData', 'DescriptorGroups')) || []).map(str).filter((x) => x && x !== '^');
+  let name = '';
+  for (const b of g(ps, 'PersistentPlayerBases') || []) { const n = untag(str(g(b, 'Owner', 'USN'))); if (n) { name = n; break; } }
+  return { name: name || 'Traveller', groups, look: lookOf(e) };
+}
+
+const SAMPLE = { name: 'Pastullio', groups: ['^HEAD_ASTBOT2', '^TORSO_VYK', '^ARMS_VYK', '^LEGS_VYK', '^HANDS_KOR', '^BACKPACK_FOURTH', '^CAPE_HOOD'],
+  look: { c: [[.07, .43, .83], [.94, .96, 1], [.12, .12, .14], [.25, .78, .95], [.55, .38, .98], [.86, .32, .64], [.3, .3, .34]].map((c, i) => ({ p: 'SKIN_' + i, a: 'PRIMARY', c: [...c, 1] })), t: [['ARMOUR', 'METAL'], ['TRIM', 'GOLD']] } };
+let state = { t: SAMPLE, example: true, save: null, ctx: null };
+
+const hex = (c) => '#' + c.slice(0, 3).map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+function swatches(look) {
+  const seen = new Set(), out = [];
+  for (const x of (look && look.c) || []) { const h = hex(x.c); if (!seen.has(h)) { seen.add(h); out.push(h); } }
+  return out;
+}
+async function show() {
+  const t = state.t, sw = swatches(t.look), code = await travCodeMake(t), post = '```\n' + code + '\n```';
+  $('#bands').innerHTML = (sw.length ? sw : ['#3fe0d0', '#a77bff', '#ff3fa0']).slice(0, 14).map((h) => `<i style="background:${h}"></i>`).join('');
+  $('#dots').innerHTML = sw.slice(0, 40).map((h) => `<i style="background:${h}" title="${h}"></i>`).join('');
+  $('#name').textContent = t.name;
+  $('#tag').textContent = state.example ? 'Example traveller' : 'Your traveller';
+  $('#tag').className = 'tag' + (state.example ? ' ex' : '');
+  const nt = (t.look && t.look.t.length) || 0;
+  $('#facts').textContent = `${t.groups.length} part${t.groups.length === 1 ? '' : 's'} · ${sw.length} colour${sw.length === 1 ? '' : 's'}${nt ? ` · ${nt} finish${nt === 1 ? '' : 'es'}` : ''}${state.example ? ' · drop your save to make yours' : ''}`;
+  $('#code').value = code;
+  $('#fit').textContent = `${code.length.toLocaleString()} characters. ` + (post.length <= DISCORD_MAX ? 'Fits in one Discord message.' : `Longer than one Discord message (${DISCORD_MAX.toLocaleString()}): post it as a text file.`);
+  state.post = post; state.code = code;
+}
+const say = (msg, kind) => { const s = $('#status'); s.textContent = msg; s.className = 'status' + (kind ? ' ' + kind : ''); };
+
+function useCtx(name) {
+  const root = state.save, c = g(root, name), ps = g(c instanceof Map ? c : root, 'PlayerStateData');
+  const t = travellerOf(ps);
+  if (!t.groups.length) { say('This save has no traveller look in it yet. Try a save from later in the game.', 'err'); return false; }
+  state.t = t; state.example = false; state.ctx = name;
+  document.querySelectorAll('#ctx button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === name)));
+  return true;
+}
+async function readFiles(list) {
+  const files = [...list];
+  const f = files.find((x) => /^save\d*\.hg$/i.test(x.name)) || files.find((x) => !/^mf_/i.test(x.name) && /\.hg$/i.test(x.name)) || files[0];
+  if (!f) return;
+  if (/^mf_/i.test(f.name)) return say(`${f.name} is the small companion file. Pick the ${f.name.slice(3)} next to it.`, 'err');
+  if (/^accountdata/i.test(f.name)) return say('That one holds account rewards, not your traveller. Pick a save…hg file.', 'err');
+  say('Reading ' + f.name + '…');
+  try {
+    const save = C.readSave(new Uint8Array(await f.arrayBuffer()), null, f.name), root = save.json;
+    if (!(root instanceof Map)) throw new Error('not a save');
+    state.save = root;
+    const ctxs = ['BaseContext', 'ExpeditionContext'].filter((n) => { const c = g(root, n); return c instanceof Map && g(c, 'PlayerStateData'); });
+    const pick = ctxs.length ? (str(g(root, 'ActiveContext')) === 'Season' && ctxs.includes('ExpeditionContext') ? 'ExpeditionContext' : ctxs[0]) : null;
+    if (!g(pick ? g(root, pick) : root, 'PlayerStateData')) throw new Error('not a save');
+    $('#ctx').hidden = ctxs.length < 2;
+    if (!useCtx(pick)) return;
+    await show();
+    say(`Done: ${state.t.name}'s code is ready. Copy it below.`, 'ok');
+    if (window.matchMedia('(max-width:860px)').matches) $('#card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    say(`${f.name} couldn't be read as a No Man's Sky save. Pick a save…hg file from your NMS folder (PC saves only).`, 'err');
+  }
+}
+const drop = $('#drop');
+$('#file').addEventListener('change', (e) => readFiles(e.target.files));
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => readFiles(e.dataTransfer.files));
+document.querySelectorAll('#ctx button').forEach((b) => b.addEventListener('click', async () => { if (useCtx(b.dataset.c)) { await show(); say('Showing the look from the ' + b.textContent.toLowerCase() + '.', 'ok'); } }));
+
+async function copy(text, what) {
+  try { await navigator.clipboard.writeText(text); say(what + ' copied.' + (state.example ? ' (That was the example. Drop your save to make yours.)' : ''), 'ok'); }
+  catch (_) { $('#code').focus(); $('#code').select(); say('Your browser blocked copying. The code is selected: press Ctrl+C (Cmd+C on Mac).', 'err'); }
+}
+$('#copyPost').addEventListener('click', () => copy(state.post, 'Code copied for Discord'));
+$('#copyCode').addEventListener('click', () => copy(state.code, 'Code'));
+$('#code').addEventListener('focus', (e) => e.target.select());
+
+const guess = /Mac/i.test(navigator.platform || '') ? 'mac' : /Linux|X11/i.test(navigator.platform || navigator.userAgent || '') && !/Android/i.test(navigator.userAgent) ? 'linux' : 'win';
+const tab = (os) => { document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.os === os))); document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== os; }); };
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => tab(b.dataset.os)));
+tab(guess);
+window.__travcode = { readFiles, state: () => state };
+show();
+}
+</script>
