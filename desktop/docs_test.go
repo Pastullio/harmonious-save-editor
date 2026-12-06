@@ -28,4 +28,15 @@ func TestDocumentsDirXDG(t *testing.T) {
 	if !fileExists(filepath.Join(home, "Dokumente", "Harmonious Save Editor", "Exports", "harmonious_live_link.py")) || exportsDir() != filepath.Join(home, "Dokumente", "Harmonious Save Editor", "Exports") {
 		t.Fatalf("not moved; exports %s", exportsDir())
 	}
+
+	// both folders, DryDock's files already in ~/Documents: it stays there
+	home2 := t.TempDir()
+	t.Setenv("HOME", home2)
+	os.MkdirAll(filepath.Join(home2, ".config"), 0o755)
+	os.MkdirAll(filepath.Join(home2, "Dokumente"), 0o755)
+	os.MkdirAll(filepath.Join(home2, "Documents", "Harmonious Save Editor", "Dock Yard"), 0o755)
+	os.WriteFile(filepath.Join(home2, ".config", "user-dirs.dirs"), []byte("XDG_DOCUMENTS_DIR=\"$HOME/Dokumente\"\n"), 0o644)
+	if d := documentsDir(); d != filepath.Join(home2, "Documents") {
+		t.Fatalf("existing files: got %q", d)
+	}
 }
