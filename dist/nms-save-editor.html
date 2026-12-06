@@ -469,6 +469,8 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 @media (max-width: 980px) { .tc-wrap { grid-template-columns: 1fr; } }
 .trav-top { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 16px; }
 .trav-info h3 { margin-top: 0; }
+.trav-side { display: flex; flex-direction: column; gap: 10px; }
+.trav-more { margin: 0; padding-left: 4px; }
 @media (max-width: 760px) { .trav-top { grid-template-columns: 1fr; } }
 .sw-side-acts { display: grid; gap: 8px; margin: 14px 0 0; }
 .sw-probs { margin-top: 12px; display: grid; gap: 6px; font-size: 13px; }
@@ -571,6 +573,16 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .tg-pic { aspect-ratio: 4 / 5; border-radius: 12px; background: #070b16; display: grid; place-items: center; overflow: hidden; text-align: center; padding: 8px; }
 .tg-pic img { width: 100%; height: 100%; object-fit: contain; }
 @media (max-width: 640px) { .tg-wrap { grid-template-columns: minmax(0, 1fr); } .tg-pic { max-width: 220px; } }
+.st-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.st-tabs { display: flex; gap: 6px; }
+.st-tabs button { flex: 1; font: inherit; font-size: 13.5px; border-radius: 99px; padding: 5px 10px; cursor: pointer; border: 1px solid var(--line); background: none; color: var(--dim); }
+.st-tabs button[aria-pressed="true"] { background: var(--sec, var(--accent)); border-color: var(--sec, var(--accent)); color: #fff; }
+.st-find { font: inherit; font-size: 13.5px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: var(--ink); }
+.st-item.st-gal { display: flex; gap: 10px; align-items: center; text-align: left; }
+.st-thumb { width: 38px; height: 46px; flex: none; border-radius: 6px; object-fit: cover; background: #070b16; display: flex; overflow: hidden; }
+.st-bands i { flex: 1; }
+.tg-by { display: flex; gap: 8px; align-items: center; font-size: 13.5px; margin: 4px 0; }
+.tg-by input { flex: 1; font: inherit; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: var(--ink); }
 .st-add { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; }
 .st-grid { display: grid; grid-template-columns: 220px 1fr; gap: 16px; min-height: 300px; }
 .st-list { display: flex; flex-direction: column; gap: 6px; max-height: 460px; overflow: auto; }
@@ -2792,10 +2804,11 @@ async function travellerShareCode() {
 // The traveller gallery (owner 2026-12-06; service/gallery): the code and DryDock's own picture of the traveller go
 // through the app (/api/gallery/post) to the gallery site; the gallery link comes back with this browser's remove key.
 const GALLERY_SITE = 'https://harmonious-travellers.netlify.app';
-async function postToGallery(t, code) {
+async function postToGallery(t, code, opt = {}) {
   let pic = null, picUrl = '';
   await customDialog({ title: 'Post ' + t.name + ' to the gallery', html: `<div class="tg-wrap"><div class="tg-pic" id="tgPic"><span class="live-dot"></span></div>
     <div><p>Other players see ${esc(t.name)} in the traveller gallery and can copy the code to add them in DryDock. Only the look and the name go up, nothing else from your save.</p>
+    ${opt.other ? `<label class="tg-by">Shared by <input id="tgBy" maxlength="40" placeholder="Who made ${esc(t.name)} (optional)"></label><p class="dim small-print" data-keep>Only post travellers their makers shared publicly. The gallery shows this credit on the card.</p>` : ''}
     <label class="chk"><input type="checkbox" id="tgWithPic" checked> Post DryDock's picture of ${esc(t.name)} too</label>
     <p class="dim small-print" data-keep>Pictures show once they've been checked. Until then the card shows your colours.</p>
     <div class="toolbar"><button class="btn primary" type="button" id="tgPost">Post to the gallery</button></div>
@@ -2808,7 +2821,7 @@ async function postToGallery(t, code) {
         btn.disabled = true; note.className = 'dim'; note.textContent = 'Posting…';
         try {
           const data = withPic ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(pic); }) : '';
-          const r = await api('/api/gallery/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, picture: data, ok: !!withPic }) });
+          const r = await api('/api/gallery/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, picture: data, ok: !!withPic, by: opt.other ? ($('#tgBy', body).value || '').trim().slice(0, 40) : '' }) });
           const ans = await r.json().catch(() => ({ error: 'The gallery didn\'t answer.' }));
           if (!r.ok) throw new Error(ans.error || 'The gallery didn\'t take it.');
           const link = `${ans.site || GALLERY_SITE}/gallery.html#t=${ans.id}${ans.key ? '&k=' + encodeURIComponent(ans.key) : ''}`;
@@ -2828,28 +2841,64 @@ async function postToGallery(t, code) {
     } });
   if (picUrl) URL.revokeObjectURL(picUrl);
 }
-// Shared travellers: paste a code, keep it, look at the traveller, hand it to Blender or export it
+// Shared travellers (owner 2026-12-06: show the whole gallery, not only the codes I pulled from Discord): two tabs,
+// Gallery (the traveller gallery's list through /api/gallery/posts, pictures from the site) and My list (codes kept in
+// localStorage hse-shared-travellers). A traveller from either is built from this PC's game files; Add to Blender puts a
+// gallery one in My list first (the add-on fetches shared travellers by their place in that list). A traveller from
+// My list can be posted to the gallery with a credit (Post to the gallery, "Shared by").
 async function sharedTravellersDialog() {
-  let list = sharedTravs(), cur = null, clip = '';
+  let list = sharedTravs(), cur = null, clip = '', tab = 'gallery', gal = { posts: [], next: 0, q: '', site: GALLERY_SITE, err: '', busy: false, loaded: false };
   try { clip = await navigator.clipboard.readText(); } catch (_) {}
-  if (!/HDT\d+:[A-Za-z0-9+/]{8}/.test(clip)) clip = '';
-  await customDialog({ title: 'Shared travellers', wide: true, html: `<p>Travellers other people shared as a code. Copy a code from Discord, paste it here and press Add. Each one is built from your own game files, and your save isn't changed.</p>
+  if (!/HDT\d+:[A-Za-z0-9+/]{8}/.test(clip)) clip = ''; else tab = 'mine';
+  await customDialog({ title: 'Shared travellers', wide: true, html: `<p>Travellers other players shared. Pick one from the <b>Gallery</b>, or paste a code from Discord. Each one is built from your own game files, and your save isn't changed.</p>
     <div class="st-add"><textarea id="stPaste" class="mono" rows="2" placeholder="Paste a share code (it starts with HDT1:)" style="width:100%">${esc(clip)}</textarea><button class="btn primary" type="button" id="stAdd">Add</button></div>
-    <div class="st-grid"><div id="stList" class="st-list"></div><div id="stView" class="st-view"></div></div>`,
+    <div class="st-grid"><div class="st-side"><div class="st-tabs" role="group" aria-label="Where from"><button type="button" data-tab="gallery">Gallery</button><button type="button" data-tab="mine">My list <span id="stCount"></span></button></div>
+      <input id="stFind" class="st-find" type="search" placeholder="Find by name" aria-label="Find a traveller by name"><div id="stList" class="st-list"></div></div><div id="stView" class="st-view"></div></div>`,
     actions: [['Close', null]],
     wire: (body) => {
-      const listEl = $('#stList', body), view = $('#stView', body);
-      const drawList = () => { listEl.innerHTML = list.length ? list.map((x, k) => `<button type="button" class="st-item${cur === k ? ' on' : ''}" data-k="${k}"><b>${esc(x.name)}</b><span class="dim small-print">${esc(new Date(x.added || 0).toLocaleDateString())}</span></button>`).join('') : '<p class="dim" data-keep>No shared travellers yet.</p>'; listEl.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => show(+b.dataset.k)); };
-      const show = async (k) => {
-        cur = k; drawList(); const x = list[k]; if (!x) { view.innerHTML = ''; return; }
+      const listEl = $('#stList', body), view = $('#stView', body), find = $('#stFind', body);
+      const thumb = (p) => p.pic ? `<img class="st-thumb" src="${esc(gal.site)}/api/img?id=${esc(p.id)}&v=${+p.pic}" alt="" loading="lazy">` : `<span class="st-thumb st-bands">${(p.colours || []).slice(0, 5).map((h) => `<i style="background:${/^#[0-9a-f]{6}$/i.test(h) ? h : '#555'}"></i>`).join('')}</span>`;
+      const drawList = () => {
+        $('#stCount', body).textContent = list.length ? '(' + list.length + ')' : '';
+        body.querySelectorAll('.st-tabs [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+        find.hidden = tab !== 'gallery';
+        if (tab === 'mine') {
+          listEl.innerHTML = list.length ? list.map((x, k) => `<button type="button" class="st-item${cur && cur.mine === k ? ' on' : ''}" data-k="${k}"><b>${esc(x.name)}</b><span class="dim small-print">${esc(new Date(x.added || 0).toLocaleDateString())}</span></button>`).join('') : '<p class="dim" data-keep>Nothing here yet. Paste a code above, or pick one in the Gallery.</p>';
+        } else if (gal.err) listEl.innerHTML = `<p class="warn" data-keep>${esc(gal.err)}</p>`;
+        else if (!gal.loaded) listEl.innerHTML = '<p class="dim" data-keep>Opening the gallery…</p>';
+        else listEl.innerHTML = (gal.posts.length ? gal.posts.map((p, k) => `<button type="button" class="st-item st-gal${cur && cur.gid === p.id ? ' on' : ''}" data-g="${k}">${thumb(p)}<span><b>${esc(p.name)}</b><span class="dim small-print">${p.by ? 'Shared by ' + esc(p.by) : plural(p.parts, 'part')}</span></span></button>`).join('') : `<p class="dim" data-keep>${gal.q ? 'No traveller by that name.' : 'The gallery is empty.'}</p>`)
+          + (gal.next != null ? '<button type="button" class="btn small" id="stMore">Show more</button>' : '');
+        listEl.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => show({ mine: +b.dataset.k }));
+        listEl.querySelectorAll('[data-g]').forEach((b) => b.onclick = () => show({ gallery: gal.posts[+b.dataset.g] }));
+        const more = $('#stMore', listEl); if (more) more.onclick = () => loadGallery(false);
+      };
+      const loadGallery = async (reset) => {
+        if (gal.busy) return; gal.busy = true;
+        try {
+          if (reset) { gal.posts = []; gal.next = 0; }
+          const r = await api(`/api/gallery/posts?from=${gal.next || 0}&n=48${gal.q ? '&q=' + encodeURIComponent(gal.q) : ''}`);
+          if (!r.ok) throw new Error((await r.text()).trim());
+          const a = await r.json(); gal.posts = gal.posts.concat(a.posts || []); gal.next = a.next; gal.site = a.site || GALLERY_SITE; gal.err = ''; gal.loaded = true;
+        } catch (e) { gal.err = APP ? e.message || 'The gallery couldn\'t be reached.' : 'The gallery shows in the DryDock app. In the browser version, open it on the website and copy codes from there.'; }
+        gal.busy = false; if (tab === 'gallery') drawList();
+      };
+      // keep a traveller in My list (a gallery one when it goes to Blender or is kept), returns its place
+      const keep = (t, code) => { let at = list.findIndex((x) => x.code === code); if (at < 0) { list.unshift({ name: t.name, code, added: Date.now() }); sharedTravsStore(list); at = 0; travellerShare(); } return at; };
+      const show = async (pick) => {
+        const p = pick.gallery, x = p ? { name: p.name, code: p.code } : list[pick.mine];
+        cur = p ? { gid: p.id } : { mine: pick.mine }; drawList(); if (!x) { view.innerHTML = ''; return; }
+        const me = cur;
         let t; try { t = await travCodeRead(x.code); } catch (e) { view.innerHTML = `<p class="warn" data-keep>${esc(e.message)}</p>`; return; }
-        view.innerHTML = `<div class="st-pic"><span class="live-dot"></span></div><h3>${esc(t.name)}</h3><p class="dim small-print" data-keep>${plural(t.groups.length, 'part')}${t.look ? ', ' + plural(t.look.c.length, 'colour') : ''}</p>
+        const inList = list.some((y) => y.code === x.code);
+        view.innerHTML = `<div class="st-pic"><span class="live-dot"></span></div><h3>${esc(t.name)}</h3><p class="dim small-print" data-keep>${p && p.by ? 'Shared by ' + esc(p.by) + ' · ' : ''}${plural(t.groups.length, 'part')}${t.look ? ', ' + plural(t.look.c.length, 'colour') : ''}${p ? ' · from the gallery' : ''}</p>
           <p id="stNote" class="dim" data-keep></p>
-          <div class="toolbar"><button class="btn primary" type="button" data-st="blender">Add to Blender</button><button class="btn" type="button" data-st="glb">Export for Blender (.glb)</button><button class="btn" type="button" data-st="copy">Copy the code</button><button class="btn danger ghost" type="button" data-st="remove">Remove</button></div>`;
+          <div class="toolbar"><button class="btn primary" type="button" data-st="blender">Add to Blender</button><button class="btn" type="button" data-st="glb">Export for Blender (.glb)</button><button class="btn" type="button" data-st="copy">Copy the code</button>
+          ${p ? (inList ? '' : '<button class="btn" type="button" data-st="keep">Keep in my list</button>') : `${APP ? '<button class="btn" type="button" data-st="post">Post to the gallery</button>' : ''}<button class="btn danger ghost" type="button" data-st="remove">Remove</button>`}</div>`;
         view.querySelector('[data-st="blender"]').onclick = async (e) => {
           // Blender brings it in by itself within a few seconds (the add-on asks DryDock every 3 s); a new traveller takes a while to build the first time
           const btn = e.currentTarget, note = view.querySelector('#stNote'); btn.disabled = true;
           try {
+            const k = keep(t, x.code); if (tab === 'mine') drawList();
             await travellerShare();
             const r = await api('/api/live/traveller/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who: k + 1 }) });
             if (!r.ok) throw new Error((await r.text()).trim());
@@ -2858,25 +2907,31 @@ async function sharedTravellersDialog() {
               : j.addon === 'older' ? `Your LiveLink add-on is an older one: install it again (Get LiveLink), then ${t.name} can be added from here.`
               : `${t.name} is on the way to Blender. They appear in a few seconds, beside anyone already there (longer the first time, while the model is built).`;
             note.className = j.linked && j.addon !== 'older' ? 'dim' : 'warn';
+            $('#stCount', body).textContent = '(' + list.length + ')';
           } catch (err) { toast('Couldn\'t send this traveller to Blender: ' + err.message, true); }
           btn.disabled = false;
         };
         view.querySelector('[data-st="glb"]').onclick = async (e) => { const btn = e.currentTarget; btn.disabled = true; try { const r = await api(travGlbUrl(t.groups, t.name, t.look)); if (!r.ok) throw new Error((await r.text()).trim()); await downloadBlob(t.name + '.glb', await r.blob()); } catch (err) { toast('Couldn\'t export this traveller: ' + err.message, true); } btn.disabled = false; };
         view.querySelector('[data-st="copy"]').onclick = () => navigator.clipboard.writeText('```\n' + x.code + '\n```').then(() => toast('Share code copied')).catch(() => toast('Couldn\'t reach the clipboard', true));
-        view.querySelector('[data-st="remove"]').onclick = () => { list.splice(k, 1); sharedTravsStore(list); cur = null; view.innerHTML = ''; drawList(); travellerShare(); };
+        const kb = view.querySelector('[data-st="keep"]'); if (kb) kb.onclick = () => { keep(t, x.code); kb.remove(); $('#stCount', body).textContent = '(' + list.length + ')'; toast(t.name + ' is in your list'); };
+        const pb = view.querySelector('[data-st="post"]'); if (pb) pb.onclick = () => postToGallery(t, x.code, { other: true }).then(() => sharedTravellersDialog());
+        const rb = view.querySelector('[data-st="remove"]'); if (rb) rb.onclick = () => { list.splice(pick.mine, 1); sharedTravsStore(list); cur = null; view.innerHTML = ''; drawList(); travellerShare(); };
         const pic = view.querySelector('.st-pic');
-        try { const b = await travPicture(t, 520); if (cur !== k || !pic.isConnected) return; if (b) { const img = new Image(); img.alt = t.name; img.src = URL.createObjectURL(b); pic.replaceChildren(img); } else pic.innerHTML = '<p class="dim" data-keep>The picture needs the game files (Settings) and 3D in this window.</p>'; }
-        catch (err) { if (cur === k && pic.isConnected) pic.innerHTML = `<p class="warn" data-keep>This traveller couldn't be built from your game files: ${esc(err.message)}</p>`; }
+        try { const bl = await travPicture(t, 520); if (cur !== me || !pic.isConnected) return; if (bl) { const img = new Image(); img.alt = t.name; img.src = URL.createObjectURL(bl); pic.replaceChildren(img); } else pic.innerHTML = p && p.pic ? `<img src="${esc(gal.site)}/api/img?id=${esc(p.id)}&v=${+p.pic}" alt="${esc(t.name)}">` : '<p class="dim" data-keep>The picture needs the game files (Settings) and 3D in this window.</p>'; }
+        catch (err) { if (cur === me && pic.isConnected) pic.innerHTML = `<p class="warn" data-keep>This traveller couldn't be built from your game files: ${esc(err.message)}</p>`; }
       };
+      body.querySelectorAll('.st-tabs [data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; drawList(); if (tab === 'gallery' && !gal.loaded && !gal.busy) loadGallery(true); });
+      let ft; find.oninput = () => { clearTimeout(ft); ft = setTimeout(() => { gal.q = find.value.trim(); loadGallery(true); }, 250); };
       $('#stAdd', body).onclick = async () => {
         const box = $('#stPaste', body); let t;
         try { t = await travCodeRead(box.value); } catch (e) { toast(e.message, true); return; }
         if (!t) { toast('No share code in that text. A code starts with HDT1:', true); return; }
+        tab = 'mine';
         const at = list.findIndex((x) => x.code === t.code);
-        if (at >= 0) { toast(t.name + ' is already in your list'); show(at); return; }
-        list.unshift({ name: t.name, code: t.code, added: Date.now() }); sharedTravsStore(list); box.value = ''; show(0); travellerShare();   // Blender's list too
+        if (at >= 0) { toast(t.name + ' is already in your list'); show({ mine: at }); return; }
+        list.unshift({ name: t.name, code: t.code, added: Date.now() }); sharedTravsStore(list); box.value = ''; show({ mine: 0 }); travellerShare();   // Blender's list too
       };
-      drawList(); if (list.length && !clip) show(0);
+      drawList(); loadGallery(true); if (tab === 'mine' && list.length && !clip) show({ mine: 0 });
     } });
 }
 // the traveller standing, drawn from the same model Blender gets (owner 2026-11-13: the Exosuit card showed only the
@@ -2937,13 +2992,17 @@ function travellerCard(el) {
   stand();
   const info = document.createElement('div'); info.className = 'panel trav-info';
   info.innerHTML = `<h3>Pose ${esc(name)} in Blender</h3><p class="dim">Your traveller as the game builds them from your save, with the skeleton, ready to pose. In Blender: File, Import, glTF. Or press Import my traveller in the LiveLink add-on's panel, pose them, and make a picture of the pose on the Holograms page.</p>
-    <div class="toolbar"><button class="btn primary" type="button" id="travGlb">Export for Blender (.glb)</button><button class="btn addon-btn" type="button">Get LiveLink</button><button class="btn" type="button" id="travPic">Make a picture</button><button class="btn" type="button" id="travShare">Share</button><button class="btn" type="button" id="travPull">Shared travellers</button>${APP ? '<button class="btn ghost" type="button" id="travSample">Save traveller files for the developer</button>' : ''}</div>`;
-  wrap.appendChild(info);
+    <div class="toolbar"><button class="btn primary" type="button" id="travGlb">Export for Blender (.glb)</button><button class="btn" type="button" id="travShare">Share</button><button class="btn" type="button" id="travPull">Shared travellers</button></div>`;
+  // owner 2026-12-06: the three main actions in the box, the rest under it
+  const more = document.createElement('div'); more.className = 'toolbar trav-more';
+  more.innerHTML = `<button class="btn" type="button" id="travPic">Make a picture</button><button class="btn addon-btn" type="button">Get LiveLink</button>${APP ? '<button class="btn ghost" type="button" id="travSample">Save traveller files for the developer</button>' : ''}`;
+  const side = document.createElement('div'); side.className = 'trav-side'; side.append(info, more);
+  wrap.appendChild(side);
   $('#travGlb', info).onclick = (e) => travellerExport(e.currentTarget);
-  $('#travPic', info).onclick = () => go('traveller');
+  $('#travPic', more).onclick = () => go('traveller');
   $('#travShare', info).onclick = () => travellerShareCode().catch((e) => toast('Couldn\'t make the share code: ' + e.message, true));
   $('#travPull', info).onclick = () => sharedTravellersDialog();
-  const smp = $('#travSample', info); if (smp) smp.onclick = async () => {
+  const smp = $('#travSample', more); if (smp) smp.onclick = async () => {
     // the materials and textures this traveller wears, for working on the real colours and textures
     const cc = g(ps(), 'CharacterCustomisationData'); const e0 = Array.isArray(cc) ? cc[0] : null;
     smp.disabled = true; toast('Collecting your traveller\'s textures…');

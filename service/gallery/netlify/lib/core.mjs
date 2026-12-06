@@ -73,8 +73,10 @@ export function readPicture(b64) {
   return { buf, type };
 }
 
+// who shared someone else's traveller (optional), cleaned like a name
+export const cleanBy = (t) => String(t || '').replace(/<[^>]*>/g, '').replace(/[<>\\/:*?"|\x00-\x1f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, 40);
 // what anyone may see of a post
-export const publicOf = (p) => ({ id: p.id, name: p.name, code: p.code, parts: p.parts, colours: p.colours, finishes: p.finishes, from: p.from, created: p.created, pic: p.pic === 'ok' ? p.picV || 1 : 0, waiting: p.pic === 'waiting' });
+export const publicOf = (p) => ({ id: p.id, name: p.name, code: p.code, parts: p.parts, colours: p.colours, finishes: p.finishes, from: p.from, by: p.by || '', created: p.created, pic: p.pic === 'ok' ? p.picV || 1 : 0, waiting: p.pic === 'waiting' });
 export const listed = (p) => !p.hidden;
 export const holdPictures = () => !/^(0|no|off|false)$/i.test(env('HOLD_PICTURES', '1'));
 export const reportsToHide = () => Math.max(1, parseInt(env('REPORTS_TO_HIDE', '3'), 10) || 3);

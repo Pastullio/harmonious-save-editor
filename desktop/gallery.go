@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -44,12 +45,13 @@ func handleGalleryPost(w http.ResponseWriter, r *http.Request) {
 		Code    string `json:"code"`
 		Picture string `json:"picture,omitempty"`
 		OK      bool   `json:"ok,omitempty"`
+		By      string `json:"by,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 3<<20)).Decode(&in); err != nil || !strings.HasPrefix(in.Code, "HDT") {
 		http.Error(w, "send a share code", http.StatusBadRequest)
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"code": in.Code, "picture": in.Picture, "ok": in.OK, "from": "drydock"})
+	body, _ := json.Marshal(map[string]any{"code": in.Code, "picture": in.Picture, "ok": in.OK, "from": "drydock", "by": in.By})
 	cl := &http.Client{Timeout: 45 * time.Second}
 	resp, err := cl.Post(galleryService()+"/api/post", "application/json", bytes.NewReader(body))
 	if err != nil {
@@ -68,4 +70,28 @@ func handleGalleryPost(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(resp.StatusCode)
 	}
 	json.NewEncoder(w).Encode(ans)
+}
+
+// GET /api/gallery/posts?q=&from=&n=: the gallery's list, for Shared travellers (the answer as the gallery gives it, plus site)
+func handleGalleryPosts(w http.ResponseWriter, r *http.Request) {
+	q := url.Values{}
+	for _, k := range []string{"q", "from", "n"} {
+		if v := r.URL.Query().Get(k); v != "" && len(v) <= 60 {
+			q.Set(k, v)
+		}
+	}
+	cl := &http.Client{Timeout: 20 * time.Second}
+	resp, err := cl.Get(galleryService() + "/api/posts?" + q.Encode())
+	if err != nil {
+		http.Error(w, "The gallery couldn't be reached. Check the internet connection and try again.", http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	ans := map[string]any{}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&ans); err != nil || resp.StatusCode != 200 {
+		http.Error(w, "The gallery didn't answer properly. Try again in a minute.", http.StatusBadGateway)
+		return
+	}
+	ans["site"] = galleryService()
+	writeJSON(w, ans)
 }
