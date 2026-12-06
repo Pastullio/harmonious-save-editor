@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Gallery Admin</title>
+<link rel="icon" href="logo.webp">
+<style>
+/* the owner's page: pictures waiting, reports, everything. Plain and dense; same colours as the gallery. */
+:root{color-scheme:dark;--bg:#070b16;--panel:#0f1628;--edge:rgba(126,232,255,.18);--ink:#eef4ff;--dim:#a9b6cc;--teal:#3fe0d0;--violet:#a77bff;--mag:#ff3fa0;--warn:#ffb86b;--bad:#ff8aa8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Jost,"Segoe UI",system-ui,sans-serif;padding:24px max(4vw,16px) 40px}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:30px;margin:0 0 4px;font-weight:600}
+.dim{color:var(--dim)}
+.btn{font:inherit;font-weight:600;font-size:14px;border-radius:99px;padding:6px 14px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);background:rgba(255,255,255,.04);min-height:36px}
+.btn:hover{border-color:var(--teal)}
+.btn.main{background:var(--teal);border-color:var(--teal);color:#04201c}
+.btn.bad{color:var(--bad);border-color:rgba(255,138,168,.4)}
+.login{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.login input{flex:1 1 280px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:8px 12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+.tabs button{font:inherit;font-size:14px;color:var(--dim);background:none;border:1px solid var(--edge);border-radius:99px;padding:5px 13px;cursor:pointer}
+.tabs button[aria-pressed=true]{color:#04201c;background:var(--teal);border-color:var(--teal)}
+.tabs b{font-weight:700}
+.row{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:16px;align-items:start;background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px;margin-bottom:10px}
+.row.hidden{border-color:rgba(255,138,168,.45)}
+.thumb{width:120px;aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:#050912;display:flex}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb i{flex:1}
+.name{font-size:19px;font-weight:600;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.chip{font-size:12.5px;border-radius:99px;padding:1px 9px;border:1px solid var(--edge);color:var(--dim)}
+.chip.warn{color:var(--warn);border-color:rgba(255,184,107,.5)}
+.chip.bad{color:var(--bad);border-color:rgba(255,138,168,.5)}
+.chip.ok{color:var(--teal);border-color:rgba(63,224,208,.5)}
+.reports{margin:6px 0 0;padding-left:18px;font-size:14px}
+.acts{display:flex;flex-direction:column;gap:6px;min-width:150px}
+.empty{color:var(--dim);padding:30px;text-align:center;border:1px dashed var(--edge);border-radius:14px}
+.msg{min-height:22px}
+.msg.err{color:var(--bad)}
+@media(max-width:640px){.row{grid-template-columns:90px minmax(0,1fr)}.thumb{width:90px}.acts{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Gallery admin</h1>
+  <p class="dim" style="margin:0">Pictures waiting for a check, reported travellers and everything else. <a href="gallery.html" style="color:var(--teal)">Open the gallery</a></p>
+  <form class="login" id="login">
+    <input type="password" id="tok" placeholder="Admin key (ADMIN_TOKEN from Netlify)" autocomplete="current-password" aria-label="Admin key">
+    <button class="btn main" type="submit">Open</button>
+    <button class="btn" type="button" id="out" hidden>Lock</button>
+  </form>
+  <p class="msg" id="msg" role="status"></p>
+  <div id="main" hidden>
+    <div class="tabs" id="tabs">
+      <button type="button" data-v="waiting">Pictures waiting <b id="nWaiting"></b></button>
+      <button type="button" data-v="reported">Reported <b id="nReported"></b></button>
+      <button type="button" data-v="hidden">Hidden <b id="nHidden"></b></button>
+      <button type="button" data-v="all">All <b id="nAll"></b></button>
+    </div>
+    <p class="dim" id="settings"></p>
+    <div id="list"></div>
+    <p style="margin-top:24px"><button class="btn" type="button" id="rebuild">Rebuild the gallery list</button> <span class="dim">Only needed if a traveller is missing from the gallery or shows twice.</span></p>
+  </div>
+</div>
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let token = sessionStorage.getItem('hdt-admin') || '', posts = [], view = 'waiting';
+const urls = new Map();
+const say = (m, err) => { $('#msg').textContent = m; $('#msg').className = 'msg' + (err ? ' err' : ''); };
+const call = async (method, body) => {
+  const r = await fetch('api/admin', { method, headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const a = await r.json().catch(() => ({})); if (!r.ok) throw new Error(a.error || 'Failed (' + r.status + ')'); return a;
+};
+const VIEWS = { waiting: (p) => p.pic === 'waiting', reported: (p) => p.reporters > 0, hidden: (p) => p.hidden, all: () => true };
+const REASON = { picture: 'Picture', name: 'Name', spam: 'Spam or a copy', other: 'Something else' };
+async function picUrl(id) {   // pictures not yet approved need the key, so they come as blobs
+  if (urls.has(id)) return urls.get(id);
+  const r = await fetch('api/admin?img=' + id, { headers: { authorization: 'Bearer ' + token } });
+  const u = r.ok ? URL.createObjectURL(await r.blob()) : ''; urls.set(id, u); return u;
+}
+function draw() {
+  for (const k of Object.keys(VIEWS)) $('#n' + k[0].toUpperCase() + k.slice(1)).textContent = posts.filter(VIEWS[k]).length || '';
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === view)));
+  const l = posts.filter(VIEWS[view]);
+  $('#list').innerHTML = l.length ? l.map((p) => `<div class="row${p.hidden ? ' hidden' : ''}" data-id="${p.id}">
+    <div class="thumb">${p.pic ? '<img alt="">' : (p.colours.length ? p.colours : ['#333']).slice(0, 8).map((h) => `<i style="background:${h}"></i>`).join('')}</div>
+    <div>
+      <div class="name">${esc(p.name)}</div>
+      <div class="chips">
+        ${p.hidden ? '<span class="chip bad">Hidden</span>' : '<span class="chip ok">In the gallery</span>'}
+        ${p.pic === 'waiting' ? '<span class="chip warn">Picture waiting</span>' : p.pic === 'ok' ? '<span class="chip ok">Picture shown</span>' : '<span class="chip">No picture</span>'}
+        <span class="chip">${p.from === 'drydock' ? 'From DryDock' : 'From the website'}</span>
+        <span class="chip">${new Date(p.created).toLocaleString()}</span>
+        ${p.reporters ? `<span class="chip bad">${p.reporters} report${p.reporters === 1 ? '' : 's'}</span>` : ''}
+      </div>
+      ${p.reports.length ? `<ul class="reports">${p.reports.map((r) => `<li><b>${REASON[r.reason] || r.reason}</b>${r.note ? ': ' + esc(r.note) : ''} <span class="dim">(${new Date(r.at).toLocaleDateString()})</span></li>`).join('')}</ul>` : ''}
+      <div class="dim" style="font-size:13px;margin-top:4px">id ${p.id} · ${p.parts} parts · ${p.colours.length} colours</div>
+    </div>
+    <div class="acts">
+      ${p.pic === 'waiting' ? '<button class="btn main" data-a="approve">Show the picture</button>' : ''}
+      ${p.pic ? '<button class="btn bad" data-a="unpicture">Remove the picture</button>' : ''}
+      ${p.hidden ? '<button class="btn main" data-a="show">Put it back</button>' : '<button class="btn" data-a="hide">Hide</button>'}
+      ${p.reporters && !p.hidden ? '<button class="btn" data-a="clear">Clear reports</button>' : ''}
+      <button class="btn bad" data-a="delete">Delete</button>
+    </div></div>`).join('') : `<div class="empty">Nothing here.</div>`;
+  $('#list').querySelectorAll('.row').forEach(async (row) => { const img = $('img', row); if (img) img.src = await picUrl(row.dataset.id); });
+}
+async function load() {
+  try { const a = await call('GET'); posts = a.posts; $('#settings').textContent = `Pictures ${a.settings.holdPictures ? 'wait for your check before they show' : 'show straight away (HOLD_PICTURES is off)'}. A traveller is hidden after ${a.settings.reportsToHide} reports.`;
+    $('#main').hidden = false; $('#out').hidden = false; say(''); draw();
+    if (view === 'waiting' && !posts.some(VIEWS.waiting)) { view = posts.some(VIEWS.reported) ? 'reported' : 'all'; draw(); }
+  } catch (e) { $('#main').hidden = true; say(e.message, true); }
+}
+$('#login').addEventListener('submit', (e) => { e.preventDefault(); token = $('#tok').value.trim(); sessionStorage.setItem('hdt-admin', token); load(); });
+$('#out').addEventListener('click', () => { token = ''; sessionStorage.removeItem('hdt-admin'); $('#main').hidden = true; $('#out').hidden = true; $('#tok').value = ''; say('Locked.'); });
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { view = b.dataset.v; draw(); } });
+$('#list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const id = b.closest('.row').dataset.id, p = posts.find((x) => x.id === id);
+  if (b.dataset.a === 'delete' && !confirm(`Delete ${p.name} for good?`)) return;
+  b.disabled = true;
+  try { await call('POST', { action: b.dataset.a, id }); urls.delete(id); await load(); say(`${p.name}: done.`); } catch (err) { say(err.message, true); b.disabled = false; }
+});
+$('#rebuild').addEventListener('click', async () => { try { const a = await call('POST', { action: 'rebuild' }); await load(); say(`Rebuilt: ${a.count} travellers.`); } catch (e) { say(e.message, true); } });
+if (token) load();
+}
+</script>
+</body>
+</html>

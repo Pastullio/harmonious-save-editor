@@ -565,6 +565,12 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .bw-seed .input { flex: 1; }
 @media (max-width: 760px) { .bw { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .sb, .sb-add { grid-template-columns: 1fr; } }
+.ts-gal { display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-top: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--sec, var(--accent)) 40%, transparent); background: color-mix(in srgb, var(--sec, var(--accent)) 8%, transparent); }
+.ts-gal > div { display: flex; flex-direction: column; gap: 2px; }
+.tg-wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
+.tg-pic { aspect-ratio: 4 / 5; border-radius: 12px; background: #070b16; display: grid; place-items: center; overflow: hidden; text-align: center; padding: 8px; }
+.tg-pic img { width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 640px) { .tg-wrap { grid-template-columns: minmax(0, 1fr); } .tg-pic { max-width: 220px; } }
 .st-add { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; }
 .st-grid { display: grid; grid-template-columns: 220px 1fr; gap: 16px; min-height: 300px; }
 .st-list { display: flex; flex-direction: column; gap: 6px; max-height: 460px; overflow: auto; }
@@ -2772,14 +2778,55 @@ async function travellerShareCode() {
   await customDialog({ title: 'Share ' + t.name, wide: true, html: `<p>Your traveller's look as a share code. Post it in Discord (with a picture, so people see who they are getting); anyone with DryDock copies the code and adds it under <b>Shared travellers</b>. The code holds the parts, colours and texture choices only: the model is built from their own game files.</p>
     <textarea id="tsCode" class="mono" readonly rows="6" style="width:100%">${esc(post)}</textarea>
     <p class="${fits ? 'dim' : 'warn'}" data-keep>${code.length.toLocaleString()} characters. ${fits ? `Fits in one Discord message (up to ${DISCORD_MAX.toLocaleString()}).` : `Longer than one Discord message (${DISCORD_MAX.toLocaleString()}): save it as a text file and post the file instead.`}</p>
-    <div class="toolbar"><button class="btn primary" type="button" id="tsCopy">Copy the code</button><button class="btn" type="button" id="tsPic">Save a picture to post with it</button>${fits ? '' : '<button class="btn" type="button" id="tsFile">Save as a text file</button>'}</div>`,
+    <div class="toolbar"><button class="btn primary" type="button" id="tsCopy">Copy the code</button><button class="btn" type="button" id="tsPic">Save a picture to post with it</button>${fits ? '' : '<button class="btn" type="button" id="tsFile">Save as a text file</button>'}</div>
+    <div class="ts-gal"><div><b>Traveller gallery</b><span class="dim">Put ${esc(t.name)} on the gallery website, where other players find travellers to add.</span></div><button class="btn primary" type="button" id="tsPost">${APP ? 'Post to the gallery' : 'Open the gallery'}</button></div>`,
     actions: [['Close', null]],
     wire: (body) => {
       $('#tsCopy', body).onclick = copy;
+      $('#tsPost', body).onclick = () => (APP ? postToGallery(t, code) : window.open(GALLERY_SITE + '/gallery.html', '_blank'));
       $('#tsCode', body).onfocus = (e) => e.target.select();
       const tf = $('#tsFile', body); if (tf) tf.onclick = () => downloadText(t.name + ' traveller code.txt', code);
       $('#tsPic', body).onclick = async (e) => { const btn = e.currentTarget; btn.disabled = true; try { const b = await travPicture(t, 1024); if (b) await downloadBlob(t.name + ' traveller.png', b); else toast('The picture needs the game files and 3D in this window.', true); } catch (err) { toast('Couldn\'t make the picture: ' + err.message, true); } btn.disabled = false; };   // the event's currentTarget is gone after an await: keep the button
     } });
+}
+// The traveller gallery (owner 2026-12-06; service/gallery): the code and DryDock's own picture of the traveller go
+// through the app (/api/gallery/post) to the gallery site; the gallery link comes back with this browser's remove key.
+const GALLERY_SITE = 'https://harmonious-travellers.netlify.app';
+async function postToGallery(t, code) {
+  let pic = null, picUrl = '';
+  await customDialog({ title: 'Post ' + t.name + ' to the gallery', html: `<div class="tg-wrap"><div class="tg-pic" id="tgPic"><span class="live-dot"></span></div>
+    <div><p>Other players see ${esc(t.name)} in the traveller gallery and can copy the code to add them in DryDock. Only the look and the name go up, nothing else from your save.</p>
+    <label class="chk"><input type="checkbox" id="tgWithPic" checked> Post DryDock's picture of ${esc(t.name)} too</label>
+    <p class="dim small-print" data-keep>Pictures show once they've been checked. Until then the card shows your colours.</p>
+    <div class="toolbar"><button class="btn primary" type="button" id="tgPost">Post to the gallery</button></div>
+    <p id="tgNote" data-keep></p></div></div>`,
+    actions: [['Close', null]],
+    wire: async (body) => {
+      const box = $('#tgPic', body), note = $('#tgNote', body), btn = $('#tgPost', body);
+      btn.onclick = async () => {
+        const withPic = $('#tgWithPic', body).checked && pic;
+        btn.disabled = true; note.className = 'dim'; note.textContent = 'Posting…';
+        try {
+          const data = withPic ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(pic); }) : '';
+          const r = await api('/api/gallery/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, picture: data, ok: !!withPic }) });
+          const ans = await r.json().catch(() => ({ error: 'The gallery didn\'t answer.' }));
+          if (!r.ok) throw new Error(ans.error || 'The gallery didn\'t take it.');
+          const link = `${ans.site || GALLERY_SITE}/gallery.html#t=${ans.id}${ans.key ? '&k=' + encodeURIComponent(ans.key) : ''}`;
+          note.className = ''; note.innerHTML = (ans.already ? `${esc(t.name)}'s look is in the gallery already.` : `Posted!${ans.picture === 'waiting' ? ' The picture shows once it\'s been checked.' : ''}`) + ` <a href="${esc(link)}" target="_blank" rel="noopener">Open the gallery</a>`;
+          toast(ans.already ? 'Already in the gallery.' : t.name + ' is in the traveller gallery.');
+        } catch (e) { note.className = 'warn'; note.textContent = e.message; btn.disabled = false; }
+      };
+      try {
+        const png = await travPicture(t, 900);
+        if (png) {   // WebP keeps it small (the gallery takes 1.5 MB at most) and keeps the see-through background
+          const bmp = await createImageBitmap(png), cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; cv.getContext('2d').drawImage(bmp, 0, 0);
+          pic = await new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.9)) || png;
+          picUrl = URL.createObjectURL(pic); box.innerHTML = `<img src="${picUrl}" alt="">`;
+        }
+      } catch (_) {}
+      if (!pic) { box.innerHTML = '<span class="dim small-print">No picture: it needs the game files.</span>'; $('#tgWithPic', body).checked = false; $('#tgWithPic', body).disabled = true; }
+    } });
+  if (picUrl) URL.revokeObjectURL(picUrl);
 }
 // Shared travellers: paste a code, keep it, look at the traveller, hand it to Blender or export it
 async function sharedTravellersDialog() {

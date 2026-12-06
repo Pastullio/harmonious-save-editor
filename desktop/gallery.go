@@ -1,0 +1,71 @@
+package main
+
+// The traveller gallery (owner 2026-12-06; the site is service/gallery): Traveller › Share › Post to the gallery sends
+// the share code and DryDock's picture of the traveller through here, so the page needn't reach another site itself.
+// The gallery sees the person's own address (rate limits count per person), and DryDock keeps nothing.
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+// where the gallery runs; settings.json "galleryService" or HSE_GALLERY_URL point elsewhere
+const defaultGalleryService = "https://harmonious-travellers.netlify.app"
+
+func galleryService() string {
+	if u := os.Getenv("HSE_GALLERY_URL"); u != "" {
+		return strings.TrimRight(u, "/")
+	}
+	renderMu.Lock()
+	u := settings.Gallery
+	renderMu.Unlock()
+	if u != "" {
+		return strings.TrimRight(u, "/")
+	}
+	return defaultGalleryService
+}
+
+// GET /api/gallery: {site}. POST /api/gallery/post {code, picture?, ok?}: the gallery's answer plus {site}.
+func handleGallery(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]string{"site": galleryService()})
+}
+
+func handleGalleryPost(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	var in struct {
+		Code    string `json:"code"`
+		Picture string `json:"picture,omitempty"`
+		OK      bool   `json:"ok,omitempty"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 3<<20)).Decode(&in); err != nil || !strings.HasPrefix(in.Code, "HDT") {
+		http.Error(w, "send a share code", http.StatusBadRequest)
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"code": in.Code, "picture": in.Picture, "ok": in.OK, "from": "drydock"})
+	cl := &http.Client{Timeout: 45 * time.Second}
+	resp, err := cl.Post(galleryService()+"/api/post", "application/json", bytes.NewReader(body))
+	if err != nil {
+		http.Error(w, "The gallery couldn't be reached. Check the internet connection and try again.", http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	ans := map[string]any{}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&ans); err != nil {
+		http.Error(w, "The gallery gave an answer DryDock doesn't understand.", http.StatusBadGateway)
+		return
+	}
+	ans["site"] = galleryService()
+	w.Header().Set("Content-Type", "application/json")
+	if resp.StatusCode >= 400 {
+		w.WriteHeader(resp.StatusCode)
+	}
+	json.NewEncoder(w).Encode(ans)
+}

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Traveller Gallery · Harmonious DryDock</title>
+<meta name="description" content="No Man's Sky travellers shared by players. Copy a code and add the traveller in Harmonious DryDock.">
+<link rel="icon" href="logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* the gallery: same look as the front page (deep space, ice ink, DryDock's teal/violet/magenta, Jost).
+   Cards are 4:5 like a portrait: the screenshot, or the traveller's colours as bands. */
+:root{color-scheme:dark;--bg:#070b16;--panel:#0f1628;--edge:rgba(126,232,255,.18);--ink:#eef4ff;--dim:#a9b6cc;--teal:#3fe0d0;--violet:#a77bff;--mag:#ff3fa0}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.sky{background:radial-gradient(ellipse 70% 50% at 85% 0%,rgba(167,123,255,.2),transparent 70%),radial-gradient(ellipse 60% 40% at 0% 30%,rgba(63,224,208,.1),transparent 70%),var(--bg);min-height:100vh;padding:28px max(5vw,16px) 40px}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:flex-end;margin:-10px 0 14px;font-size:15px}
+.top a{color:var(--dim);text-decoration:none;padding:4px 0;border-bottom:2px solid transparent}
+.top a:hover,.top a[aria-current]{color:var(--ink);border-color:var(--teal)}
+header{display:flex;gap:18px;align-items:center;margin-bottom:20px}
+header img{width:80px;flex:none;filter:drop-shadow(0 0 18px rgba(167,123,255,.35))}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:600}
+.lede{color:var(--dim);margin:6px 0 0;font-size:17px;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 18px}
+.search{flex:1 1 260px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:99px;padding:10px 18px;min-height:44px}
+.search:focus{outline:2px solid var(--teal);outline-offset:2px}
+.count{color:var(--dim);font-size:15px}
+.btn{font:inherit;font-weight:600;font-size:15px;border-radius:99px;padding:9px 18px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);background:rgba(255,255,255,.04);min-height:42px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.main{background:linear-gradient(90deg,var(--violet),var(--mag));border-color:transparent;color:#fff}
+.btn:hover{border-color:var(--teal)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.small{font-size:14px;padding:6px 12px;min-height:36px}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 22px}
+.how div{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px 16px;font-size:15px;color:var(--dim)}
+.how b{color:var(--ink);display:block;font-weight:600}
+.how i{font-style:normal;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--teal);color:#04201c;font-weight:700;font-size:13px;margin-right:6px}
+.how a{color:var(--teal)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{background:#0b1222;border:1px solid var(--edge);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:rgba(167,123,255,.5)}
+.card.hl{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal),0 0 40px -6px rgba(63,224,208,.6)}
+.art{position:relative;aspect-ratio:4/5;background:#050912;overflow:hidden}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.bands{display:flex;height:100%}
+.bands i{flex:1}
+.art .sweep{position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(11,18,34,.95)),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 5px);pointer-events:none}
+.art .initial{position:absolute;z-index:1;left:14px;bottom:8px;font-size:64px;font-weight:700;line-height:1;color:rgba(255,255,255,.9);text-shadow:0 4px 30px rgba(0,0,0,.6)}
+.badge{position:absolute;top:10px;left:10px;font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:rgba(7,11,22,.75);border:1px solid var(--edge);color:var(--ink);backdrop-filter:blur(4px)}
+.badge.dd{border-color:rgba(167,123,255,.6)}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.name{font-size:20px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
+.meta{color:var(--dim);font-size:14px}
+.dots{display:flex;gap:4px;flex-wrap:wrap}
+.dots i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.15)}
+.acts{display:flex;gap:8px;margin-top:auto;align-items:center}
+.acts .btn.main{flex:1}
+.more{position:relative}
+.more summary{list-style:none;cursor:pointer}
+.more summary::-webkit-details-marker{display:none}
+.menu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:5;background:#121b31;border:1px solid var(--edge);border-radius:12px;padding:6px;min-width:190px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.menu button{display:block;width:100%;text-align:left;font:inherit;font-size:15px;color:var(--ink);background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer}
+.menu button:hover{background:rgba(255,255,255,.07)}
+.menu button.danger{color:#ff8aa8}
+.empty{color:var(--dim);text-align:center;padding:50px 10px;border:1px dashed var(--edge);border-radius:18px}
+.loadmore{display:flex;justify-content:center;margin-top:22px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#12223a;border:1px solid var(--teal);color:var(--ink);border-radius:99px;padding:10px 20px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:18px;padding:22px;max-width:min(460px,calc(100vw - 32px));width:100%}
+dialog::backdrop{background:rgba(3,6,14,.7)}
+dialog h2{margin:0 0 6px;font-size:22px;font-weight:600}
+dialog label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:15.5px}
+dialog input[type=radio]{accent-color:var(--teal)}
+dialog textarea{width:100%;font:inherit;font-size:15px;color:var(--ink);background:#050912;border:1px solid var(--edge);border-radius:10px;padding:8px 10px;margin-top:6px}
+dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.dim{color:var(--dim)}
+.dd{margin-top:30px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;background:linear-gradient(100deg,rgba(167,123,255,.16),rgba(255,63,160,.1) 60%,rgba(63,224,208,.08));border:1px solid rgba(167,123,255,.35);border-radius:18px;padding:18px 22px}
+.dd img{width:60px}
+.dd h2{margin:0 0 4px;font-size:21px;font-weight:600}
+.dd p{margin:0;color:var(--dim)}
+footer{color:var(--dim);font-size:14px;margin-top:26px}
+footer a{color:var(--dim)}
+@media(max-width:760px){.how{grid-template-columns:minmax(0,1fr)}.dd{grid-template-columns:minmax(0,1fr)}.dd img{display:none}header img{width:60px}}
+@media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.name{font-size:17px}.body{padding:10px}.acts{flex-wrap:wrap}.art .initial{font-size:44px}}
+@media(prefers-reduced-motion:reduce){.card,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="sky"><div class="wrap">
+  <nav class="top" aria-label="Site"><a href="./">Get your code</a><a href="gallery.html" aria-current="page">Traveller gallery</a><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock</a></nav>
+  <header>
+    <img src="logo.webp" alt="Harmonious DryDock">
+    <div>
+      <h1>Traveller gallery</h1>
+      <p class="lede">Travellers shared by No Man's Sky players. Like a look? Copy its code and add it in DryDock: it's built from your own game, ready to pose in Blender, render or 3D print.</p>
+    </div>
+  </header>
+
+  <div class="how">
+    <div><i>1</i><b>Copy a traveller's code</b>Press Copy code on any card.</div>
+    <div><i>2</i><b>Open Shared travellers</b>In <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">DryDock</a>: Traveller › Shared travellers. The code is already pasted in.</div>
+    <div><i>3</i><b>Add it</b>Press Add, then Add to Blender or Export for Blender.</div>
+  </div>
+
+  <div class="bar">
+    <input class="search" id="q" type="search" placeholder="Find a traveller by name" aria-label="Find a traveller by name">
+    <span class="count" id="count" role="status"></span>
+    <a class="btn main" href="./">Add yours</a>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <div class="loadmore"><button class="btn" type="button" id="more" hidden>Show more travellers</button></div>
+
+  <div class="dd">
+    <img src="logo.webp" alt="">
+    <div><h2>Your picture here in one click</h2><p>DryDock finds your save, draws your traveller from your own game and posts it with a real picture: Traveller › Share › Post to the gallery. Free, for Windows, Mac and Linux.</p></div>
+    <a class="btn main" href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock</a>
+  </div>
+
+  <footer>Run by Pastullio the Harmonious for the <a href="https://discord.gg/NzTHwmQpy">DryDock community</a>. Codes hold a traveller's parts, colours and name, nothing else from anyone's save. Something wrong on a card? Use Report in its ⋯ menu.</footer>
+</div></div>
+
+<dialog id="rep">
+  <form method="dialog" id="repForm">
+    <h2>Report <span id="repName"></span></h2>
+    <p class="dim" style="margin:0 0 8px">What's wrong with this traveller?</p>
+    <label><input type="radio" name="why" value="picture" checked> The picture isn't OK</label>
+    <label><input type="radio" name="why" value="name"> The name isn't OK</label>
+    <label><input type="radio" name="why" value="spam"> Spam or a copy</label>
+    <label><input type="radio" name="why" value="other"> Something else</label>
+    <textarea id="repNote" rows="2" maxlength="300" placeholder="Anything to add (optional)"></textarea>
+    <div class="row"><button class="btn" value="cancel" type="submit">Cancel</button><button class="btn main" value="send" type="submit" id="repSend">Send report</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); };
+const mine = () => { try { return JSON.parse(localStorage.getItem('hdt-my-posts') || '[]'); } catch (_) { return []; } };
+const keepMine = (l) => { try { localStorage.setItem('hdt-my-posts', JSON.stringify(l.slice(0, 50))); } catch (_) {} };
+const ago = (t) => { const d = (Date.now() - t) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 30 ? Math.floor(d) + ' days ago' : new Date(t).toLocaleDateString(); };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// #t=<id> highlights a traveller; DryDock adds &k=<key> once so this browser can remove the post later
+const hash = new URLSearchParams(location.hash.slice(1)); let focus = hash.get('t') || '';
+addEventListener('hashchange', () => { if (/^#t=[0-9a-f]{12}(&|$)/.test(location.hash) && (location.hash.slice(3, 15) !== shown || /&k=/.test(location.hash))) location.reload(); });   // a traveller's link opened in this tab
+let shown = focus;
+if (focus && hash.get('k')) { keepMine([{ id: focus, key: hash.get('k'), name: '' }, ...mine().filter((x) => x.id !== focus)]); history.replaceState(null, '', '#t=' + focus); }
+
+let posts = [], next = 0, q = '', busy = false, total = 0;
+function cardHtml(p) {
+  const mineK = mine().some((x) => x.id === p.id), cols = p.colours.length ? p.colours : ['#3fe0d0', '#a77bff', '#ff3fa0'];
+  const art = p.pic ? `<img src="api/img?id=${p.id}&v=${p.pic}" alt="${esc(p.name)}" loading="lazy">` : `<div class="bands">${cols.slice(0, 10).map((h) => `<i style="background:${h}"></i>`).join('')}</div><span class="initial" aria-hidden="true">${esc([...p.name][0] || '?')}</span>`;
+  return `<article class="card${p.id === focus ? ' hl' : ''}" id="t-${p.id}" data-id="${p.id}">
+    <div class="art">${art}<div class="sweep"></div>${p.pic && p.from === 'drydock' ? '<span class="badge dd">Drawn by DryDock</span>' : ''}</div>
+    <div class="body">
+      <div class="name">${esc(p.name)}</div>
+      <div class="meta">${plural(p.parts, 'part')} · ${plural(p.colours.length, 'colour')} · ${ago(p.created)}</div>
+      <div class="dots">${p.colours.slice(0, 12).map((h) => `<i style="background:${h}"></i>`).join('')}</div>
+      <div class="acts"><button class="btn main small" type="button" data-a="copy">Copy code</button>
+        <details class="more"><summary class="btn small" aria-label="More for ${esc(p.name)}">⋯</summary><div class="menu">
+          <button type="button" data-a="discord">Copy for Discord</button>
+          <button type="button" data-a="link">Copy a link to this traveller</button>
+          ${mineK ? '<button type="button" class="danger" data-a="remove">Remove my traveller</button>' : ''}
+          <button type="button" class="danger" data-a="report">Report</button>
+        </div></details></div>
+    </div></article>`;
+}
+function draw() {
+  $('#grid').innerHTML = posts.length ? posts.map(cardHtml).join('') : `<div class="empty">${q ? 'No traveller by that name yet.' : 'No travellers yet. <a href="./" style="color:var(--teal)">Be the first.</a>'}</div>`;
+  $('#count').textContent = total ? plural(total, 'traveller') : '';
+  $('#more').hidden = next == null;
+}
+async function load(reset) {
+  if (busy) return; busy = true;
+  try {
+    if (reset) { posts = []; next = 0; }
+    const r = await fetch(`api/posts?from=${next || 0}&n=48${q ? '&q=' + encodeURIComponent(q) : ''}`), a = await r.json();
+    if (!r.ok) throw new Error(a.error || 'The gallery didn\'t answer.');
+    posts = posts.concat(a.posts); next = a.next; total = a.total; draw();
+    if (focus && !q) {   // keep loading until the shared traveller shows (a link to an older one)
+      const el = $('#t-' + focus);
+      if (el) { el.scrollIntoView({ block: 'center' }); focus = ''; }
+      else if (next != null) { busy = false; return load(false); }
+    }
+  } catch (e) { $('#grid').innerHTML = `<div class="empty">${esc(e.message)} Try again in a minute.</div>`; }
+  busy = false;
+}
+const copy = async (text, what) => { try { await navigator.clipboard.writeText(text); toast(what); } catch (_) { prompt('Copy this:', text); } };
+let repId = '';
+$('#grid').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const card = b.closest('.card'), p = posts.find((x) => x.id === card.dataset.id); if (!p) return;
+  const d = card.querySelector('details'); if (d) d.open = false;
+  if (b.dataset.a === 'copy') copy(p.code, `${p.name}'s code copied. Open DryDock › Traveller › Shared travellers.`);
+  if (b.dataset.a === 'discord') copy('```\n' + p.code + '\n```', 'Copied for Discord.');
+  if (b.dataset.a === 'link') copy(location.origin + location.pathname + '#t=' + p.id, 'Link copied.');
+  if (b.dataset.a === 'report') { repId = p.id; $('#repName').textContent = p.name; $('#repNote').value = ''; $('#rep').showModal(); }
+  if (b.dataset.a === 'remove') {
+    if (!confirm(`Take ${p.name} out of the gallery?`)) return;
+    const m = mine().find((x) => x.id === p.id);
+    const r = await fetch('api/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: p.id, key: m && m.key }) });
+    const a = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(a.error || 'Couldn\'t remove it.');
+    keepMine(mine().filter((x) => x.id !== p.id)); posts = posts.filter((x) => x.id !== p.id); total--; draw(); toast(`${p.name} is out of the gallery.`);
+  }
+});
+$('#rep').addEventListener('close', async () => {
+  if ($('#rep').returnValue !== 'send' || !repId) return;
+  const why = new FormData($('#repForm')).get('why');
+  const r = await fetch('api/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: repId, reason: why, note: $('#repNote').value }) });
+  const a = await r.json().catch(() => ({}));
+  toast(r.ok ? 'Thanks. The report went to the gallery\'s owner.' : a.error || 'Couldn\'t send the report.');
+});
+document.addEventListener('click', (e) => { document.querySelectorAll('details.more[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
+let qt; $('#q').addEventListener('input', (e) => { clearTimeout(qt); qt = setTimeout(() => { q = e.target.value.trim(); focus = ''; load(true); }, 250); });
+$('#more').addEventListener('click', () => load(false));
+load(true);
+}
+</script>
+</body>
+</html>

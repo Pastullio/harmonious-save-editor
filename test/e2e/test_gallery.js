@@ -1,0 +1,168 @@
+// The traveller gallery site (service/gallery, owner 2026-12-06): Get my traveller → code → post (with or without a
+// screenshot) → gallery → copy, report, remove; the admin page approves pictures, hides and puts back. The Netlify
+// functions run here in-process on a stand-in for Netlify Blobs; the pages are the built ones in service/gallery/public.
+// Usage: node test/e2e/test_gallery.js <dir with the synthetic fixture from test/make_fixture.py>
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib'), C = require('../../src/codec.js');
+const FX = process.argv[2], fails = [], ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails.push(n); };
+const PUB = path.resolve(__dirname, '../../service/gallery/public'), FN = path.resolve(__dirname, '../../service/gallery/netlify/functions');
+const ADMIN = 'admin-key-for-the-test-123';
+
+// a stand-in for Netlify Blobs' store
+class Store {
+  constructor() { this.m = new Map(); }
+  async get(k, o = {}) { const v = this.m.get(k); if (!v) return null; return o.type === 'json' ? JSON.parse(v.data) : o.type === 'arrayBuffer' ? v.data.buffer.slice(v.data.byteOffset, v.data.byteOffset + v.data.length) : String(v.data); }
+  async getWithMetadata(k, o) { const v = this.m.get(k); return v ? { data: await this.get(k, o), metadata: v.meta } : null; }
+  async set(k, data, o = {}) { this.m.set(k, { data: Buffer.from(data), meta: o.metadata || {} }); }
+  async setJSON(k, v) { this.m.set(k, { data: Buffer.from(JSON.stringify(v)), meta: {} }); }
+  async delete(k) { this.m.delete(k); }
+  async list({ prefix = '' } = {}) { return { blobs: [...this.m.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }; }
+}
+// a share code for a made-up traveller, built the way DryDock does
+const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.deflateRawSync(Buffer.from(JSON.stringify({ v: 1, n: name, g: groups, c: cols.map((c, i) => ['SKIN' + i, 'PRIMARY', ...c]), t: [] }))).toString('base64').replace(/=+$/, '');
+
+(async () => {
+  globalThis.__HDT_STORE = new Store();
+  process.env.ADMIN_TOKEN = ADMIN; delete process.env.HOLD_PICTURES;
+  const fns = {}; for (const n of ['post', 'posts', 'img', 'report', 'remove', 'admin']) fns['/api/' + n] = (await import(path.join(FN, n + '.mjs'))).default;
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript' };
+  const server = http.createServer(async (req, res) => {
+    const u = new URL(req.url, 'http://x');
+    if (fns[u.pathname]) {
+      const chunks = []; for await (const c of req) chunks.push(c);
+      const r = await fns[u.pathname](new Request('http://localhost' + req.url, { method: req.method, headers: req.headers, body: req.method === 'GET' ? undefined : Buffer.concat(chunks) }), { ip: req.headers['x-test-ip'] || '10.0.0.1' });
+      res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer())); return;
+    }
+    const f = path.join(PUB, u.pathname === '/' ? 'index.html' : u.pathname);
+    if (!f.startsWith(PUB) || !fs.existsSync(f)) { res.statusCode = 404; res.end(); return; }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(fs.readFileSync(f));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const SITE = 'http://127.0.0.1:' + server.address().port;
+  const api = (p, body, ip = '10.9.9.9', headers = {}) => fetch(SITE + p, body ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-test-ip': ip, ...headers }, body: JSON.stringify(body) } : { headers: { 'x-test-ip': ip, ...headers } });
+
+  // the save: the synthetic one with a traveller look, plus an older slot
+  const save = C.readSave(fs.readFileSync(path.join(FX, 'save3.hg'))), root = save.json;
+  const M = require('../../vendor/libnom/mapping_mbincompiler.json').Mapping, O = {}; for (const x of M) if (!(x.Value in O)) O[x.Value] = x.Key;
+  const obfJSON = (o) => JSON.stringify(o).replace(/"([A-Za-z]+)":/g, (m, k) => (O[k] ? JSON.stringify(O[k]) + ':' : m));
+  const ccd = C.parseJSON(obfJSON({ v: [{ CustomData: { DescriptorGroups: ['^HEAD_ASTBOT2', '^TORSO_VYK', '^LEGS_VYK'], PaletteID: '^', Colours: [{ Palette: { Palette: '^SKIN', ColourAlt: '^PRIMARY' }, Colour: [0.0745, 0.4313, 0.8313, 1] }, { Palette: { Palette: '^CLOTH', ColourAlt: '^ALTERNATIVE1' }, Colour: [0.9, 0.12, 0.33, 1] }], TextureOptions: [] } }] })).get('v');
+  const ps = root.get(O.BaseContext) instanceof Map ? root.get(O.BaseContext).get(O.PlayerStateData) : root.get(O.PlayerStateData); ps.set(O.CharacterCustomisationData, ccd);
+  const out = path.join(FX, 'gallery'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'save3.hg'), C.writeSave(save).data); fs.copyFileSync(path.join(FX, 'mf_save3.hg'), path.join(out, 'mf_save3.hg'));
+  fs.copyFileSync(path.join(FX, 'save3.hg'), path.join(out, 'save2.hg')); const old = new Date(Date.now() - 864e5 * 3); fs.utimesSync(path.join(out, 'save2.hg'), old, old);
+
+  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: SITE });
+  const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
+  await p.goto(SITE + '/'); await p.waitForFunction(() => document.querySelector('#code').value.startsWith('HDT1:'));
+  ok('the front page opens on the example, nothing to post yet', await p.isHidden('#postbox'));
+  const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('#getBtn')]);
+  await p.waitForTimeout(200);
+  ok('Get my traveller copies the save folder and says what to do', /HelloGames[\\/]NMS$/.test(await p.evaluate(() => navigator.clipboard.readText())) && /address is copied/.test(await p.textContent('#howto')) && await p.isVisible('#howto'));
+  await chooser.setFiles(['mf_save3.hg', 'save2.hg', 'save3.hg'].map((f) => path.join(out, f)));   // Ctrl+A in the folder
+  await p.waitForFunction(() => /Your traveller/.test(document.querySelector('#tag').textContent), null, { timeout: 15000 });
+  ok('picks the newest save of everything selected', /save3\.hg, your newest save/.test(await p.textContent('#status')) && /3 parts/.test(await p.textContent('#facts')));
+  ok('…and offers to post it', await p.isVisible('#postbox') && await p.isVisible('#postBtn'));
+  const myCode = await p.inputValue('#code');
+  // with a screenshot: refused until the box is ticked
+  const shot = path.join(out, 'shot.png'); await p.screenshot({ path: shot, clip: { x: 0, y: 0, width: 640, height: 800 } });
+  await p.click('#picTabs button[data-pic="shot"]'); await p.setInputFiles('#shot', shot); await p.waitForSelector('#shotPrev:not([hidden])');
+  await p.click('#postBtn'); await p.waitForTimeout(150);
+  ok('a screenshot needs the box ticked', /Tick the box/.test(await p.textContent('#postStatus')));
+  await p.check('#shotOk'); await p.click('#postBtn'); await p.waitForFunction(() => /Posted/.test(document.querySelector('#postStatus').textContent));
+  ok('posted, with a link to the gallery and the picture waiting for a check', /checked/.test(await p.textContent('#postStatus')) && await p.isVisible('#postStatus a[href^="gallery.html#t="]'));
+  const mine = await p.evaluate(() => JSON.parse(localStorage.getItem('hdt-my-posts')));
+  ok('this browser keeps the key to remove it', mine.length === 1 && mine[0].key && mine[0].name === 'Traveller');
+  const id = mine[0].id, stored = await globalThis.__HDT_STORE.get('posts/' + id, { type: 'json' });
+  ok('the screenshot was shrunk to WebP (no photo data kept)', (await globalThis.__HDT_STORE.getWithMetadata('img/' + id, { type: 'arrayBuffer' })).metadata.type === 'image/webp' && stored.pic === 'waiting' && !JSON.stringify(stored).includes('10.0.0.1'));
+  const again = await (await api('/api/post', { code: myCode })).json();
+  ok('the same look again is "already in the gallery"', again.already === true && again.id === id && !again.key);
+  ok('a waiting picture isn\'t shown to anyone', (await api('/api/img?id=' + id)).status === 404);
+
+  // the gallery
+  const g = await ctx.newPage(); g.on('pageerror', (e) => errs.push(e.message)); g.on('dialog', (d) => d.accept());
+  await g.goto(SITE + '/gallery.html#t=' + id); await g.waitForSelector('.card');
+  ok('the gallery shows the traveller as a colour card until the picture is checked', await g.isVisible(`#t-${id}.hl .bands`) && (await g.textContent('#count')) === '1 traveller');
+  await g.click(`#t-${id} [data-a="copy"]`); await g.waitForTimeout(150);
+  ok('Copy code copies the code and says where to paste it', (await g.evaluate(() => navigator.clipboard.readText())) === myCode && /Shared travellers/.test(await g.textContent('#toast')));
+
+  // admin
+  const a = await ctx.newPage(); a.on('pageerror', (e) => errs.push(e.message)); a.on('dialog', (d) => d.accept());
+  await a.goto(SITE + '/admin.html'); await a.fill('#tok', 'wrong-key-wrong-key'); await a.click('#login button[type=submit]'); await a.waitForTimeout(200);
+  ok('the admin page refuses a wrong key', /Wrong admin key/.test(await a.textContent('#msg')) && await a.isHidden('#main'));
+  await a.fill('#tok', ADMIN); await a.click('#login button[type=submit]'); await a.waitForSelector('#main:not([hidden])');
+  await a.waitForFunction(() => document.querySelector('.row img') && document.querySelector('.row img').naturalWidth > 0);
+  ok('it lists the picture waiting, and shows it', (await a.textContent('#nWaiting')) === '1' && await a.isVisible('.row [data-a="approve"]'));
+  await a.click('.row [data-a="approve"]'); await a.waitForFunction(() => /done/.test(document.querySelector('#msg').textContent));
+  ok('approved: the picture is public now', (await api('/api/img?id=' + id)).status === 200);
+  await g.reload(); await g.waitForFunction((i) => { const im = document.querySelector(`#t-${i} img`); return im && im.complete && im.naturalWidth > 0; }, id);
+  ok('the gallery shows the screenshot', true);
+
+  // reports: three people hide it; the owner puts it back and further reports don't hide it again
+  for (const ip of ['1.1.1.1', '2.2.2.2']) await api('/api/report', { id, reason: 'name' }, ip);
+  await api('/api/report', { id, reason: 'name' }, '2.2.2.2');   // the same person twice counts once
+  ok('two reports leave it up', (await (await api('/api/posts')).json()).total === 1);
+  await g.click(`#t-${id} summary`); await g.click(`#t-${id} [data-a="report"]`); await g.check('#rep input[value="picture"]'); await g.fill('#repNote', 'not ok'); await g.click('#repSend'); await g.waitForTimeout(250);
+  ok('the third report (from the page) hides it', /Thanks/.test(await g.textContent('#toast')) && (await (await api('/api/posts')).json()).total === 0);
+  await a.click('#tabs [data-v="hidden"]'); await a.click('#out'); await a.fill('#tok', ADMIN); await a.click('#login button[type=submit]'); await a.waitForSelector('#main:not([hidden])');
+  await a.click('#tabs [data-v="hidden"]');
+  ok('admin sees it hidden with the reasons', (await a.textContent('#nHidden')) === '1' && /Picture: not ok/.test(await a.textContent('.reports')));
+  await a.click('.row [data-a="show"]'); await a.waitForFunction(() => /done/.test(document.querySelector('#msg').textContent));
+  for (const ip of ['3.3.3.3', '4.4.4.4', '5.5.5.5']) await api('/api/report', { id, reason: 'spam' }, ip);
+  ok('put back, and a pile of new reports doesn\'t hide it again', (await (await api('/api/posts')).json()).total === 1);
+
+  // what the service refuses
+  const bad = await api('/api/post', { code: 'HDT1:AAAAAAAAAAAA' });
+  ok('a damaged code is refused plainly', bad.status === 400 && /damaged/.test((await bad.json()).error));
+  ok('a code with markup in a part name is refused', (await api('/api/post', { code: codeFor('X', ['HEAD<script>']) })).status === 400);
+  const evil = await (await api('/api/post', { code: codeFor('<b>Evil</b>‮Name', ['HEAD_GEK']) }, '7.7.7.7')).json();
+  ok('names lose markup and direction marks', (await globalThis.__HDT_STORE.get('posts/' + evil.id, { type: 'json' })).name === 'EvilName');
+  ok('a picture that isn\'t an image is refused', (await api('/api/post', { code: codeFor('Pic', ['HEAD_GEK']), picture: Buffer.from('<svg onload=alert(1)>' + 'x'.repeat(100)).toString('base64'), ok: true }, '7.7.7.7')).status === 400);
+  let codes = 0; for (let k = 0; k < 7; k++) { const r = await api('/api/post', { code: codeFor('Rate' + k, ['HEAD_GEK', 'TORSO_' + k]) }, '8.8.8.8'); if (r.status === 200) codes++; else ok('the 7th post in an hour from one place is refused', r.status === 429); }
+  ok('six posts an hour from one place are fine', codes === 6);
+  ok('removing someone else\'s post is refused', (await api('/api/remove', { id, key: 'guess' })).status === 403);
+  ok('admin pictures need the key', (await api('/api/admin?img=' + id)).status === 401);
+  ok('posts never show who posted or the key', !/keyHash|"who"/.test(JSON.stringify(await (await api('/api/posts')).json())));
+  const rb = await (await api('/api/admin', { action: 'rebuild' }, '1.1.1.1', { authorization: 'Bearer ' + ADMIN })).json();
+  ok('the admin can rebuild the list', rb.count === 8 && (await (await api('/api/posts')).json()).total === 8);
+  const s = await (await api('/api/posts?q=rate3')).json();
+  ok('search by name', s.total === 1 && s.posts[0].name === 'Rate3');
+
+  // the poster removes their own from the gallery
+  await g.goto(SITE + '/gallery.html#t=' + id); await g.waitForSelector(`#t-${id}`);
+  await g.click(`#t-${id} summary`); await g.click(`#t-${id} [data-a="remove"]`); await g.waitForTimeout(300);
+  ok('Remove my traveller takes it out', !(await g.$(`#t-${id}`)) && (await (await api('/api/posts')).json()).total === 7 && !(await globalThis.__HDT_STORE.get('img/' + id)));
+  ok('…and only shows on your own', !(await g.$('[data-a="remove"]')));
+
+  // DryDock's Traveller › Share › Post to the gallery: through the app, marked as DryDock's, with the remove key in the link
+  const { spawn } = require('child_process'), T = path.join(out, 'app'), aroot = path.join(T, 'root'), st = path.join(aroot, 'st_76561198000000000');
+  fs.mkdirSync(st, { recursive: true }); fs.mkdirSync(path.join(T, 'home'), { recursive: true });
+  for (const f of ['save3.hg', 'mf_save3.hg']) fs.copyFileSync(path.join(out, f), path.join(st, f));
+  const proc = spawn(path.join(__dirname, '../../dist/hse-linux'), ['-no-window', '-root', aroot, '-port', '48077'], { env: { ...process.env, HOME: path.join(T, 'home'), XDG_CONFIG_HOME: path.join(T, 'cfg'), HSE_BLENDER: '/nonexistent', HSE_GALLERY_URL: SITE } });
+  const appUrl = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
+  const d = await ctx.newPage(); d.on('pageerror', (e) => errs.push('app: ' + e.message));
+  await d.goto(appUrl); await d.waitForSelector('.slot-row'); await d.click('.slot-row'); await d.waitForSelector('#app:not(.hidden)');
+  await d.click('nav button[data-s="exosuit"]'); d.evaluate(() => travellerShareCode()).catch(() => {}); await d.waitForSelector('#tsPost');
+  ok('DryDock\'s Share offers Post to the gallery', (await d.textContent('#tsPost')) === 'Post to the gallery');
+  await d.click('#tsPost'); await d.waitForSelector('#tgPost'); await d.waitForFunction(() => !document.querySelector('#tgPic .live-dot'));
+  ok('without the game files it posts without a picture, and says so', await d.isDisabled('#tgWithPic') && /needs the game files/.test(await d.textContent('#tgPic')));
+  await d.click('#tgPost'); await d.waitForSelector('#tgNote a');
+  const link = await d.getAttribute('#tgNote a', 'href'), did = /#t=([0-9a-f]{12})&k=/.exec(link);
+  ok('posted through the app: the link opens the gallery with the remove key', link.startsWith(SITE + '/gallery.html#t=') && !!did && /Posted!/.test(await d.textContent('#tgNote')));
+  const dp = did && await globalThis.__HDT_STORE.get('posts/' + did[1], { type: 'json' });
+  ok('the gallery has it as DryDock\'s, with the same code DryDock makes', dp && dp.from === 'drydock' && dp.code === myCode);
+  await g.goto(link); await g.waitForSelector(`#t-${did[1]}.hl`);
+  ok('opening that link highlights it and this browser may remove it', !!(await g.$(`#t-${did[1]} [data-a="remove"]`)) && !/&k=/.test(await g.evaluate(() => location.hash)));
+  proc.kill();
+
+  // phones
+  for (const [pg, url] of [[p, '/'], [g, '/gallery.html'], [a, '/admin.html']]) {
+    await pg.setViewportSize({ width: 390, height: 800 }); await pg.goto(SITE + url); await pg.waitForTimeout(400);
+    ok('no sideways scroll on a phone: ' + url, await pg.evaluate(() => document.documentElement.scrollWidth <= 391));
+  }
+  await g.screenshot({ path: path.join(out, 'gallery-phone.png'), fullPage: true });
+  await g.setViewportSize({ width: 1280, height: 900 }); await g.goto(SITE + '/gallery.html'); await g.waitForSelector('.card'); await g.screenshot({ path: path.join(out, 'gallery.png') });
+  await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(SITE + '/'); await p.screenshot({ path: path.join(out, 'front.png'), fullPage: true });
+  ok('no page errors', errs.length === 0); if (errs.length) console.log(errs);
+  await b.close(); server.close(); console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS'); process.exit(fails.length ? 1 : 0);
+})();

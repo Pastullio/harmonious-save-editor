@@ -63,8 +63,18 @@ console.log('built dist/nms-save-editor.html', (html.length / 1024).toFixed(0) +
   for (const [o, n] of Object.entries(save)) if (want.includes(n) && !(n in keys)) keys[n] = o;
   const missing = want.filter((n) => !(n in keys));
   if (missing.length) throw new Error('traveller code page: no obfuscated key for ' + missing.join(', '));
-  const page = fs.readFileSync(path.join(__dirname, 'src/travcode.html'), 'utf8')
-    .replace('@@LOGO@@', () => logo).replace('/*@@CODEC@@*/', () => codec).replace('/*@@KEYS@@*/{}', () => JSON.stringify(keys));
+  // built twice: the Claude-hosted page (links to the gallery site) and the gallery site's front page (posts to its /api)
+  const GALLERY_SITE = 'https://harmonious-travellers.netlify.app';
+  const src = fs.readFileSync(path.join(__dirname, 'src/travcode.html'), 'utf8')
+    .replace('/*@@CODEC@@*/', () => codec).replace('/*@@KEYS@@*/{}', () => JSON.stringify(keys));
+  const page = src.replace('@@LOGO@@', () => logo).replace(/@@GALLERY@@/g, GALLERY_SITE + '/gallery.html').replace(/@@HOME@@/g, '#');
   fs.writeFileSync(path.join(__dirname, 'dist/traveller-code.html'), page);
   console.log('built dist/traveller-code.html', (page.length / 1024).toFixed(0) + ' KB');
+  const site = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<meta name="description" content="Get your No Man\'s Sky traveller\'s share code from your save, and share it in the traveller gallery."><link rel="icon" href="logo.webp"></head><body>\n'
+    + src.replace('@@LOGO@@', 'logo.webp').replace(/@@GALLERY@@/g, 'gallery.html').replace(/@@HOME@@/g, './').replace('/*@@SITE@@*/false', 'true').replace('<meta name="claude:viewport-fit-sides" content="cover">\n', '') + '\n</body></html>\n';
+  const pub = path.join(__dirname, 'service/gallery/public');
+  fs.writeFileSync(path.join(pub, 'index.html'), site);
+  fs.copyFileSync(path.join(__dirname, 'src/assets/logo.webp'), path.join(pub, 'logo.webp'));
+  console.log('built service/gallery/public/index.html', (site.length / 1024).toFixed(0) + ' KB');
 }

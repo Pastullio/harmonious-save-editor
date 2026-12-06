@@ -134,6 +134,8 @@ func main() {
 	mux.HandleFunc("/api/exports/prints", handleExportPrints)
 	mux.HandleFunc("/api/exports/print", handleExportPrint)
 	mux.HandleFunc("/api/patron", handlePatron)
+	mux.HandleFunc("/api/gallery", handleGallery)
+	mux.HandleFunc("/api/gallery/post", handleGalleryPost)
 	mux.HandleFunc("/api/patron/signin", handlePatronSignin)
 	mux.HandleFunc("/patron", handlePatronReturn)
 	mux.HandleFunc("/api/read", handleRead)

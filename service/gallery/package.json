@@ -1,0 +1,8 @@
+{
+  "name": "harmonious-traveller-gallery",
+  "private": true,
+  "description": "The traveller gallery for Harmonious DryDock: share codes, pictures, reports.",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

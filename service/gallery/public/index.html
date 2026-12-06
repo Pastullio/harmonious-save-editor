@@ -1,0 +1,826 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Get your No Man's Sky traveller's share code from your save, and share it in the traveller gallery."><link rel="icon" href="logo.webp"></head><body>
+<title>Traveller Share Code</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, a little occasion: a portal you step through to share your traveller
+   IDEA a transmission card from the game's world: your traveller's name, their outfit colours as a spectrum, the code as the signal
+   PICTURE the card, drawn large: colour bands from the save's own palette, name, code and copy buttons
+   COLOUR deep space #070b16, ice white ink, DryDock's teal #3fe0d0, violet #a77bff, magenta #ff3fa0
+   TYPE Jost 600 display + Jost text (DryDock's own face)
+   LAYOUT laptop: title row, then drop zone + steps left, card right; phone: title, card, drop zone, steps */
+:root{color-scheme:dark;--bg:#070b16;--panel:#0f1628;--edge:rgba(126,232,255,.18);--ink:#eef4ff;--dim:#a9b6cc;--teal:#3fe0d0;--violet:#a77bff;--mag:#ff3fa0}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Jost,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.sky{background:radial-gradient(ellipse 70% 60% at 85% 0%,rgba(167,123,255,.22),transparent 70%),radial-gradient(ellipse 60% 60% at 0% 100%,rgba(63,224,208,.12),transparent 70%),var(--bg);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
+.band{padding-bottom:40px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+header{display:flex;gap:18px;align-items:center;margin-bottom:26px}
+header img{width:92px;height:auto;flex:none;filter:drop-shadow(0 0 18px rgba(167,123,255,.35))}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:600}
+.lede{color:var(--dim);margin:6px 0 0;font-size:17px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:start}
+.left{display:grid;gap:18px}
+/* the old drop box */.drop{border:2px dashed rgba(63,224,208,.45);border-radius:18px;background:rgba(63,224,208,.05);padding:26px 22px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--teal);background:rgba(63,224,208,.1)}
+.drop:focus-within{outline:2px solid var(--teal);outline-offset:3px}
+.drop b{display:block;font-size:21px;font-weight:600}
+.drop span{color:var(--dim)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop .pick{display:inline-block;margin-top:14px;background:var(--teal);color:#04201c;font-weight:600;border-radius:99px;padding:10px 22px}
+.status{min-height:24px;margin:0;font-size:15px}
+.status.err{color:#ff8aa8}
+.status.ok{color:var(--teal)}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:18px 20px}
+.panel h2{font-size:19px;margin:0 0 8px;font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button{font:inherit;font-size:14px;color:var(--dim);background:none;border:1px solid var(--edge);border-radius:99px;padding:5px 13px;cursor:pointer}
+.tabs button[aria-pressed=true]{color:#04201c;background:var(--teal);border-color:var(--teal)}
+.where{margin:0;padding-left:20px}
+.where li{margin:4px 0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;background:rgba(255,255,255,.07);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
+.note{color:var(--dim);font-size:14.5px;margin:10px 0 0}
+.card{position:relative;border-radius:22px;overflow:hidden;background:#0b1222;border:1px solid var(--edge);box-shadow:0 0 0 1px rgba(167,123,255,.08),0 20px 60px -30px rgba(167,123,255,.5)}
+.bands{display:flex;height:150px}
+.bands i{flex:1}
+.sweep{position:absolute;left:0;right:0;top:0;height:150px;background:linear-gradient(180deg,transparent 40%,#0b1222),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 5px);pointer-events:none}
+.cardbody{position:relative;padding:0 24px 22px;margin-top:-46px}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:#04201c;background:var(--teal);border-radius:99px;padding:3px 11px}
+.tag.ex{background:#ffd36b33;color:#ffe3a3;border:1px solid #ffd36b55}
+.name{font-size:clamp(30px,4vw,42px);font-weight:600;line-height:1.05;letter-spacing:-.02em;margin:10px 0 4px;overflow-wrap:anywhere}
+.facts{color:var(--dim);font-size:15px;margin:0 0 16px}
+.dots{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 16px}
+.dots i{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.14)}
+.codebox{width:100%;height:118px;resize:vertical;font:13px/1.45 ui-monospace,Consolas,monospace;color:#cfe9ff;background:#050912;border:1px solid var(--edge);border-radius:12px;padding:10px 12px;overflow-wrap:anywhere}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{font:inherit;font-weight:600;font-size:15px;border-radius:99px;padding:10px 18px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);background:rgba(255,255,255,.04);min-height:44px}
+.btn.main{background:linear-gradient(90deg,var(--violet),var(--mag));border-color:transparent;color:#fff}
+.btn:hover{border-color:var(--teal)}
+.btn:disabled{opacity:.45;cursor:default}
+.fit{font-size:14px;color:var(--dim);margin:10px 0 0}
+.next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+.next .panel p{margin:0;color:var(--dim);font-size:15px}
+.next a{color:var(--teal)}
+.ctx{display:flex;gap:8px;align-items:center;margin:0 0 14px;font-size:14.5px;color:var(--dim);flex-wrap:wrap}
+.ctx button{font:inherit;font-size:14px;border-radius:99px;border:1px solid var(--edge);background:none;color:var(--dim);padding:4px 12px;cursor:pointer}
+.ctx button[aria-pressed=true]{background:var(--violet);border-color:var(--violet);color:#fff}
+footer{color:var(--dim);font-size:14px;margin-top:26px}
+footer a{color:var(--dim)}
+.top{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:flex-end;margin:-10px 0 14px;font-size:15px}
+.top a{color:var(--dim);text-decoration:none;padding:4px 0;border-bottom:2px solid transparent}
+.top a:hover,.top a[aria-current]{color:var(--ink);border-color:var(--teal)}
+.get{border:2px dashed rgba(63,224,208,.45);border-radius:18px;background:rgba(63,224,208,.05);padding:24px 22px;text-align:center;transition:border-color .15s,background .15s}
+.get.over{border-color:var(--teal);background:rgba(63,224,208,.1)}
+.btn.big{font-size:20px;padding:14px 30px;min-height:56px;box-shadow:0 10px 30px -12px rgba(255,63,160,.6)}
+.get .or{display:block;color:var(--dim);font-size:14.5px;margin-top:12px}
+.howto{display:none;text-align:left;margin:16px auto 0;max-width:46ch;background:#050912;border:1px solid var(--edge);border-radius:12px;padding:12px 14px 12px 34px;font-size:15px}
+.howto.on{display:block}
+.howto li{margin:3px 0}
+.howto .cp{color:var(--teal);font-weight:600}
+.postbox{margin-top:18px;border-top:1px solid var(--edge);padding-top:16px}
+.postbox h3{margin:0 0 4px;font-size:19px;font-weight:600}
+.postbox .tabs{margin:10px 0}
+.shotrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.shotrow img{max-height:96px;max-width:170px;border-radius:10px;border:1px solid var(--edge)}
+.okbox{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;color:var(--dim);margin:10px 0 0}
+.okbox input{margin-top:4px;accent-color:var(--teal)}
+.btn.small{font-size:14px;padding:6px 14px;min-height:36px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.dd{margin-top:24px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;background:linear-gradient(100deg,rgba(167,123,255,.16),rgba(255,63,160,.1) 60%,rgba(63,224,208,.08));border:1px solid rgba(167,123,255,.35);border-radius:18px;padding:18px 22px}
+.dd img{width:64px}
+.dd h2{margin:0 0 4px;font-size:21px;font-weight:600}
+.dd ul{margin:0;padding-left:18px;color:var(--dim);columns:2;column-gap:28px;font-size:15px}
+@media(max-width:860px){.dd{grid-template-columns:minmax(0,1fr)}.dd img{display:none}.dd ul{columns:1}}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.card{order:-1}.next{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){header img{width:64px}.bands{height:110px}.sweep{height:110px}.cardbody{margin-top:-36px;padding:0 16px 18px}}
+@media(prefers-reduced-motion:reduce){.drop{transition:none}}
+</style>
+
+<div class="sky band"><div class="wrap">
+  <nav class="top" aria-label="Site"><a href="./" aria-current="page">Get your code</a><a href="gallery.html">Traveller gallery</a><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock</a></nav>
+  <header>
+    <img src="logo.webp" alt="Harmonious DryDock">
+    <div>
+      <h1>Get your traveller's share code</h1>
+      <p class="lede">Press the button, pick your save, and get a short code for your traveller's look, ready to post anywhere or put in the gallery. No download, no sign-up. Your save never leaves this page.</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="left">
+      <div class="get" id="drop">
+        <button class="btn main big" type="button" id="getBtn">Get my traveller</button>
+        <input type="file" id="file" accept=".hg" multiple hidden>
+        <ol class="howto" id="howto" aria-live="polite"></ol>
+        <span class="or">or drop a <code>save.hg</code> file here</span>
+      </div>
+      <p class="status" id="status" role="status"></p>
+
+      <div class="panel">
+        <h2>Where is my save?</h2>
+        <div class="tabs" id="tabs">
+          <button type="button" data-os="win" aria-pressed="true">Windows</button>
+          <button type="button" data-os="mac" aria-pressed="false">Mac</button>
+          <button type="button" data-os="linux" aria-pressed="false">Linux / Steam Deck</button>
+        </div>
+        <div data-pane="win">
+          <ol class="where">
+            <li>Press <b>Get my traveller</b>. The folder's address is copied for you.</li>
+            <li>Click the file box's address bar, paste (Ctrl+V) and press Enter.</li>
+            <li>Open the <code>st_</code> folder (Steam) or <code>DefaultUser</code> (GOG), press Ctrl+A, then Open. The page picks your newest save.</li>
+          </ol>
+        </div>
+        <div data-pane="mac" hidden>
+          <ol class="where">
+            <li>Press <b>Get my traveller</b> (the folder's address is copied), then Cmd+Shift+G.</li>
+            <li>Paste <code>~/Library/Application Support/HelloGames/NMS</code> and press Enter.</li>
+            <li>Open the <code>st_</code> folder, press Cmd+A, then Open. The page picks your newest save.</li>
+          </ol>
+        </div>
+        <div data-pane="linux" hidden>
+          <ol class="where">
+            <li>Press <b>Get my traveller</b> (on Steam Deck, use Desktop Mode). The folder's address is copied.</li>
+            <li>Go to <code>~/.local/share/Steam/steamapps/compatdata/275850/pfx/drive_c/users/steamuser/AppData/Roaming/HelloGames/NMS</code> (Ctrl+H shows hidden folders).</li>
+            <li>Open the <code>st_</code> folder, press Ctrl+A, then Open. The page picks your newest save.</li>
+          </ol>
+        </div>
+        <p class="note">Any slot works: your look is the same in every save of that game. The small <code>mf_</code> files aren't needed.</p>
+      </div>
+    </div>
+
+    <div class="card" id="card" aria-live="polite">
+      <div class="bands" id="bands"></div><div class="sweep"></div>
+      <div class="cardbody">
+        <span class="tag ex" id="tag">Example traveller</span>
+        <div class="name" id="name">Pastullio</div>
+        <p class="facts" id="facts"></p>
+        <div class="ctx" id="ctx" hidden>Look from: <button type="button" data-c="BaseContext">Main game</button><button type="button" data-c="ExpeditionContext">Expedition</button></div>
+        <div class="dots" id="dots"></div>
+        <textarea class="codebox" id="code" readonly spellcheck="false" aria-label="Share code"></textarea>
+        <div class="btns">
+          <button class="btn main" type="button" id="copyPost">Copy for Discord</button>
+          <button class="btn" type="button" id="copyCode">Copy the code</button>
+        </div>
+        <p class="fit" id="fit"></p>
+        <div class="postbox" id="postbox" hidden>
+          <h3>Put <span id="pbName">your traveller</span> in the gallery</h3>
+          <p class="note" style="margin:0">Other players find you there and copy your code. Your name shows; nothing else from your save does.</p>
+          <div data-site="post">
+            <div class="tabs" id="picTabs" role="group" aria-label="Picture">
+              <button type="button" data-pic="none" aria-pressed="true">Colour card</button>
+              <button type="button" data-pic="shot" aria-pressed="false">My screenshot</button>
+              <button type="button" data-pic="dd" aria-pressed="false">Picture from DryDock</button>
+            </div>
+            <div data-picpane="none"><p class="note" style="margin:0 0 12px">Your card shows your outfit's colours. Add a screenshot to show who you really are.</p></div>
+            <div data-picpane="shot" hidden>
+              <div class="shotrow"><label class="btn small">Choose a screenshot<input type="file" id="shot" accept="image/png,image/jpeg,image/webp" hidden></label><img id="shotPrev" alt="" hidden></div>
+              <label class="okbox"><input type="checkbox" id="shotOk"> It's my own screenshot and fine for everyone to see.</label>
+              <p class="note">Photo mode shots work great. Pictures show once they've been checked; until then your card shows your colours.</p>
+            </div>
+            <div data-picpane="dd" hidden><p class="note" style="margin:0 0 12px">DryDock draws your traveller from your own game and posts the picture for you: <b>Traveller › Share › Post to the gallery</b>. One click, no screenshot. <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock</a> (free).</p></div>
+            <button class="btn main" type="button" id="postBtn">Post to the gallery</button>
+            <p class="status" id="postStatus" role="status"></p>
+          </div>
+          <div data-site="link" hidden><p class="note">Copy your code, then post it on the gallery site: <a href="gallery.html">the traveller gallery</a>.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="next">
+    <div class="panel"><h2>Post it anywhere</h2><p>The code is plain text: Discord, Reddit, Steam, X. <b>Copy for Discord</b> wraps it so Discord keeps it whole with its own copy button. Put it in the <a href="gallery.html">traveller gallery</a> or the <a href="https://discord.gg/NzTHwmQpy">DryDock Discord</a>.</p></div>
+    <div class="panel"><h2>Use one you were sent</h2><p>In <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Harmonious DryDock</a>, open <b>Traveller › Shared travellers</b> and paste the code. DryDock builds the traveller from your own copy of the game, ready to pose in Blender, render or 3D print.</p></div>
+    <div class="panel"><h2>What's in a code</h2><p>Only the look: which parts your traveller wears, their colours and finishes, and your name. No coordinates, inventory, bases or Steam ID. It never changes anyone's save.</p></div>
+  </div>
+
+  <div class="dd">
+    <img id="ddLogo" alt="">
+    <div>
+      <h2>DryDock makes it one click</h2>
+      <ul>
+        <li>Finds your save by itself</li>
+        <li>Posts a real picture of your traveller</li>
+        <li>Adds anyone's traveller from the gallery</li>
+        <li>Pose them in Blender, render, 3D print</li>
+      </ul>
+    </div>
+    <a class="btn main" href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock, free</a>
+  </div>
+
+  <footer>Made with <a href="https://github.com/Pastullio/harmonious-save-editor">Harmonious DryDock</a> by Pastullio the Harmonious. Steam and GOG PC saves (Frontiers and later). The code is the same one DryDock makes with Traveller › Share.</footer>
+</div></div>
+
+<script>
+{
+/* NMS Save Codec — Steam/GOG PC save format (Frontiers 3.60+).
+ * Data file (saveN.hg): sequence of chunks [E5 A1 ED FE][u32 compressed][u32 decompressed][u32 0] + LZ4 block.
+ * Meta file (mf_saveN.hg): XXTEA-encrypted little-endian u32 array, key derived from the storage slot.
+ * Format knowledge ported from libNOM.io (GPL-3.0, zencq). This file is GPL-3.0 as well.
+ */
+(function (root) {
+  'use strict';
+
+  // ---------------------------------------------------------------- LZ4 block
+  function lz4Decode(src, srcStart, srcEnd, dst, dstStart) {
+    let s = srcStart, d = dstStart;
+    while (s < srcEnd) {
+      const token = src[s++];
+      let lit = token >>> 4;
+      if (lit === 15) { let b; do { b = src[s++]; lit += b; } while (b === 255); }
+      dst.set(src.subarray(s, s + lit), d); s += lit; d += lit;
+      if (s >= srcEnd) break;
+      const off = src[s] | (src[s + 1] << 8); s += 2;
+      if (off === 0) throw new Error('LZ4: zero offset');
+      let ml = token & 15;
+      if (ml === 15) { let b; do { b = src[s++]; ml += b; } while (b === 255); }
+      ml += 4;
+      let m = d - off;
+      if (m < dstStart) throw new Error('LZ4: offset out of range');
+      if (off >= ml) { dst.copyWithin(d, m, m + ml); d += ml; }
+      else { for (let i = 0; i < ml; i++) dst[d++] = dst[m++]; }
+    }
+    return d - dstStart;
+  }
+
+  const HASH_LOG = 16, MIN_MATCH = 4, LAST_LITERALS = 5, MF_LIMIT = 12;
+  const hashTable = new Int32Array(1 << HASH_LOG);
+  function lz4Bound(n) { return n + ((n / 255) | 0) + 16; }
+
+  function lz4Encode(src, srcStart, srcLen, dst, dstStart) {
+    const end = srcStart + srcLen;
+    let d = dstStart, anchor = srcStart, s = srcStart;
+    hashTable.fill(-1);
+    const matchLimit = end - LAST_LITERALS;
+    const mfLimit = end - MF_LIMIT;
+    if (srcLen >= MF_LIMIT + 1) {
+      s++;
+      while (s < mfLimit) {
+        const seq = src[s] | (src[s + 1] << 8) | (src[s + 2] << 16) | (src[s + 3] << 24);
+        const h = Math.imul(seq, 2654435761) >>> (32 - HASH_LOG);
+        const ref = hashTable[h];
+        hashTable[h] = s;
+        if (ref < 0 || s - ref > 65535 ||
+            src[ref] !== src[s] || src[ref + 1] !== src[s + 1] || src[ref + 2] !== src[s + 2] || src[ref + 3] !== src[s + 3]) {
+          s++; continue;
+        }
+        // extend backwards
+        let mStart = s, rStart = ref;
+        while (mStart > anchor && rStart > srcStart && src[mStart - 1] === src[rStart - 1]) { mStart--; rStart--; }
+        // extend forwards
+        let mEnd = s + MIN_MATCH, rEnd = ref + MIN_MATCH;
+        while (mEnd < matchLimit && src[mEnd] === src[rEnd]) { mEnd++; rEnd++; }
+        // emit sequence
+        const litLen = mStart - anchor, matchLen = mEnd - mStart - MIN_MATCH;
+        const tokenPos = d++;
+        let token = (litLen >= 15 ? 15 : litLen) << 4;
+        if (litLen >= 15) { let r = litLen - 15; while (r >= 255) { dst[d++] = 255; r -= 255; } dst[d++] = r; }
+        dst.set(src.subarray(anchor, mStart), d); d += litLen;
+        const off = mStart - rStart;
+        dst[d++] = off & 255; dst[d++] = off >>> 8;
+        token |= matchLen >= 15 ? 15 : matchLen;
+        if (matchLen >= 15) { let r = matchLen - 15; while (r >= 255) { dst[d++] = 255; r -= 255; } dst[d++] = r; }
+        dst[tokenPos] = token;
+        s = anchor = mEnd;
+        if (s >= mfLimit) break;
+        // seed hash for position just before s
+        const p = s - 2;
+        const seq2 = src[p] | (src[p + 1] << 8) | (src[p + 2] << 16) | (src[p + 3] << 24);
+        hashTable[Math.imul(seq2, 2654435761) >>> (32 - HASH_LOG)] = p;
+      }
+    }
+    // last literals
+    const litLen = end - anchor;
+    if (litLen >= 15) { dst[d++] = 15 << 4; let r = litLen - 15; while (r >= 255) { dst[d++] = 255; r -= 255; } dst[d++] = r; }
+    else dst[d++] = litLen << 4;
+    dst.set(src.subarray(anchor, end), d); d += litLen;
+    return d - dstStart;
+  }
+
+  // ---------------------------------------------------------------- data file
+  const CHUNK_MAGIC = 0xFEEDA1E5; // bytes E5 A1 ED FE
+  const CHUNK_MAX = 0x80000;
+
+  function isChunked(buf) { return buf.length >= 16 && new DataView(buf.buffer, buf.byteOffset, 4).getUint32(0, true) === CHUNK_MAGIC; }
+
+  function decompressData(buf) {
+    if (!isChunked(buf)) return { bytes: buf, compressed: false };
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    let off = 0, total = 0; const chunks = [];
+    while (off < buf.length) {
+      if (dv.getUint32(off, true) !== CHUNK_MAGIC) throw new Error('Bad chunk header at offset ' + off);
+      const csize = dv.getUint32(off + 4, true), usize = dv.getUint32(off + 8, true);
+      chunks.push([off + 16, csize, usize]); total += usize; off += 16 + csize;
+    }
+    const out = new Uint8Array(total); let d = 0;
+    for (const [s, c, u] of chunks) {
+      const n = lz4Decode(buf, s, s + c, out, d);
+      if (n !== u) throw new Error('LZ4 size mismatch in chunk');
+      d += n;
+    }
+    return { bytes: out, compressed: true };
+  }
+
+  function compressData(bytes) {
+    const parts = []; let total = 0;
+    const tmp = new Uint8Array(lz4Bound(CHUNK_MAX));
+    for (let p = 0; p < bytes.length; p += CHUNK_MAX) {
+      const n = Math.min(CHUNK_MAX, bytes.length - p);
+      const c = lz4Encode(bytes, p, n, tmp, 0);
+      const part = new Uint8Array(16 + c);
+      const dv = new DataView(part.buffer);
+      dv.setUint32(0, CHUNK_MAGIC, true); dv.setUint32(4, c, true); dv.setUint32(8, n, true); dv.setUint32(12, 0, true);
+      part.set(tmp.subarray(0, c), 16);
+      parts.push(part); total += part.length;
+    }
+    const out = new Uint8Array(total); let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- meta file (XXTEA)
+  const META_HEADER = 0xEEEEEEBE;
+  const KEY_TAIL = (() => { const s = 'NAESEVADNAYRTNRG'; const k = []; for (let i = 0; i < 16; i += 4) k.push((s.charCodeAt(i) | s.charCodeAt(i + 1) << 8 | s.charCodeAt(i + 2) << 16 | s.charCodeAt(i + 3) << 24) >>> 0); return k; })();
+  const META_LEN = { VANILLA: 0x68, WAYPOINT: 0x168, WORLDS1: 0x180, WORLDS2: 0x1B0 };
+  const DELTA = 0x9E3779B9;
+
+  function metaKey(slot) {
+    const x = (slot ^ 0x1422CB8C) >>> 0;
+    const rot = ((x << 13) | (x >>> 19)) >>> 0;
+    return [(Math.imul(rot, 5) + 0xE6546B64) >>> 0, KEY_TAIL[1], KEY_TAIL[2], KEY_TAIL[3]];
+  }
+  function rounds(len) { return len === META_LEN.VANILLA ? 8 : 6; }
+  function mx(y, z, sum, k, p, e) { return ((((z >>> 5) ^ (y << 2)) + ((y >>> 3) ^ (z << 4))) ^ ((sum ^ y) + (k[(p & 3) ^ e] ^ z))) >>> 0; }
+
+  function xxteaDecrypt(v, k, iter) {
+    const n = v.length, last = n - 1;
+    let sum = Math.imul(iter, DELTA) >>> 0, y = v[0], z;
+    for (let i = 0; i < iter; i++) {
+      const e = (sum >>> 2) & 3;
+      for (let p = last; p > 0; p--) { z = v[p - 1]; v[p] = (v[p] - mx(y, z, sum, k, p, e)) >>> 0; y = v[p]; }
+      z = v[last]; v[0] = (v[0] - mx(y, z, sum, k, 0, e)) >>> 0; y = v[0];
+      sum = (sum - DELTA) >>> 0;
+    }
+    return v;
+  }
+  function xxteaEncrypt(v, k, iter) {
+    const n = v.length, last = n - 1;
+    let sum = 0, z = v[last], y;
+    for (let i = 0; i < iter; i++) {
+      sum = (sum + DELTA) >>> 0;
+      const e = (sum >>> 2) & 3;
+      for (let p = 0; p < last; p++) { y = v[p + 1]; v[p] = (v[p] + mx(y, z, sum, k, p, e)) >>> 0; z = v[p]; }
+      y = v[0]; v[last] = (v[last] + mx(y, z, sum, k, last, e)) >>> 0; z = v[last];
+    }
+    return v;
+  }
+
+  function u32s(bytes) { const v = new Uint32Array(bytes.length >>> 2); new Uint8Array(v.buffer).set(bytes.subarray(0, v.length * 4)); return v; }
+
+  /** Storage slot for a file name: accountdata.hg → 1, save.hg → 2, save2.hg → 3, … save30.hg → 31. */
+  function slotFromName(name) {
+    const n = name.toLowerCase().replace(/^mf_/, '');
+    if (n.startsWith('accountdata')) return 1;
+    const m = n.match(/^save(\d*)\.hg$/);
+    if (!m) return -1;
+    return (m[1] ? parseInt(m[1], 10) : 1) + 1;
+  }
+
+  function decryptMeta(bytes, preferredSlot) {
+    if (![META_LEN.VANILLA, META_LEN.WAYPOINT, META_LEN.WORLDS1, META_LEN.WORLDS2].includes(bytes.length))
+      throw new Error('Unknown meta file length ' + bytes.length + ' (expected 104/360/384/432)');
+    const iter = rounds(bytes.length);
+    const order = [preferredSlot]; for (let s = 0; s <= 31; s++) if (s !== preferredSlot) order.push(s);
+    for (const slot of order) {
+      if (slot < 0) continue;
+      const v = xxteaDecrypt(u32s(bytes), metaKey(slot), iter);
+      if (v[0] === META_HEADER) return { words: v, slot, iter };
+    }
+    throw new Error('Could not decrypt meta file (header not found for any slot)');
+  }
+
+  function encryptMeta(words, slot, iter) {
+    const v = xxteaEncrypt(new Uint32Array(words), metaKey(slot), iter);
+    return new Uint8Array(v.buffer);
+  }
+
+  function readCString(bytes, off, max) {
+    let e = off; while (e < off + max && bytes[e] !== 0) e++;
+    return new TextDecoder().decode(bytes.subarray(off, e));
+  }
+
+  function parseMeta(words) {
+    const b = new Uint8Array(words.buffer, words.byteOffset, words.byteLength);
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const len = b.length;
+    const m = {
+      length: len, format: words[1], sizeDecompressed: words[14], sizeDisk: words[15], baseVersion: words[17],
+      gameMode: dv.getUint16(72, true), season: dv.getUint16(74, true),
+      totalPlayTime: Number(dv.getBigUint64(76, true)),
+    };
+    if (len >= META_LEN.WAYPOINT) {
+      m.saveName = readCString(b, 88, 128);
+      m.saveSummary = readCString(b, 216, 128);
+      m.difficultyPreset = b[344];
+    }
+    if (len >= META_LEN.WORLDS1) m.timestamp = words[89];
+    return m;
+  }
+
+  function writeCString(bytes, off, max, str) {
+    const enc = new TextEncoder().encode(str);
+    const n = Math.min(enc.length, max - 1);
+    bytes.fill(0, off, off + max);
+    bytes.set(enc.subarray(0, n), off);
+  }
+
+  /** Patch a decrypted meta for a newly written data file. Keeps every unknown byte as-is. */
+  function patchMeta(words, { sizeDecompressed, sizeDisk, timestamp, saveName, saveSummary, difficultyPreset }) {
+    const w = new Uint32Array(words);
+    const b = new Uint8Array(w.buffer);
+    if (w[1] < 0x7D2) throw new Error('Pre-Frontiers (meta format ' + w[1] + ') saves are not supported');
+    w[14] = sizeDecompressed >>> 0;
+    if (b.length >= META_LEN.WORLDS1) {
+      w[15] = sizeDisk >>> 0;
+      if (timestamp != null) w[89] = timestamp >>> 0;
+    }
+    if (b.length >= META_LEN.WAYPOINT) {
+      if (saveName != null) writeCString(b, 88, 128, saveName);
+      if (saveSummary != null) writeCString(b, 216, 128, saveSummary);
+      if (difficultyPreset != null) b[344] = difficultyPreset & 0xFF;   // GcDifficultyPresetType, shown in the load menu
+    }
+    return w;
+  }
+
+  // ---------------------------------------------------------------- bytes <-> text (lossless)
+  // Valid UTF-8 decodes normally. Any byte that is not part of a valid sequence becomes U+F780+(b-0x80),
+  // and is turned back into that exact byte when encoding. Hashed tech IDs therefore survive untouched.
+  const RAW_BASE = 0xF700;
+  function decodeText(bytes) {
+    try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), raw: false }; } catch (_) { /* fall through */ }
+    const out = []; let chunk = []; let i = 0; const n = bytes.length;
+    const flush = () => { out.push(String.fromCharCode.apply(null, chunk)); chunk = []; };
+    while (i < n) {
+      const b = bytes[i];
+      let cp = -1, len = 1;
+      if (b < 0x80) cp = b;
+      else if (b >= 0xC2 && b <= 0xDF && i + 1 < n && (bytes[i + 1] & 0xC0) === 0x80) { cp = ((b & 0x1F) << 6) | (bytes[i + 1] & 0x3F); len = 2; }
+      else if (b >= 0xE0 && b <= 0xEF && i + 2 < n && (bytes[i + 1] & 0xC0) === 0x80 && (bytes[i + 2] & 0xC0) === 0x80) {
+        const c = ((b & 0x0F) << 12) | ((bytes[i + 1] & 0x3F) << 6) | (bytes[i + 2] & 0x3F);
+        if (c >= 0x800 && (c < 0xD800 || c > 0xDFFF) && !(c >= RAW_BASE + 0x80 && c <= RAW_BASE + 0xFF)) { cp = c; len = 3; }
+      } else if (b >= 0xF0 && b <= 0xF4 && i + 3 < n && (bytes[i + 1] & 0xC0) === 0x80 && (bytes[i + 2] & 0xC0) === 0x80 && (bytes[i + 3] & 0xC0) === 0x80) {
+        const c = ((b & 0x07) << 18) | ((bytes[i + 1] & 0x3F) << 12) | ((bytes[i + 2] & 0x3F) << 6) | (bytes[i + 3] & 0x3F);
+        if (c >= 0x10000 && c <= 0x10FFFF) { cp = c; len = 4; }
+      }
+      if (cp < 0) { chunk.push(RAW_BASE + b); }
+      else if (cp > 0xFFFF) { const c = cp - 0x10000; chunk.push(0xD800 + (c >> 10), 0xDC00 + (c & 0x3FF)); }
+      else chunk.push(cp);
+      i += len;
+      if (chunk.length > 8000) flush();
+    }
+    flush();
+    return { text: out.join(''), raw: true };
+  }
+
+  const RAW_RE = /[\uF780-\uF7FF]/;
+  function encodeText(text) {
+    if (!RAW_RE.test(text)) return new TextEncoder().encode(text);
+    const parts = []; let total = 0; let last = 0;
+    const re = /[\uF780-\uF7FF]+/g; let m;
+    const enc = new TextEncoder();
+    while ((m = re.exec(text))) {
+      if (m.index > last) { const p = enc.encode(text.slice(last, m.index)); parts.push(p); total += p.length; }
+      const raw = new Uint8Array(m[0].length);
+      for (let i = 0; i < m[0].length; i++) raw[i] = m[0].charCodeAt(i) - RAW_BASE;
+      parts.push(raw); total += raw.length; last = m.index + m[0].length;
+    }
+    if (last < text.length) { const p = enc.encode(text.slice(last)); parts.push(p); total += p.length; }
+    const out = new Uint8Array(total); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- lossless JSON
+  // Objects → Map (keeps order, including numeric-looking keys). Numbers → Num (raw lexeme kept).
+  // Strings whose raw form isn't what we'd re-emit → Str (raw kept until edited).
+  class Num { constructor(raw) { this.raw = raw; } valueOf() { return Number(this.raw); } toString() { return this.raw; } }
+  class Str { constructor(value, raw) { this.value = value; this.raw = raw; } toString() { return this.value; } }
+
+  function parseJSON(text) {
+    let i = 0; const n = text.length;
+    const ws = () => { let c; while (i < n && ((c = text.charCodeAt(i)) === 32 || c === 10 || c === 13 || c === 9)) i++; };
+    const fail = (msg) => { throw new Error('JSON: ' + msg + ' at ' + i + ' near ' + JSON.stringify(text.slice(Math.max(0, i - 30), i + 30))); };
+    function str() {
+      const start = ++i; // after opening quote
+      let simple = true;
+      for (;;) {
+        if (i >= n) fail('unterminated string');
+        const c = text.charCodeAt(i);
+        if (c === 34) break;
+        if (c === 92) { simple = false; i += 2; continue; }
+        if (c < 32) simple = false;
+        i++;
+      }
+      const raw = text.slice(start, i); i++;
+      if (simple) return raw;
+      // decode escapes (lenient: a backslash followed by a raw control char is treated as its escape letter)
+      let out = '';
+      for (let j = 0; j < raw.length; j++) {
+        const c = raw[j];
+        if (c !== '\\') { out += c; continue; }
+        const e = raw[++j];
+        switch (e) {
+          case '"': out += '"'; break; case '\\': out += '\\'; break; case '/': out += '/'; break;
+          case 'b': out += '\b'; break; case 'f': out += '\f'; break; case 'n': case '\n': out += '\n'; break;
+          case 'r': case '\r': out += '\r'; break; case 't': case '\t': out += '\t'; break;
+          case 'u': out += String.fromCharCode(parseInt(raw.substr(j + 1, 4), 16)); j += 4; break;
+          default: out += e;
+        }
+      }
+      return escapeStr(out) === raw ? out : new Str(out, raw);
+    }
+    function val() {
+      ws();
+      const c = text.charCodeAt(i);
+      if (c === 123) { // {
+        i++; const m = new Map(); ws();
+        if (text.charCodeAt(i) === 125) { i++; return m; }
+        for (;;) {
+          ws(); if (text.charCodeAt(i) !== 34) fail('expected key');
+          let k = str(); if (k instanceof Str) k = k.value;
+          ws(); if (text.charCodeAt(i) !== 58) fail('expected :'); i++;
+          m.set(k, val()); ws();
+          const d = text.charCodeAt(i++);
+          if (d === 44) continue; if (d === 125) return m; i--; fail('expected , or }');
+        }
+      }
+      if (c === 91) { // [
+        i++; const a = []; ws();
+        if (text.charCodeAt(i) === 93) { i++; return a; }
+        for (;;) {
+          a.push(val()); ws();
+          const d = text.charCodeAt(i++);
+          if (d === 44) continue; if (d === 93) return a; i--; fail('expected , or ]');
+        }
+      }
+      if (c === 34) return str();
+      if (c === 116 && text.startsWith('true', i)) { i += 4; return true; }
+      if (c === 102 && text.startsWith('false', i)) { i += 5; return false; }
+      if (c === 110 && text.startsWith('null', i)) { i += 4; return null; }
+      const s = i;
+      while (i < n) { const d = text.charCodeAt(i); if ((d >= 48 && d <= 57) || d === 45 || d === 43 || d === 46 || d === 101 || d === 69) i++; else break; }
+      if (s === i) fail('unexpected character');
+      return new Num(text.slice(s, i));
+    }
+    const v = val(); ws();
+    return v;
+  }
+
+  const ESC_RE = /["\\\u0000-\u001f]/g;
+  const ESC_MAP = { '"': '\\"', '\\': '\\\\', '\b': '\\b', '\f': '\\f', '\n': '\\n', '\r': '\\r', '\t': '\\t' };
+  function escapeStr(s) { return s.replace(ESC_RE, (c) => ESC_MAP[c] || '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); }
+
+  function stringifyJSON(v, indent) {
+    const out = [];
+    const nl = indent ? '\n' : '';
+    (function w(x, depth) {
+      if (x === null) out.push('null');
+      else if (x === true) out.push('true');
+      else if (x === false) out.push('false');
+      else if (x instanceof Num) out.push(x.raw);
+      else if (x instanceof Str) out.push('"', x.raw, '"');
+      else if (typeof x === 'string') out.push('"', escapeStr(x), '"');
+      else if (typeof x === 'number') out.push(Number.isFinite(x) ? String(x) : '0');
+      else if (Array.isArray(x)) {
+        if (!x.length) { out.push('[]'); return; }
+        const pad = indent ? indent.repeat(depth + 1) : '';
+        out.push('[');
+        for (let j = 0; j < x.length; j++) { if (j) out.push(','); out.push(nl, pad); w(x[j], depth + 1); }
+        out.push(nl, indent ? indent.repeat(depth) : '', ']');
+      } else if (x instanceof Map) {
+        if (!x.size) { out.push('{}'); return; }
+        const pad = indent ? indent.repeat(depth + 1) : '';
+        out.push('{'); let first = true;
+        for (const [k, val] of x) { if (!first) out.push(','); first = false; out.push(nl, pad, '"', escapeStr(k), '":', indent ? ' ' : ''); w(val, depth + 1); }
+        out.push(nl, indent ? indent.repeat(depth) : '', '}');
+      } else throw new Error('Cannot serialize ' + typeof x);
+    })(v, 0);
+    return out.join('');
+  }
+
+  // ---------------------------------------------------------------- whole save
+  /** Decode a save. data/meta are Uint8Array; name is the data file name (e.g. "save3.hg"). */
+  function readSave(dataBytes, metaBytes, name) {
+    const { bytes, compressed } = decompressData(dataBytes);
+    let end = bytes.indexOf(0); if (end < 0) end = bytes.length;
+    const { text, raw } = decodeText(bytes.subarray(0, end));
+    const json = parseJSON(text);
+    let meta = null;
+    if (metaBytes && metaBytes.length) {
+      const dec = decryptMeta(metaBytes, slotFromName(name || ''));
+      meta = { ...dec, info: parseMeta(dec.words) };
+    }
+    // uncompressed files (accountdata.hg) may end without the null terminator; keep it that way
+    const noNull = !compressed && end === bytes.length;
+    return { json, meta, compressed, noNull, hadRawBytes: raw, originalSize: bytes.length, name };
+  }
+
+  /** Encode a save back to { data, meta } bytes. */
+  function writeSave(save, opts = {}) {
+    const text = stringifyJSON(save.json);
+    const body = encodeText(text);
+    const plain = new Uint8Array(body.length + 1); plain.set(body); // + null terminator
+    const data = save.compressed ? compressData(plain) : save.noNull ? plain.subarray(0, body.length) : plain;
+    let meta = null;
+    if (save.meta) {
+      const words = patchMeta(save.meta.words, {
+        sizeDecompressed: plain.length, sizeDisk: save.noNull ? plain.length : data.length,   // the game counts the terminator even when the file leaves it out
+        timestamp: opts.timestamp != null ? opts.timestamp : Math.floor(Date.now() / 1000),
+        saveName: opts.saveName, saveSummary: opts.saveSummary, difficultyPreset: opts.difficultyPreset,
+      });
+      meta = encryptMeta(words, save.meta.slot, save.meta.iter);
+    }
+    return { data, meta, plainSize: plain.length };
+  }
+
+  const api = { lz4Decode, lz4Encode, lz4Bound, decompressData, compressData, isChunked,
+    metaKey, xxteaDecrypt, xxteaEncrypt, decryptMeta, encryptMeta, parseMeta, patchMeta, slotFromName, META_LEN,
+    decodeText, encodeText, parseJSON, stringifyJSON, escapeStr, Num, Str, readSave, writeSave };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NMSCodec = api;
+})(typeof self !== 'undefined' ? self : this);
+
+const OBF = {"Owner":"3?K","Colour":"xEg","ColourAlt":"Ty=","Palette":"RVl","Colours":"Aak","DescriptorGroups":"SMP","TextureOptionName":"=Cv","TextureOptionGroupName":"@6c","TextureOptions":"T>1","CustomData":"wnR","CharacterCustomisationData":"l:j","PersistentPlayerBases":"F?0","ActiveContext":"XTp","BaseContext":"vLc","ExpeditionContext":"2YS","PlayerStateData":"6f=","USN":"V?:"};
+const C = window.NMSCodec, $ = (s) => document.querySelector(s);
+// built twice (build.js): the gallery site's front page posts straight to its own /api; the Claude-hosted page links there
+const SITE = true;
+$('#ddLogo').src = $('header img').src;
+document.querySelectorAll('[data-site]').forEach((el) => { el.hidden = (el.dataset.site === 'post') !== SITE; });
+const kOf = (m, n) => (m instanceof Map ? (OBF[n] && m.has(OBF[n]) ? OBF[n] : m.has(n) ? n : null) : null);
+const g = (m, ...ns) => { let v = m; for (const n of ns) { const k = kOf(v, n); if (k == null) return undefined; v = v.get(k); } return v; };
+const str = (v) => (v == null ? '' : String(v));
+const num = (v) => (v == null ? 0 : Number(v instanceof C.Num ? v.raw : v));
+const untag = (t) => String(t || '').replace(/<[^>]*>/g, '').trim();
+
+// the same code DryDock's Traveller › Share makes (travCodeMake in DryDock's page)
+const TRAV_CODE = 'HDT', TRAV_CODE_V = 1, DISCORD_MAX = 2000;
+async function travCodeMake(t) {
+  const r4 = (x) => Math.round(x * 1e4) / 1e4, look = t.look || { c: [], t: [] };
+  const doc = { v: TRAV_CODE_V, n: String(t.name || 'Traveller').slice(0, 60), g: t.groups.map((x) => x.replace(/^\^/, '')), c: (look.c || []).map((x) => [x.p, x.a, ...x.c.slice(0, 4).map(r4)]), t: look.t || [] };
+  const raw = new Uint8Array(await new Response(new Blob([JSON.stringify(doc)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let bin = ''; for (const b of raw) bin += String.fromCharCode(b);
+  return TRAV_CODE + TRAV_CODE_V + ':' + btoa(bin).replace(/=+$/, '');
+}
+function lookOf(e) {
+  const cd = e && g(e, 'CustomData'); if (!cd) return null;
+  const c = (g(cd, 'Colours') || []).map((x) => ({ p: str(g(x, 'Palette', 'Palette')), a: str(g(x, 'Palette', 'ColourAlt')), c: (g(x, 'Colour') || []).map(num) })).filter((x) => x.p && x.c.length >= 3);
+  const t = (g(cd, 'TextureOptions') || []).map((x) => [str(g(x, 'TextureOptionGroupName')).replace(/^\^/, ''), str(g(x, 'TextureOptionName')).replace(/^\^/, '')]).filter(([a, b]) => a && b);
+  return c.length || t.length ? { c, t } : null;
+}
+function travellerOf(ps) {
+  const cc = g(ps, 'CharacterCustomisationData'), e = Array.isArray(cc) ? cc[0] : null;
+  const groups = ((e && g(e, 'CustomData', 'DescriptorGroups')) || []).map(str).filter((x) => x && x !== '^');
+  let name = '';
+  for (const b of g(ps, 'PersistentPlayerBases') || []) { const n = untag(str(g(b, 'Owner', 'USN'))); if (n) { name = n; break; } }
+  return { name: name || 'Traveller', groups, look: lookOf(e) };
+}
+
+const SAMPLE = { name: 'Pastullio', groups: ['^HEAD_ASTBOT2', '^TORSO_VYK', '^ARMS_VYK', '^LEGS_VYK', '^HANDS_KOR', '^BACKPACK_FOURTH', '^CAPE_HOOD'],
+  look: { c: [[.07, .43, .83], [.94, .96, 1], [.12, .12, .14], [.25, .78, .95], [.55, .38, .98], [.86, .32, .64], [.3, .3, .34]].map((c, i) => ({ p: 'SKIN_' + i, a: 'PRIMARY', c: [...c, 1] })), t: [['ARMOUR', 'METAL'], ['TRIM', 'GOLD']] } };
+let state = { t: SAMPLE, example: true, save: null, ctx: null };
+
+const hex = (c) => '#' + c.slice(0, 3).map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+function swatches(look) {
+  const seen = new Set(), out = [];
+  for (const x of (look && look.c) || []) { const h = hex(x.c); if (!seen.has(h)) { seen.add(h); out.push(h); } }
+  return out;
+}
+async function show() {
+  const t = state.t, sw = swatches(t.look), code = await travCodeMake(t), post = '```\n' + code + '\n```';
+  $('#bands').innerHTML = (sw.length ? sw : ['#3fe0d0', '#a77bff', '#ff3fa0']).slice(0, 14).map((h) => `<i style="background:${h}"></i>`).join('');
+  $('#dots').innerHTML = sw.slice(0, 40).map((h) => `<i style="background:${h}" title="${h}"></i>`).join('');
+  $('#name').textContent = t.name;
+  $('#tag').textContent = state.example ? 'Example traveller' : 'Your traveller';
+  $('#tag').className = 'tag' + (state.example ? ' ex' : '');
+  const nt = (t.look && t.look.t.length) || 0;
+  $('#facts').textContent = `${t.groups.length} part${t.groups.length === 1 ? '' : 's'} · ${sw.length} colour${sw.length === 1 ? '' : 's'}${nt ? ` · ${nt} finish${nt === 1 ? '' : 'es'}` : ''}${state.example ? ' · drop your save to make yours' : ''}`;
+  $('#code').value = code;
+  $('#fit').textContent = `${code.length.toLocaleString()} characters. ` + (post.length <= DISCORD_MAX ? 'Fits in one Discord message.' : `Longer than one Discord message (${DISCORD_MAX.toLocaleString()}): post it as a text file.`);
+  state.post = post; state.code = code;
+  $('#postbox').hidden = state.example;
+  $('#pbName').textContent = t.name;
+  if (!state.example && state.posted !== code) { $('#postStatus').textContent = ''; $('#postBtn').disabled = false; }
+}
+const say = (msg, kind) => { const s = $('#status'); s.textContent = msg; s.className = 'status' + (kind ? ' ' + kind : ''); };
+
+function useCtx(name) {
+  const root = state.save, c = g(root, name), ps = g(c instanceof Map ? c : root, 'PlayerStateData');
+  const t = travellerOf(ps);
+  if (!t.groups.length) { say('This save has no traveller look in it yet. Try a save from later in the game.', 'err'); return false; }
+  state.t = t; state.example = false; state.ctx = name;
+  document.querySelectorAll('#ctx button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === name)));
+  return true;
+}
+async function readFiles(list) {
+  const files = [...list], newest = (l) => l.sort((a, b) => b.lastModified - a.lastModified)[0];
+  // several picked (Ctrl+A in the save folder): the newest save, as the game loads that one
+  const f = newest(files.filter((x) => /^save\d*\.hg$/i.test(x.name))) || newest(files.filter((x) => !/^(mf_|accountdata)/i.test(x.name) && /\.hg$/i.test(x.name))) || files[0];
+  if (!f) return;
+  const many = files.filter((x) => /^save\d*\.hg$/i.test(x.name)).length > 1;
+  if (/^mf_/i.test(f.name)) return say(`${f.name} is the small companion file. Pick the ${f.name.slice(3)} next to it.`, 'err');
+  if (/^accountdata/i.test(f.name)) return say('That one holds account rewards, not your traveller. Pick a save…hg file.', 'err');
+  say('Reading ' + f.name + '…');
+  try {
+    const save = C.readSave(new Uint8Array(await f.arrayBuffer()), null, f.name), root = save.json;
+    if (!(root instanceof Map)) throw new Error('not a save');
+    state.save = root;
+    const ctxs = ['BaseContext', 'ExpeditionContext'].filter((n) => { const c = g(root, n); return c instanceof Map && g(c, 'PlayerStateData'); });
+    const pick = ctxs.length ? (str(g(root, 'ActiveContext')) === 'Season' && ctxs.includes('ExpeditionContext') ? 'ExpeditionContext' : ctxs[0]) : null;
+    if (!g(pick ? g(root, pick) : root, 'PlayerStateData')) throw new Error('not a save');
+    $('#ctx').hidden = ctxs.length < 2;
+    if (!useCtx(pick)) return;
+    await show();
+    say(`Done: ${state.t.name}'s code is ready${many ? ` (from ${f.name}, your newest save)` : ''}.`, 'ok');
+    $('#howto').classList.remove('on');
+    if (window.matchMedia('(max-width:860px)').matches) $('#card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    say(`${f.name} couldn't be read as a No Man's Sky save. Pick a save…hg file from your NMS folder (PC saves only).`, 'err');
+  }
+}
+const drop = $('#drop');
+$('#file').addEventListener('change', (e) => readFiles(e.target.files));
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => readFiles(e.dataTransfer.files));
+document.querySelectorAll('#ctx button').forEach((b) => b.addEventListener('click', async () => { if (useCtx(b.dataset.c)) { await show(); say('Showing the look from the ' + b.textContent.toLowerCase() + '.', 'ok'); } }));
+
+async function copy(text, what) {
+  try { await navigator.clipboard.writeText(text); say(what + ' copied.' + (state.example ? ' (That was the example. Drop your save to make yours.)' : ''), 'ok'); }
+  catch (_) { $('#code').focus(); $('#code').select(); say('Your browser blocked copying. The code is selected: press Ctrl+C (Cmd+C on Mac).', 'err'); }
+}
+$('#copyPost').addEventListener('click', () => copy(state.post, 'Code copied for Discord'));
+$('#copyCode').addEventListener('click', () => copy(state.code, 'Code'));
+$('#code').addEventListener('focus', (e) => e.target.select());
+
+// Get my traveller: open the file box and copy the save folder's address, so it's paste, Enter, Ctrl+A, Open
+const SAVE_DIR = { win: '%APPDATA%\\HelloGames\\NMS', mac: '~/Library/Application Support/HelloGames/NMS', linux: '~/.local/share/Steam/steamapps/compatdata/275850/pfx/drive_c/users/steamuser/AppData/Roaming/HelloGames/NMS' };
+$('#getBtn').addEventListener('click', async () => {
+  $('#file').value = ''; $('#file').click();   // first, while the click still counts as the person's
+  const os = guess, dir = SAVE_DIR[os]; let copied = false;
+  try { await navigator.clipboard.writeText(dir); copied = true; } catch (_) {}
+  const paste = os === 'mac' ? 'Press Cmd+Shift+G, paste (Cmd+V), press Enter.' : os === 'linux' ? 'Press Ctrl+L, paste (Ctrl+V), press Enter. On Steam Deck use Desktop Mode.' : 'Click the address bar at the top, paste (Ctrl+V), press Enter.';
+  const esc = (x) => x.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  $('#howto').innerHTML = (copied ? '<li><span class="cp">Your save folder\'s address is copied.</span></li>' : `<li>Your save folder: <code>${esc(dir)}</code></li>`)
+    + `<li>${paste}</li><li>Open the <code>st_</code> folder, select everything (${os === 'mac' ? 'Cmd' : 'Ctrl'}+A), press Open.</li><li>That's it: the page picks your newest save.</li>`;
+  $('#howto').classList.add('on');
+});
+
+// Post to the gallery (the site only): an optional screenshot, shrunk here (which also drops its hidden photo data)
+let shot = null;
+const picTab = (k) => { document.querySelectorAll('#picTabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pic === k))); document.querySelectorAll('[data-picpane]').forEach((p) => { p.hidden = p.dataset.picpane !== k; }); state.picKind = k; };
+document.querySelectorAll('#picTabs button').forEach((b) => b.addEventListener('click', () => picTab(b.dataset.pic)));
+picTab('none');
+async function shrink(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  let b = await new Promise((ok) => cv.toBlob(ok, 'image/webp', 0.85));
+  if (!b || b.type !== 'image/webp') b = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.88));
+  return b;
+}
+const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(blob); });
+$('#shot').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { shot = await shrink(f); const im = $('#shotPrev'); im.src = URL.createObjectURL(shot); im.hidden = false; $('#postStatus').textContent = ''; }
+  catch (_) { shot = null; $('#postStatus').textContent = 'That picture couldn\'t be opened. Pick a PNG or JPEG.'; $('#postStatus').className = 'status err'; }
+});
+const myPosts = () => { try { return JSON.parse(localStorage.getItem('hdt-my-posts') || '[]'); } catch (_) { return []; } };
+$('#postBtn').addEventListener('click', async () => {
+  const st = $('#postStatus'), btn = $('#postBtn'), set = (m, k) => { st.textContent = m; st.className = 'status' + (k ? ' ' + k : ''); };
+  const withShot = state.picKind === 'shot';
+  if (withShot && !shot) return set('Choose a screenshot first, or pick Colour card.', 'err');
+  if (withShot && !$('#shotOk').checked) return set('Tick the box to say the screenshot is yours to share.', 'err');
+  btn.disabled = true; set('Posting…');
+  try {
+    const body = { code: state.code, from: 'web' };
+    if (withShot) { body.picture = await b64(shot); body.ok = true; }
+    const r = await fetch('api/post', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const a = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(a.error || 'The gallery didn\'t answer. Try again in a minute.');
+    state.posted = state.code;
+    if (a.key) { try { localStorage.setItem('hdt-my-posts', JSON.stringify([{ id: a.id, key: a.key, name: state.t.name }, ...myPosts().filter((x) => x.id !== a.id)].slice(0, 50))); } catch (_) {} }
+    const link = `<a href="gallery.html#t=${a.id}">See it in the gallery</a>`;
+    st.className = 'status ok';
+    st.innerHTML = a.already ? (a.hidden ? 'This look was posted before and is waiting for a check.' : `This exact look is in the gallery already. ${link}.`)
+      : `Posted! ${link}.${a.picture === 'waiting' ? ' Your screenshot shows once it\'s been checked.' : ''}`;
+  } catch (e) { set(e.message, 'err'); btn.disabled = false; }
+});
+
+const guess = /Mac/i.test(navigator.platform || '') ? 'mac' : /Linux|X11/i.test(navigator.platform || navigator.userAgent || '') && !/Android/i.test(navigator.userAgent) ? 'linux' : 'win';
+const tab = (os) => { document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.os === os))); document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== os; }); };
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => tab(b.dataset.os)));
+tab(guess);
+window.__travcode = { readFiles, state: () => state };
+show();
+}
+</script>
+
+</body></html>
