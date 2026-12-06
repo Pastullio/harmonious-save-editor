@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.06.1857",
+  "version": "2026.12.06.2012",
   "date": "2026-12-06",
-  "size": 15377920,
-  "sha256": "dbe62ec6297b8f4569ce30dd832bd4d27cb3c8f7bd0723b1c57aecfd7f983f8d",
-  "notes": "Linux: DryDock keeps using the Documents folder that already holds your Dock Yard and Exports, even when your desktop names another one.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.1857/HarmoniousSaveEditor.exe",
+  "size": 15388672,
+  "sha256": "bc9de8898d8967203dfb38401323ecbca183869a83840e1b0aff018912cbcbc2",
+  "notes": "Traveller › Share › Post to the gallery: put your traveller on the new traveller gallery website with DryDock's own picture of them, in one click.\nThe gallery website: anyone can get their traveller's code from their save in the browser and post it; others copy codes from there into Shared travellers.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.2012/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

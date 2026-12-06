@@ -41,6 +41,7 @@ type renderSettings struct {
 	ShipFolders []string `json:"shipFolders,omitempty"`    // folders the owner already keeps ships in (read only)
 	AutoRender  *bool    `json:"autoRender,omitempty"`     // render corvettes without a cover on their own (default on)
 	Patreon     string   `json:"patreonService,omitempty"` // where the Patreon check runs, when not the default
+	Gallery     string   `json:"galleryService,omitempty"` // where the traveller gallery runs, when not the default
 }
 
 type renderJob struct {
