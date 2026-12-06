@@ -1,0 +1,74 @@
+/* DryDock's own look for the web pages (owner 2026-12-06: "make it themed to look closer like DryDock, with light/dark").
+   Built into the code page (inlined) and copied to the gallery site as theme.css. Tokens are DryDock's "Glacial" set
+   (src/app.html :root); the pages' older names (--panel, --edge, --teal…) point at them. Light by default, the system's
+   dark mode when the person hasn't picked, data-theme when they have (the sun/moon button, localStorage hse-theme). */
+:root {
+  --bg: #e6f0f5; --bg-2: #eef5f8; --surface: #f7fbfc; --field: #ffffff; --well: #d8eaf2; --hover: #edf5f8;
+  --line: #d3e2e9; --line-2: #b8cfd9;
+  --ink: #2b2f33; --dim: #5a6168; --faint: #8b9298;
+  --accent: #0b6f84; --accent-hover: #095e70; --accent-ink: #ffffff; --accent-soft: #d6edf3;
+  --danger: #c2403c; --ok: #2c8558;
+  --shadow: 0 1px 2px rgba(20, 60, 75, .05), 0 10px 30px rgba(20, 60, 75, .07);
+  --btn-shadow: 0 8px 18px rgba(11, 111, 132, .28);
+  --stage: linear-gradient(180deg, #13849f 0%, #0b5368 52%, #062b37 100%);
+  --glow: rgba(11, 111, 132, .16);
+  --panel: var(--surface); --edge: var(--line); --teal: var(--accent);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #08141a; --bg-2: #0b1a21; --surface: #0f212a; --field: #0a1920; --well: #123342; --hover: #142b36;
+    --line: #1d3845; --line-2: #2a4f5f;
+    --ink: #ffffff; --dim: #b4c2c8; --faint: #73858d;
+    --accent: #3cc3dc; --accent-hover: #64d3e7; --accent-ink: #052630; --accent-soft: #11394a;
+    --danger: #f07c75; --ok: #5ccb93;
+    --shadow: none; --btn-shadow: 0 8px 20px rgba(60, 195, 220, .18);
+    --stage: linear-gradient(180deg, #0c4152 0%, #072630 55%, #03121a 100%);
+    --glow: rgba(60, 195, 220, .14);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #08141a; --bg-2: #0b1a21; --surface: #0f212a; --field: #0a1920; --well: #123342; --hover: #142b36;
+  --line: #1d3845; --line-2: #2a4f5f;
+  --ink: #ffffff; --dim: #b4c2c8; --faint: #73858d;
+  --accent: #3cc3dc; --accent-hover: #64d3e7; --accent-ink: #052630; --accent-soft: #11394a;
+  --danger: #f07c75; --ok: #5ccb93;
+  --shadow: none; --btn-shadow: 0 8px 20px rgba(60, 195, 220, .18);
+  --stage: linear-gradient(180deg, #0c4152 0%, #072630 55%, #03121a 100%);
+  --glow: rgba(60, 195, 220, .14);
+  color-scheme: dark;
+}
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: Jost, "Segoe UI", system-ui, sans-serif; }
+a { color: var(--accent); }
+::selection { background: var(--accent-soft); }
+/* the page's background: DryDock's plain field with a faint glow of the accent at the top */
+.sky { background: radial-gradient(ellipse 70% 40% at 90% 0%, var(--glow), transparent 70%), radial-gradient(ellipse 50% 30% at 0% 10%, var(--glow), transparent 70%), var(--bg) !important; }
+/* titles: DryDock's wide-tracked uppercase with the accent bar under it */
+h1 { font-weight: 300 !important; letter-spacing: .14em !important; text-transform: uppercase; font-size: clamp(24px, 3.6vw, 36px) !important; line-height: 1.15 !important; }
+h1::after { content: ""; display: block; width: 46px; height: 3px; border-radius: 2px; background: var(--accent); margin-top: 12px; }
+header img { filter: drop-shadow(0 0 14px var(--glow)) !important; }
+/* the top links and the light/dark switch */
+.top { align-items: center; }
+.top a { color: var(--dim); }
+.top a:hover, .top a[aria-current] { color: var(--ink); border-color: var(--accent) !important; }
+.theme { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 1px solid var(--line-2); background: var(--field); color: var(--ink); cursor: pointer; }
+.theme:hover { border-color: var(--accent); }
+.theme svg { width: 18px; height: 18px; }
+/* buttons like DryDock's: pill, quiet by default, solid accent for the main one */
+.btn { background: var(--field) !important; border: 1px solid var(--line-2) !important; color: var(--ink) !important; }
+.btn:hover { border-color: var(--accent) !important; background: var(--hover) !important; }
+.btn.main { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-ink) !important; box-shadow: var(--btn-shadow); }
+.btn.main:hover { background: var(--accent-hover) !important; }
+.panel { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
+  background-image: linear-gradient(var(--accent), var(--accent)); background-size: 100% 3px; background-repeat: no-repeat; }
+code { background: var(--well) !important; color: var(--ink); }
+.tabs button, .ctx button { border-color: var(--line-2) !important; color: var(--dim) !important; background: var(--field) !important; }
+.tabs button[aria-pressed=true], .ctx button[aria-pressed=true] { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-ink) !important; }
+input, textarea, select { color-scheme: inherit; }
+.status.err, .msg.err { color: var(--danger) !important; }
+.status.ok { color: var(--ok) !important; }
+dialog { background: var(--surface) !important; color: var(--ink) !important; border-color: var(--line) !important; box-shadow: 0 20px 60px rgba(0, 0, 0, .3); }
+dialog textarea, dialog input:not([type=radio]):not([type=checkbox]) { background: var(--field) !important; color: var(--ink) !important; border-color: var(--line-2) !important; }
+footer, footer a { color: var(--dim) !important; }

@@ -65,7 +65,9 @@ console.log('built dist/nms-save-editor.html', (html.length / 1024).toFixed(0) +
   if (missing.length) throw new Error('traveller code page: no obfuscated key for ' + missing.join(', '));
   // built twice: the Claude-hosted page (links to the gallery site) and the gallery site's front page (posts to its /api)
   const GALLERY_SITE = 'https://harmonious-travellers.netlify.app';
+  const themeCss = fs.readFileSync(path.join(__dirname, 'src/pages-theme.css'), 'utf8'), themeJs = fs.readFileSync(path.join(__dirname, 'src/pages-theme.js'), 'utf8');
   const src = fs.readFileSync(path.join(__dirname, 'src/travcode.html'), 'utf8')
+    .replace('/*@@PAGETHEME_CSS@@*/', () => themeCss).replace('/*@@PAGETHEME_JS@@*/', () => themeJs)
     .replace('/*@@CODEC@@*/', () => codec).replace('/*@@KEYS@@*/{}', () => JSON.stringify(keys));
   const page = src.replace('@@LOGO@@', () => logo).replace(/@@GALLERY@@/g, GALLERY_SITE + '/gallery.html').replace(/@@HOME@@/g, '#');
   fs.writeFileSync(path.join(__dirname, 'dist/traveller-code.html'), page);
@@ -76,5 +78,6 @@ console.log('built dist/nms-save-editor.html', (html.length / 1024).toFixed(0) +
   const pub = path.join(__dirname, 'service/gallery/public');
   fs.writeFileSync(path.join(pub, 'index.html'), site);
   fs.copyFileSync(path.join(__dirname, 'src/assets/logo.webp'), path.join(pub, 'logo.webp'));
+  fs.writeFileSync(path.join(pub, 'theme.css'), themeCss); fs.writeFileSync(path.join(pub, 'theme.js'), themeJs);   // the gallery and admin pages link these
   console.log('built service/gallery/public/index.html', (site.length / 1024).toFixed(0) + ' KB');
 }
