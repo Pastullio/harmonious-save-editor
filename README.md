@@ -158,6 +158,30 @@ Share your look as a code, and collect other travellers' looks for group picture
 </td>
 </tr>
 <tr>
+<td width="58%"><a href="docs/readme/traveller-gallery.webp"><img src="docs/readme/traveller-gallery.webp" alt="Traveller gallery"></a></td>
+<td width="42%" valign="top">
+
+### Traveller gallery
+
+Travellers shared by other players, ready to pose. In DryDock, **Traveller › Share › Post to the gallery** puts yours up with DryDock's picture of you in one click; **Shared travellers** shows the whole gallery with a search, and **Add to Blender** brings any of them into your scene.
+
+Posting gives you a private link to rename your card, change the credit or picture, or take it down. [Open the gallery](https://harmonious-travellers.netlify.app/gallery.html)
+
+</td>
+</tr>
+<tr>
+<td width="58%"><a href="docs/readme/share-code.webp"><img src="docs/readme/share-code.webp" alt="Get your traveller's share code"></a></td>
+<td width="42%" valign="top">
+
+### Share codes, no download
+
+Your traveller's look as one short code (`HDT1:`…): the parts, colours and finishes, nothing else from your save. Get it in DryDock, or on the [share-code page](https://harmonious-travellers.netlify.app/) straight from your save in the browser: nothing is uploaded unless you post it.
+
+Paste it into Discord with **Copy for Discord**, or post it to the gallery.
+
+</td>
+</tr>
+<tr>
 <td width="58%"><a href="docs/readme/poses.webp"><img src="docs/readme/poses.webp" alt="Pose your traveller"></a></td>
 <td width="42%" valign="top">
 

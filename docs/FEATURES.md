@@ -78,6 +78,10 @@ Your exosuit's technology and cargo, laid out as in the game. Everything in [Inv
 
 **Your traveller** sits at the top: your character in 3D, built from your save and your game files, with exactly the parts you wear, in the game's own textures painted in your colours and markings. It turns when you point at it or drag it. The first time takes a little while; after that it's kept on your PC and appears straight away. **Export for Blender (.glb)** saves it with its skeleton, ready to pose (File > Import > glTF), or press **Import my traveller** in Blender's LiveLink panel (see [Blender](#blender-renders-livelink-posing-and-3d-prints)).
 
+- **Share** copies your traveller's look as a short code (`HDT1:`…) to paste into Discord, with a picture to post beside it. **Post to the gallery** puts your traveller on the [traveller gallery](https://harmonious-travellers.netlify.app/gallery.html) with DryDock's picture of them, and gives you a private link (**Manage my gallery card**) to rename it, change the credit or picture, or remove it.
+- **Shared travellers**: the whole gallery (**Gallery** tab, with a search) and your own list of travellers (**My list**, codes pasted from Discord). Each is built from your own game files; **Add to Blender** puts it into the scene you have open, **Export for Blender (.glb)** saves it, and a traveller from your list can be posted to the gallery with a **Shared by** credit.
+- **No DryDock?** The [share-code page](https://harmonious-travellers.netlify.app/) reads the code from a save in the browser (nothing is uploaded) and can post it to the gallery.
+
 ### Starships
 
 Every ship you own.
