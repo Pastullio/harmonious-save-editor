@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 37, 0),
+    "version": (1, 38, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -1286,6 +1286,85 @@ def traveller_meshes(arm):
     return [o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == arm]
 
 
+# ---------------------------------------------------------------- outfit pieces (owner 2026-12-06: "Can I hide parts?").
+# DryDock sends each outfit slot as its own object ("<name> Backpack"); a piece hidden here is hidden in Blender only
+# (the view and Blender's renders): poses sent to DryDock and 3D prints always take every piece, and nothing goes to
+# the game.
+PIECE_ORDER = ("Head", "Torso", "Chest", "Gloves", "Legs", "Boots", "Backpack", "Cape", "Body")
+
+
+def _piece_of(name):
+    import re
+    last = re.sub(r"\.\d+$", "", name).rsplit(" ", 1)[-1]
+    return last if last in PIECE_ORDER else "Body"
+
+
+def traveller_pieces(arm):
+    """[(piece, object)] in the outfit's order; a traveller imported before 1.38 is one "Body"."""
+    out = [(o.get("harmonious_piece") or _piece_of(o.name), o) for o in traveller_meshes(arm)]
+    out.sort(key=lambda x: (PIECE_ORDER.index(x[0]) if x[0] in PIECE_ORDER else len(PIECE_ORDER), x[1].name))
+    return out
+
+
+def piece_hidden(o):
+    try:
+        return o.hide_get() or o.hide_render
+    except RuntimeError:   # not in this view layer
+        return o.hide_render
+
+
+def set_piece_hidden(o, hide):
+    try:
+        o.hide_set(hide)
+    except RuntimeError:
+        pass
+    o.hide_render = hide
+
+
+class all_pieces_shown:
+    """Every piece shown for a moment (an export or a print), hidden ones hidden again after."""
+
+    def __init__(self, arm):
+        self.hidden = [o for _, o in traveller_pieces(arm)] if arm is not None else []
+        self.hidden = [o for o in self.hidden if piece_hidden(o)]
+
+    def __enter__(self):
+        for o in self.hidden:
+            set_piece_hidden(o, False)
+        if self.hidden:
+            bpy.context.view_layer.update()
+        return self
+
+    def __exit__(self, *exc):
+        for o in self.hidden:
+            set_piece_hidden(o, True)
+        return False
+
+
+class HARMONIOUS_OT_piece(bpy.types.Operator):
+    bl_idname = "harmonious.piece"
+    bl_label = "Show or hide a part"
+    bl_description = ("Show or hide this part of the outfit in Blender (the view and pictures rendered here). "
+                      "3D prints and poses sent to DryDock always have every part")
+    bl_options = {"REGISTER", "UNDO"}
+    piece: bpy.props.StringProperty(default="")
+
+    @classmethod
+    def poll(cls, context):
+        return find_traveller() is not None
+
+    def execute(self, context):
+        arm = find_traveller()
+        objs = [o for p, o in traveller_pieces(arm) if self.piece in ("", p)]
+        if not objs:
+            return {"CANCELLED"}
+        hide = False if self.piece == "" else not all(piece_hidden(o) for o in objs)
+        for o in objs:
+            set_piece_hidden(o, hide)
+        redraw()
+        return {"FINISHED"}
+
+
 def bone_at(arm, obj, face, location):
     """The bone that moves the part of the body under a click: the face's vertices, nearest ones counting most,
     voting with their weights."""
@@ -1550,6 +1629,8 @@ def setup_traveller(context, arm, meshes, name):
     """What Import my traveller does to a freshly imported traveller: plain bones, split fingers, a person's joints."""
     arm["harmonious_traveller"] = name
     arm.show_in_front = True
+    for m in meshes:   # DryDock 2026.12.07 on: one object per outfit piece ("<name> Backpack")
+        m["harmonious_piece"] = _piece_of(m.name)
     tidy_skeleton(arm, meshes)
     try:
         split_fingers(context, arm, meshes)
@@ -1609,6 +1690,8 @@ def adopt_dragged():
         name = arm.name
         if name.split(".")[0] in ("Armature", "Root", "ROOT") and meshes:
             name = meshes[0].name.split(".")[0]
+            if _piece_of(meshes[0].name) != "Body":   # "<name> Backpack": one object per outfit piece
+                name = name.rsplit(" ", 1)[0]
         for window in ctx.window_manager.windows:
             area = next((a for a in window.screen.areas if a.type == "VIEW_3D"), None)
             if area is None:
@@ -1686,10 +1769,13 @@ class HARMONIOUS_OT_traveller(bpy.types.Operator):
         return {"FINISHED"}
 
 
-def frame_camera(scene, mesh):
-    """A camera looking at the traveller from the front, a little to the side, when the scene has none."""
+def frame_camera(scene, meshes):
+    """A camera looking at the traveller (its meshes: one per outfit piece) from the front, a little to the side,
+    when the scene has none."""
     import mathutils
-    pts = [mesh.matrix_world @ mathutils.Vector(c) for c in mesh.bound_box]
+    if not isinstance(meshes, (list, tuple)):
+        meshes = [meshes]
+    pts = [m.matrix_world @ mathutils.Vector(c) for m in meshes for c in m.bound_box]
     lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)])
     hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])
     centre, height = (lo + hi) / 2, max(hi.z - lo.z, 0.5)
@@ -2759,7 +2845,7 @@ class HARMONIOUS_OT_poses_folder(bpy.types.Operator):
         return {"FINISHED"}
 
 
-def posed_glb(context, arm):
+def _posed_glb(context, arm):
     """The traveller as posed now, as a .glb: the pose baked into the mesh, the textures packed in (JPEG), with the
     multi-tool in their hand if they hold one."""
     meshes = traveller_meshes(arm) + [o for o in held_tools(arm) if o.type == "MESH"]
@@ -2798,6 +2884,11 @@ def posed_glb(context, arm):
                 pass
     with open(path, "rb") as f:
         return f.read()
+
+
+def posed_glb(context, arm):
+    with all_pieces_shown(arm):   # DryDock gets every part, hidden or not
+        return _posed_glb(context, arm)
 
 
 # ---------------------------------------------------------------- a corvette in 3D (owner, 2026-11-12)
@@ -3236,7 +3327,7 @@ class HARMONIOUS_OT_light(bpy.types.Operator):
         if scene.camera is None:
             meshes = traveller_meshes(arm)
             if meshes:
-                frame_camera(scene, max(meshes, key=lambda o: len(o.data.vertices)))
+                frame_camera(scene, meshes)
         n = light_traveller(scene, arm, scene.harmonious_lighting)
         set_glow(arm, scene.harmonious_glow)
         self.report({"INFO"}, "%d lights placed" % n if n else "Your own lights are kept")
@@ -3294,7 +3385,7 @@ class HARMONIOUS_OT_picture(bpy.types.Operator):
             if not meshes:
                 self.report({"ERROR"}, "Import your traveller first, or add a camera")
                 return {"CANCELLED"}
-            frame_camera(scene, max(meshes, key=lambda o: len(o.data.vertices)))
+            frame_camera(scene, meshes)
         if arm is not None:
             if scene.harmonious_lighting != "KEEP" and scene.get("harmonious_lit") != scene.harmonious_lighting:
                 light_traveller(scene, arm, scene.harmonious_lighting)
@@ -3440,6 +3531,21 @@ class HARMONIOUS_PT_traveller(LiveLinkPanel, bpy.types.Panel):
                 t.label(text=line)
         shown = not any(is_hidden(arm, b) for b in body_bones(arm))
         layout.operator(HARMONIOUS_OT_show_bones.bl_idname, text="Hide the bones" if shown else "Show all bones", icon="HIDE_OFF" if not shown else "HIDE_ON")
+        pieces = traveller_pieces(arm)
+        if len(pieces) > 1:
+            box = layout.box()
+            box.label(text="Outfit parts", icon="MOD_CLOTH")
+            grid = box.grid_flow(columns=2, even_columns=True, align=True)
+            for piece, o in pieces:
+                off = piece_hidden(o)
+                grid.operator(HARMONIOUS_OT_piece.bl_idname, text=piece, depress=not off,
+                              icon="HIDE_ON" if off else "HIDE_OFF").piece = piece
+            if any(piece_hidden(o) for _, o in pieces):
+                box.operator(HARMONIOUS_OT_piece.bl_idname, text="Show every part", icon="RESTRICT_VIEW_OFF").piece = ""
+            t = box.column(align=True)
+            t.scale_y = 0.8
+            for line in wrap("Hidden here only: 3D prints and poses sent to DryDock keep every part.", 40):
+                t.label(text=line)
 
 
 class HARMONIOUS_PT_poses(LiveLinkPanel, bpy.types.Panel):
@@ -3789,7 +3895,7 @@ def traveller_camera(context, make=True):
         meshes = traveller_meshes(arm) if arm is not None else []
         if not meshes:
             return None
-        frame_camera(scene, max(meshes, key=lambda o: len(o.data.vertices)))
+        frame_camera(scene, meshes)
         cam = scene.camera
     if cam is not None and cam.type == "CAMERA":
         cam.data.show_passepartout = True
@@ -4349,6 +4455,11 @@ def _flight_stand(co, size_mm, base_mm, to_model):
 
 
 def make_print_mesh(context, arm, height_mm, base, base_mm, detail, ship=None, stand="STAND"):
+    with all_pieces_shown(arm if ship is None else None):   # a print has every part, hidden in Blender or not
+        return _make_print_mesh(context, arm, height_mm, base, base_mm, detail, ship, stand)
+
+
+def _make_print_mesh(context, arm, height_mm, base, base_mm, detail, ship=None, stand="STAND"):
     """The printable solid (a new mesh at the model's own size), the print scale and the model's measured size: the
     traveller's height, or a ship's longest side (ship: a backdrop collection; stand: STAND puts it on a flight stand,
     FLAT leaves it to rest on the plate)."""
@@ -4708,7 +4819,7 @@ def wrap(text, width):
 
 _KEYMAPS = []
 
-CLASSES = (HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
+CLASSES = (HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
            HARMONIOUS_OT_pose_save, HARMONIOUS_OT_poses_folder, HARMONIOUS_OT_hold_tool, HARMONIOUS_OT_drop_tool, HARMONIOUS_OT_send_pose, HARMONIOUS_OT_picture,
            HARMONIOUS_OT_body_part, HARMONIOUS_OT_body_parts_clear, HARMONIOUS_OT_pose_mode, HARMONIOUS_OT_tab, HARMONIOUS_OT_light, HARMONIOUS_OT_select_light, HARMONIOUS_OT_send_ship,
            HARMONIOUS_OT_tip, HARMONIOUS_OT_camera, HARMONIOUS_OT_add_blend, HARMONIOUS_OT_backdrop, HARMONIOUS_OT_print, HARMONIOUS_OT_print_preview, HARMONIOUS_OT_camera_view, HARMONIOUS_OT_clean_view,

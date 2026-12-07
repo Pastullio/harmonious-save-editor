@@ -1,5 +1,14 @@
 [
  {
+  "version": "2026.12.07.0316",
+  "date": "2026-12-07",
+  "notes": [
+   "Hide parts of your traveller in Blender: Your traveller now has Outfit parts (head, torso, chest, gloves, legs, boots, backpack, cape). Each part is its own object, so the Outliner's eye works too.",
+   "Hidden parts are hidden in Blender only (the view and pictures rendered there). 3D prints and poses sent to DryDock keep every part, and nothing changes in your game.",
+   "Re-import your traveller (Import my traveller) to get the separate parts, and reinstall the LiveLink add-on (1.38.0): About or Traveller > Get LiveLink > Install it in Blender for me."
+  ]
+ },
+ {
   "version": "2026.12.07.0242",
   "date": "2026-12-07",
   "notes": [

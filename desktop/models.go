@@ -500,6 +500,10 @@ type meshOut struct {
 	// collect: also keep each mesh as it was placed (the traveller export needs the skin data per mesh)
 	collect bool
 	parts   []meshPart
+	// pieces: option groups that start a piece of their own (upper-case group -> label, the traveller's outfit
+	// slots); each collected part is tagged with the outermost one it sits under
+	pieces map[string]string
+	piece  string
 }
 
 type meshPart struct {
@@ -508,7 +512,8 @@ type meshPart struct {
 	geo            *geomStreams
 	m              mat4 // model space
 	skinned        bool
-	firstSkin      int // FIRSTSKINMAT: where this mesh's bone slots start in geo.skinLayout
+	firstSkin      int    // FIRSTSKINMAT: where this mesh's bone slots start in geo.skinLayout
+	piece          string // the outfit slot it belongs to (meshOut.pieces), "" when none
 }
 
 func (o *meshOut) add(s *meshStream, m mat4) {
@@ -573,7 +578,7 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 						out.add(s, m)
 					}
 					if out.collect {
-						p := meshPart{name: n.Name, material: n.Attrs["MATERIAL"], s: s, geo: geo, m: m, skinned: bind != nil}
+						p := meshPart{name: n.Name, material: n.Attrs["MATERIAL"], s: s, geo: geo, m: m, skinned: bind != nil, piece: out.piece}
 						if bind != nil {
 							p.m = *bind
 						}
@@ -649,7 +654,15 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 			if in {
 				out.inside++
 			}
+			starts := ""
+			if out.pieces != nil && out.piece == "" && strings.HasPrefix(k.Name, "_") {
+				starts = out.pieces[strings.ToUpper(strings.TrimLeft(optionGroup(k.Name), "_"))]
+				out.piece = starts
+			}
 			walk(k, m, bind)
+			if starts != "" {
+				out.piece = ""
+			}
 			if in {
 				out.inside--
 			}
