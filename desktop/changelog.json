@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.07.1844",
+  "date": "2026-12-07",
+  "notes": [
+   "Shipwright: a beam-up landing bay scaled to 0.058 no longer fails the build check. The game stores 0.058 as 0.05799…, which the check read as too small."
+  ]
+ },
+ {
   "version": "2026.12.07.0316",
   "date": "2026-12-07",
   "notes": [

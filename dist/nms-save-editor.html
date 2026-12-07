@@ -9019,6 +9019,7 @@ function partGroup(id) {
 }
 const partScale = (o) => { const u = g(o, 'Up'); return Array.isArray(u) ? Math.hypot(num(u[0]), num(u[1]), num(u[2])) : 1; };
 const partKey = (o) => C.stringifyJSON(new Map([['i', g(o, 'ObjectID')], ['p', g(o, 'Position')], ['u', g(o, 'Up')], ['a', g(o, 'At')]]));
+// The beam-up bay must be scaled 0.058 or more; the build check allows 1e-4 under it, as 0.058 saved as a float reads 0.05799… (Zapper, 2026-12-07)
 // stable: parts keep their relative order within a group, so the camera cockpit, boarding cockpit and beam-up bay stay put
 function tunedOrder(objs) { const R = groupRank(); return objs.map((o, i) => [R[partGroup(g(o, 'ObjectID'))], i, o]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]); }
 // Tune-up order: move groups up or down (arrows or drag); Save keeps it for every corvette, Standard order goes back
@@ -9067,7 +9068,7 @@ function corvetteHealth(i) {
   if (!cockpits.length) out.push(['bad', 'No cockpit: the corvette has nowhere to fly from.', null]);
   else out.push(['ok', cockpits.length > 1 ? `Camera cockpit and boarding cockpit set (${cockpits.length} cockpits; the first two in the list are used).` : 'One cockpit: it is both the camera and the boarding cockpit.', null]);
   if (!bays.length) out.push(['warn', 'No landing bay, so there is nowhere to beam up to.', null]);
-  else { const sc = partScale(bays[0]); out.push(sc >= 0.058 ? ['ok', `Beam-up landing bay set (the first one in the list, scale ${sc.toFixed(3)}).`, null] : ['bad', `The beam-up landing bay (the first one in the list) is scaled to ${sc.toFixed(3)}; it needs at least 0.058 or beam-up won't work.`, null]); }
+  else { const sc = partScale(bays[0]); out.push(sc >= 0.058 - 1e-4 ? ['ok', `Beam-up landing bay set (the first one in the list, scale ${sc.toFixed(3)}).`, null] : ['bad', `The beam-up landing bay (the first one in the list) is scaled to ${sc.toFixed(3)}; it needs at least 0.058 or beam-up won't work.`, null]); }
   out.push(isTuned(objs) ? ['ok', 'Parts are in the order the game reads them.', null] : ['warn', 'Parts are out of order: performance parts listed late can lose stats or misbehave.', 'tune']);
   const dup = duplicateParts(objs);
   if (dup.length) out.push(['warn', `${plural(dup.length, 'part')} sit exactly on top of an identical part.`, 'dedupe']);
