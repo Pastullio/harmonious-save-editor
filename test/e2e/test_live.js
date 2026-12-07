@@ -76,6 +76,17 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   ok('the panel\'s list sets the corvette for this .blend', outp.some((l) => l === `TARGET ${info.to} ${info.toName}`));
   ok('switching corvettes in the add-on warns that LiveLink is on for another one', outp.some((l) => l.startsWith('WARNED LiveLink in the editor is on for ' + info.toName)));
   ok('"Don\'t write" leaves the save alone and Blender says why', outp.some((l) => l.startsWith('MISMATCH') && /Not written/.test(l)) && await p.evaluate(([i, n]) => g(shipBuild(i), 'Objects').length === n, [info.to, diskBefore]));
+  ok('…telling them where to click in DryDock', outp.some((l) => l.startsWith('MISMATCH') && /Shipwright › .* › Switch LiveLink to/.test(l)));
+  // which corvette LiveLink is on for, at a glance (owner 2026-12-07, after a tester didn't know it was on for another one)
+  const glance = await p.evaluate(async () => {
+    const live = [...document.querySelectorAll('.sw-corv.live')].map((b) => +b.dataset.i);
+    const other = [...document.querySelectorAll('.sw-corv:not(.live)')][0]; other.click(); await new Promise((r) => setTimeout(r, 300));
+    return { live, pill: !!document.querySelector('.sw-corv.live .live-pill'), elsewhere: (document.querySelector('#swLive .live-elsewhere') || {}).textContent || '', btn: document.querySelector('#liveToggle').textContent, name: str(g(g(ps(), 'ShipOwnership')[+other.dataset.i], 'Name')), on: LIVE.slot };
+  });
+  await p.screenshot({ path: SP + '/shots/live-elsewhere.png' });
+  ok('the corvette list marks the one LiveLink is on for', glance.live.length === 1 && glance.live[0] === glance.on && glance.pill);
+  ok('another corvette says LiveLink is on elsewhere, and its button switches it', /LiveLink is on for .*not this corvette/.test(glance.elsewhere) && glance.btn === 'Switch LiveLink to ' + glance.name);
+  await p.click(`.sw-corv[data-i="${glance.on}"]`); await p.waitForTimeout(300);
   ok('Send now: the build is written to the corvette', outp.some((l) => l.startsWith('SEND') && new RegExp(`${info.n.toLocaleString()} parts written to ${info.toName}.*backed up`).test(l)));
   ok('saving the .blend sends it again', outp.some((l) => l.startsWith('SAVE') && /written to/.test(l)));
   const backupsAfter = countBackups();

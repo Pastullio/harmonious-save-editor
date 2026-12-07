@@ -1183,6 +1183,8 @@ dialog.wide.max { max-width: min(1420px, 97vw); width: min(1420px, 97vw); }
 .live-blender.ok { color: var(--ok); }
 .live-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ok); }
 .live-pill .live-dot { width: 7px; height: 7px; }
+.sw-corv.live { border-color: var(--ok); box-shadow: inset 3px 0 0 var(--ok); }
+.live-elsewhere { margin: 4px 0 8px; padding: 9px 11px; border-radius: var(--r); border: 1px solid var(--warn, #e08a3c); background: color-mix(in srgb, var(--warn, #e08a3c) 12%, transparent); font-size: 13.5px; line-height: 1.4; }
 nav button[aria-current="page"] .live-pill { color: inherit; }
 .live-log { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 4px; font-size: 12px; color: var(--dim); }
 .live-log li.bad { color: var(--danger); }
@@ -10228,11 +10230,11 @@ async function liveOnDialog(slot) {
 function livePanelHtml(t) {
   const on = liveIsOn(t), kw = isBaseT(t) ? 'base' : 'corvette';
   return `<div class="live${on ? ' on' : ''}" id="swLive"><h3>LiveLink ${hint(`Save your build in Blender (Ctrl+S) and it lands on this ${kw} in your save, backed up first every time. Needs the Harmonious LiveLink add-on in Blender${isBaseT(t) ? '. Base Builder files say which base they are, and the editor checks it' : ', with Charon Forge or the NMS Base Builder add-on'}.`)}</h3>
-    ${on ? `<p class="live-state"><span class="live-dot"></span>Receiving into <b>${esc(liveTName(t))}</b>, ${liveTWhere(t)}</p><p class="live-blender${LIVE.blender ? ' ok' : ''}" id="liveBlender">${liveBlenderText()}</p>` : LIVE.on ? `<p class="dim small-print">On for ${esc(liveTName(liveCur()))} (${liveTWhere(liveCur())}). Turn it on here to switch.</p>` : `<p class="dim small-print">Off. Turn it on for the ${kw} you have open.</p>`}
+    ${on ? `<p class="live-state"><span class="live-dot"></span>Receiving into <b>${esc(liveTName(t))}</b>, ${liveTWhere(t)}</p><p class="live-blender${LIVE.blender ? ' ok' : ''}" id="liveBlender">${liveBlenderText()}</p>` : LIVE.on ? `<p class="live-elsewhere">LiveLink is on for <b>${esc(liveTName(liveCur()))}</b> (${liveTWhere(liveCur())}), not this ${kw}. Builds you save in Blender go there.</p>` : `<p class="dim small-print">Off. Turn it on for the ${kw} you have open.</p>`}
     ${on && LIVE.last ? `<div class="live-last${LIVE.last.ok ? '' : ' bad'}${Date.now() - LIVE.last.at < 8000 ? ' fresh' : ''}"><span class="k">Last build</span><b>${LIVE.last.ok ? `✓ ${LIVE.last.parts.toLocaleString()} parts ${LIVE.last.written ? 'written to the game' : 'put on the ' + kw}` : '✗ Not written'}</b>${!LIVE.last.ok && LIVE.last.message ? `<span class="small-print">${esc(LIVE.last.message)}</span>` : ''}<span class="dim small-print">${esc(LIVE.last.time)}${LIVE.last.file ? ' · ' + esc(blendName(LIVE.last.file)) : ''}</span></div>` : on ? '<div class="live-last waiting"><span class="k">Last build</span><span class="dim small-print">Nothing received yet. Save in Blender (Ctrl+S) or press Send now.</span></div>' : ''}
     ${on ? (() => { const f = liveFileOf(t); return `<div class="live-file"><span class="k">Blender file</span>${f ? `<b title="${esc(f.file)}">${esc(blendName(f.file))}</b>` : '<span class="dim small-print">None linked yet</span>'}<span class="live-file-acts">${f ? '<button class="link" type="button" id="liveOpen">Open in Blender</button>' : ''}<button class="link" type="button" id="livePick">${f ? 'Change' : 'Choose the .blend…'}</button></span></div>`; })() : ''}
     <label class="check"><input type="checkbox" id="liveWrite"${LIVE.write ? ' checked' : ''}> Write to the game as each build arrives</label>
-    <div class="sw-side-acts"><button class="btn${on ? '' : ' primary'}" type="button" id="liveToggle">${on ? 'Turn off' : 'Turn on for this ' + kw}</button><button class="btn ghost" type="button" id="liveAddon">Get LiveLink</button></div>
+    <div class="sw-side-acts"><button class="btn${on ? '' : ' primary'}" type="button" id="liveToggle">${on ? 'Turn off' : LIVE.on ? 'Switch LiveLink to ' + esc(liveTName(t)) : 'Turn on for this ' + kw}</button><button class="btn ghost" type="button" id="liveAddon">Get LiveLink</button></div>
     ${LIVE.log.length ? `<ul class="live-log">${LIVE.log.slice(0, 5).map((e) => `<li class="${e.ok ? '' : 'bad'}"><span class="mono">${esc(e.time)}</span> ${esc(e.text)}</li>`).join('')}</ul>` : ''}</div>`;
 }
 function wireLivePanel(side, t) {
@@ -10312,7 +10314,7 @@ async function liveConfirmTarget(body) {
     if (!want) return { ok: false, message: `${bn} is set to ${tName} (slot ${tSlot + 1}), which isn't in this save. Nothing written. Pick a corvette in the add-on's list.` };
     const v = await dialog('Which corvette?', `<p><b>${esc(bn)}</b> is set to <b>${esc(tName)}</b> (slot ${want.i + 1}), but LiveLink is on for <b>${esc(name)}</b> (slot ${LIVE.slot + 1}).</p><p>Nothing is written until you choose.</p>`,
       [['Don\'t write', 'no', 'ghost'], [`Switch LiveLink to ${tName}`, 'switch', 'primary']]);
-    if (v !== 'switch') return { ok: false, message: `Not written: ${bn} is set to ${tName}, but LiveLink is on for ${name}. Switch in the editor, or pick ${name} in the add-on.` };
+    if (v !== 'switch') return { ok: false, message: `Not written: ${bn} is for ${tName}, but DryDock's LiveLink is on for ${name}. To send it to ${tName}: in DryDock, Shipwright › ${tName} › Switch LiveLink to ${tName}, then save again. Nothing was changed.` };
     LIVE.slot = want.i; if (S.wright) S.wright.slot = want.i; liveArm(); return true;
   }
   if (!(tg instanceof Map)) {
@@ -10622,7 +10624,7 @@ PAGES.shipwright = (el) => {
   const side = document.createElement('aside'); side.className = 'sw-side';
   side.innerHTML = `<div class="panel sw-corvs"><h3>Corvettes</h3><div class="sw-list">${corvs.map(({ s, i }) => {
     const h = corvetteHealth(i), worst = h.out.some((x) => x[0] === 'bad') ? 'bad' : h.out.some((x) => x[0] === 'warn') ? 'warn' : 'ok';
-    return `<button type="button" class="sw-corv${i === W.slot ? ' on' : ''}${LIVE.last && LIVE.last.ok && LIVE.last.slot === i && Date.now() - LIVE.last.at < 8000 ? ' landed' : ''}" data-i="${i}"><span class="sw-dot ${worst}"></span><span><b>${esc(str(g(s, 'Name')) || 'Corvette')}</b><span class="dim">Slot ${i + 1} · ${plural(h.objs.length, 'part')}</span>${APP && liveFileOf(i) ? `<span class="sw-blend" title="${esc(liveFileOf(i).file)}">${esc(blendName(liveFileOf(i).file))}</span>` : ''}</span></button>`;
+    return `<button type="button" class="sw-corv${i === W.slot ? ' on' : ''}${liveIsOn(i) ? ' live' : ''}${LIVE.last && LIVE.last.ok && LIVE.last.slot === i && Date.now() - LIVE.last.at < 8000 ? ' landed' : ''}" data-i="${i}"><span class="sw-dot ${worst}"></span><span><b>${esc(str(g(s, 'Name')) || 'Corvette')}</b><span class="dim">Slot ${i + 1} · ${plural(h.objs.length, 'part')}${liveIsOn(i) ? ' · <span class="live-pill"><span class="live-dot"></span>LiveLink</span>' : ''}</span>${APP && liveFileOf(i) ? `<span class="sw-blend" title="${esc(liveFileOf(i).file)}">${esc(blendName(liveFileOf(i).file))}</span>` : ''}</span></button>`;
   }).join('')}</div>${probs.length ? `<div class="sw-probs">${probs.map((t) => `<p class="bad-hint">${esc(t)}</p>`).join('')}<button class="btn small" type="button" id="swFixSlots">Fix in Ship slots</button></div>` : ''}
     <div class="sw-side-acts"><button class="btn primary" type="button" id="swAdd">Add corvette</button><button class="btn danger" type="button" id="swDel">Delete corvette</button></div></div>
 `;

@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.07.1844",
+  "version": "2026.12.07.1909",
   "date": "2026-12-07",
-  "size": 15436800,
-  "sha256": "909d4339449ede6fb9def17f421c1b827facd97b8ef30aad5274f4d01dc1fb3c",
-  "notes": "Shipwright: a beam-up landing bay scaled to 0.058 no longer fails the build check. The game stores 0.058 as 0.05799…, which the check read as too small.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.1844/HarmoniousSaveEditor.exe",
+  "size": 15438336,
+  "sha256": "62a3ec198b53628bace871453995c799190f446dc3993f5a0e3544c4cdec77cf",
+  "notes": "LiveLink: easier to see which corvette it is on for. Shipwright's corvette list marks it with a green LiveLink tag, and any other corvette says LiveLink is on elsewhere, with a Switch LiveLink to … button.\nWhen Blender sends a build for a different corvette, the message now says exactly where to click in DryDock, and that nothing was changed.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.1909/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
