@@ -189,6 +189,7 @@ func main() {
 	mux.HandleFunc("/api/live/result", handleLiveResult)
 	mux.HandleFunc("/api/live/build", handleLiveBuild)
 	mux.HandleFunc("/api/live/addon", handleLiveAddon)
+	mux.HandleFunc("/api/live/install", handleAddonInstall)
 	mux.HandleFunc("/api/live/files", handleLiveFiles)
 	mux.HandleFunc("/api/live/pick", handleLivePick)
 	mux.HandleFunc("/api/live/open", handleLiveOpen)

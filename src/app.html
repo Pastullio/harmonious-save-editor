@@ -6,7 +6,11 @@
 <title>Harmonious DryDock</title>
 <link rel="icon" type="image/png" href="@@ICON@@">
 <!--@@APP@@-->
-<style>/*@@FONTS@@*/</style>
+<style>/*@@FONTS@@*/.ai-auto{border:1px solid var(--line-2);border-radius:14px;background:var(--accent-soft, rgba(56,196,226,.08));padding:14px 16px;margin-bottom:12px}
+.ai-auto p{margin:0 0 10px}.ai-auto .status{margin:10px 0 0}
+.ai-self summary{cursor:pointer;font-weight:600;margin:4px 0}
+.ai-then{color:var(--dim);font-size:14px;margin:12px 0 0}
+</style>
 <script>try { var t = localStorage.getItem("hse-theme"); if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
 <style>
 /* Glacial: the Portal Glyph Banner look. Icy light by default, deep teal in dark mode. */
@@ -3403,11 +3407,43 @@ PAGES.traveller = (el) => {
 // posing your character, you wouldn't look for it on Shipwright)
 async function getLiveAddon() {
   if (!APP) return;
-  try {
-    const r = await api('/api/live/addon'); const blob = await r.blob();
-    await api('/api/export?reveal=1&name=harmonious_live_link.py', { method: 'POST', body: blob });
-  } catch (e) { toast("Couldn't save the add-on: " + e.message, true); return; }
-  dialog('Install LiveLink in Blender', `<p>Saved <span class="mono">harmonious_live_link.py</span> in <b>Documents\\Harmonious Save Editor\\Exports</b> (the folder just opened).</p><ol class="steps"><li>In Blender, open <b>Edit › Preferences › Add-ons</b>.</li><li>Choose <b>Install from Disk</b> (in the menu at the top right) and pick <span class="mono">harmonious_live_link.py</span>. Installing it again replaces the old one.</li><li>Tick <b>Harmonious LiveLink</b>. Its panel is in the 3D view sidebar (press N), under <b>LiveLink</b>.</li><li>Your traveller: open a save here, then press <b>Import my traveller</b> in that panel to pose them. Builds: turn LiveLink on for a corvette (Shipwright) or base (Bases), then every Ctrl+S in Blender sends the build.</li></ol>`, [['Close', false]]);
+  // the file is saved either way (always under its own name: Blender names the add-on after the file), and DryDock
+  // offers to put it in Blender itself (owner 2026-12-06: a player couldn't find the file; Windows had moved
+  // Documents into OneDrive)
+  const save = async (reveal) => { const r = await api('/api/live/addon'); return (await api('/api/export?replace=1&name=harmonious_live_link.py' + (reveal ? '&reveal=1' : ''), { method: 'POST', body: await r.blob() })).json(); };
+  let saved;
+  try { saved = await save(false); } catch (e) { toast("Couldn't save the add-on: " + e.message, true); return; }
+  const where = saved && saved.path ? saved.path.replace(/[\\/][^\\/]+$/, '') : 'Documents\\Harmonious Save Editor\\Exports';
+  customDialog({
+    title: 'Install LiveLink in Blender',
+    html: `<div class="ai-auto"><p>DryDock can put LiveLink into your Blender and switch it on. <b>Close Blender first</b>, then:</p>
+        <button class="btn primary" type="button" id="aiGo">Install it in Blender for me</button>
+        <p class="status" id="aiSay" role="status" data-keep></p></div>
+      <details class="ai-self"${foldAttr('addon-self')}><summary>Or install it yourself</summary>
+        <p>The add-on is saved as <span class="mono">harmonious_live_link.py</span> in <span class="mono">${esc(where)}</span>. <button class="btn small" type="button" id="aiShow">Show the file</button></p>
+        <ol class="steps"><li>In Blender, open <b>Edit › Preferences › Add-ons</b>.</li><li>Choose <b>Install from Disk</b> (in the menu at the top right) and pick <span class="mono">harmonious_live_link.py</span>. Installing it again replaces the old one.</li><li>Tick <b>Harmonious LiveLink</b>.</li></ol></details>
+      <p class="ai-then">Then, in Blender: the LiveLink panel is in the 3D view sidebar (press N), tab <b>LiveLink</b>. <b>Import my traveller</b> brings in the traveller of the save open here, ready to pose. For builds, turn LiveLink on for a corvette (Shipwright) or base (Bases); every Ctrl+S in Blender sends the build.</p>`,
+    actions: [['Close', false]],
+    wire(body) {
+      const go = $('#aiGo', body), say = (m, k) => { const el = $('#aiSay', body); el.textContent = m; el.className = 'status' + (k ? ' ' + k : ''); };
+      const install = async (force) => {
+        go.disabled = true; say('Installing… Blender is starting in the background.');
+        try {
+          const a = await (await api('/api/live/install' + (force ? '?force=1' : ''), { method: 'POST' })).json();
+          if (a.ok) { say(`Done: LiveLink ${a.version} is installed and switched on. Open Blender and look for the LiveLink tab (press N in the 3D view).`, 'ok'); go.textContent = 'Install it again'; }
+          else if (a.running) {
+            say('Blender is open. Close it first: it keeps its own copy of your preferences and writes it back when it closes, which would switch LiveLink off again.', 'err');
+            if (!$('#aiForce', body)) { const b = document.createElement('button'); b.className = 'btn small'; b.id = 'aiForce'; b.type = 'button'; b.textContent = 'Install anyway'; b.onclick = () => install(true); $('#aiSay', body).after(b); }
+          }
+          else if (a.noBlender) say('DryDock couldn\'t find Blender on this computer. Install it yourself (below), or pick Blender in Settings (the gear).', 'err');
+          else say((a.error || 'Blender couldn\'t install it') + '. Install it yourself (below).', 'err');
+        } catch (e) { say('Couldn\'t install it: ' + e.message, 'err'); }
+        go.disabled = false;
+      };
+      go.onclick = () => install(false);
+      $('#aiShow', body).onclick = () => save(true).catch(() => {});
+    },
+  });
 }
 document.addEventListener('click', (e) => { if (e.target.closest('.addon-btn')) { e.preventDefault(); getLiveAddon(); } });
 if (!window.NMS_APP) document.querySelectorAll('.app-only').forEach((x) => x.remove());
@@ -8713,8 +8749,8 @@ function llSetupHtml() {
   const bl = su.blender ? llStep('ok', 'Blender', `Found${st.blenderVersion ? ', version ' + esc(st.blenderVersion) : ''}: <span class="mono">${esc(su.blender)}</span>`, '<button class="btn small ghost" type="button" data-ll="settings">Change</button>')
     : llStep('bad', 'Blender', 'Not found. Install Blender 4.2 or newer (free, blender.org), or tell DryDock where it is.', '<span class="ll-acts"><a class="btn small" href="https://www.blender.org/download/" target="_blank" rel="noopener">Get Blender</a><button class="btn small ghost" type="button" data-ll="settings">Choose…</button></span>');
   let ad;
-  if (!st.everLinked) ad = llStep('bad', 'LiveLink add-on', `Not seen yet. Get it, then in Blender: Edit, Preferences, Add-ons, the ▾ menu, Install from Disk, and tick it. Newest: ${esc(latest)}.`, '<button class="btn small primary" type="button" data-ll="addon">Get LiveLink</button>');
-  else if (st.addon === 'older' || llCmp(st.addon, latest) < 0) ad = llStep('bad', 'LiveLink add-on', `Blender has ${st.addon === 'older' ? 'an older version' : 'version ' + esc(st.addon)}; ${esc(latest)} is ready. Install it again the same way.`, '<button class="btn small primary" type="button" data-ll="addon">Get the new one</button>');
+  if (!st.everLinked) ad = llStep('bad', 'LiveLink add-on', `Not seen yet. Get LiveLink puts it into Blender for you (close Blender first). Newest: ${esc(latest)}.`, '<button class="btn small primary" type="button" data-ll="addon">Get LiveLink</button>');
+  else if (st.addon === 'older' || llCmp(st.addon, latest) < 0) ad = llStep('bad', 'LiveLink add-on', `Blender has ${st.addon === 'older' ? 'an older version' : 'version ' + esc(st.addon)}; ${esc(latest)} is ready. Get the new one installs it over the old one.`, '<button class="btn small primary" type="button" data-ll="addon">Get the new one</button>');
   else ad = llStep('ok', 'LiveLink add-on', `Version ${esc(st.addon)}, up to date.`, '<button class="btn small ghost" type="button" data-ll="addon">Get it again</button>');
   const ln = st.blender ? llStep('ok', 'Blender is linked', st.file ? `Working on <b>${esc(st.file)}</b>.` : 'An unsaved file is open.')
     : llStep(st.everLinked ? 'opt' : 'bad', 'Blender is linked', st.everLinked ? 'Not right now: Blender is closed.' : 'Open Blender with the add-on turned on; it checks in every few seconds.', `<button class="btn small ghost" type="button" data-ll="blender"${su.blender ? '' : ' disabled'}>Open Blender</button>`);
@@ -8722,10 +8758,9 @@ function llSetupHtml() {
     : llStep('opt', 'Charon Forge (for corvettes)', 'Not found. Only needed to build corvettes in Blender; bases and your traveller work without it.', '<a class="btn small ghost" href="https://github.com/xX-Charon-Xx/charon_forge" target="_blank" rel="noopener">Get it</a>');
   const ready = su.blender && st.everLinked && st.addon !== 'older' && llCmp(st.addon, latest) >= 0;
   return `<section class="panel ll-setup"><h3>Setup${ready ? ' <span class="ll-badge ok">Ready</span>' : ''}</h3><ul class="ll-steps">${bl}${ad}${ln}${cf}</ul>
-    <details class="ll-first"${foldAttr('ll-first')}><summary>First time? Your traveller in Blender in five steps</summary><ol class="steps">
+    <details class="ll-first"${foldAttr('ll-first')}><summary>First time? Your traveller in Blender in four steps</summary><ol class="steps">
       <li>Install <b>Blender</b> 4.2 or newer.</li>
-      <li>Press <b>Get LiveLink</b> above. It saves <span class="mono">harmonious_live_link.py</span> to the Exports folder and opens it.</li>
-      <li>In Blender: <b>Edit, Preferences, Add-ons</b>, the ▾ menu in the corner, <b>Install from Disk</b>, pick that file and tick it.</li>
+      <li>Close Blender, press <b>Get LiveLink</b> above, then <b>Install it in Blender for me</b>. (Or install the saved file yourself: the steps are in the same window.)</li>
       <li>Keep DryDock open with your save. In Blender's 3D view press <b>N</b> and open the <b>LiveLink</b> tab.</li>
       <li>Press <b>Import my traveller</b>. Your traveller arrives in your own colours, ready to pose. Nothing else to download: DryDock reads your own game files.</li></ol>
       <p class="dim small-print">Building corvettes needs Charon Forge too; bases need the NMS Base Builder add-on.</p></details></section>`;
