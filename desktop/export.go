@@ -48,7 +48,10 @@ func handleExport(w http.ResponseWriter, r *http.Request) {
 	}
 	stem := name[:len(name)-len(ext)]
 	p := filepath.Join(dir, name)
-	for n := 2; fileExists(p); n++ {
+	// the add-on keeps its own name (?replace=1): Blender names the module after the file, and "harmonious_live_link (2)"
+	// isn't a module name it can load
+	replace := r.URL.Query().Get("replace") == "1" && ext == ".py"
+	for n := 2; !replace && fileExists(p); n++ {
 		p = filepath.Join(dir, stem+" ("+strconv.Itoa(n)+")"+ext)
 	}
 	if err := atomicWrite(p, b); err != nil {
