@@ -1483,7 +1483,7 @@ function updateStatus() {
   $('#saveBtn').textContent = S.src && (S.src.kind === 'dir' || S.src.kind === 'app') ? 'Save to game' : 'Download edited files';
 }
 let toastT;
-function toast(msg, bad) { const t = $('#toast'); t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), bad ? 6000 : 2600); }
+function toast(msg, bad, ms) { const t = $('#toast'); t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || (bad ? 6000 : 2600)); }
 
 function dialog(title, bodyHtml, actions) {
   return new Promise((resolve) => {
@@ -2281,6 +2281,9 @@ async function travellerShare() {
   // build (or find) the textured traveller in the background now, so the Exosuit card doesn't wait for it later
   setTimeout(() => { if (S.save && !document.hidden) api(travGlbUrl(groups, travellerName(), travellerLook())).then((r) => r.arrayBuffer()).catch(() => {}); }, 4000);
 }
+// dragged straight into Blender, the glTF importer draws a sphere on every bone (owner 2026-12-06, a player's
+// screenshot); the LiveLink add-on (1.35.0 on) sets a dragged-in traveller up, Import my traveller does it anyway
+const GLB_TIP = 'Saved. In Blender, LiveLink\'s Import my traveller brings it in ready to pose. Dragging the file in works too with LiveLink 1.35 or newer installed; without it, tick Disable Bone Shape in the import options.';
 async function travellerExport(btn) {
   const groups = travellerGroups(), name = travellerName();
   if (btn) btn.disabled = true;
@@ -2289,6 +2292,7 @@ async function travellerExport(btn) {
     const r = await api('/api/model/traveller/glb?groups=' + encodeURIComponent(groups.join(',')) + '&name=' + encodeURIComponent(name) + (look ? '&look=' + encodeURIComponent(JSON.stringify(look)) : ''));
     if (!r.ok) throw new Error(await r.text());
     await downloadBlob(name + '.glb', await r.blob());
+    toast(GLB_TIP, false, 9000);
   } catch (e) { toast('Couldn\'t export your traveller: ' + e.message, true); }
   if (btn) btn.disabled = false;
 }
@@ -2476,7 +2480,7 @@ async function sharedTravellersDialog() {
           } catch (err) { toast('Couldn\'t send this traveller to Blender: ' + err.message, true); }
           btn.disabled = false;
         };
-        view.querySelector('[data-st="glb"]').onclick = async (e) => { const btn = e.currentTarget; btn.disabled = true; try { const r = await api(travGlbUrl(t.groups, t.name, t.look)); if (!r.ok) throw new Error((await r.text()).trim()); await downloadBlob(t.name + '.glb', await r.blob()); } catch (err) { toast('Couldn\'t export this traveller: ' + err.message, true); } btn.disabled = false; };
+        view.querySelector('[data-st="glb"]').onclick = async (e) => { const btn = e.currentTarget; btn.disabled = true; try { const r = await api(travGlbUrl(t.groups, t.name, t.look)); if (!r.ok) throw new Error((await r.text()).trim()); await downloadBlob(t.name + '.glb', await r.blob()); toast(GLB_TIP, false, 9000); } catch (err) { toast('Couldn\'t export this traveller: ' + err.message, true); } btn.disabled = false; };
         view.querySelector('[data-st="copy"]').onclick = () => navigator.clipboard.writeText('```\n' + x.code + '\n```').then(() => toast('Share code copied')).catch(() => toast('Couldn\'t reach the clipboard', true));
         const kb = view.querySelector('[data-st="keep"]'); if (kb) kb.onclick = () => { keep(t, x.code); kb.remove(); $('#stCount', body).textContent = '(' + list.length + ')'; toast(t.name + ' is in your list'); };
         const pb = view.querySelector('[data-st="post"]'); if (pb) pb.onclick = () => postToGallery(t, x.code, { other: true }).then(() => sharedTravellersDialog());
