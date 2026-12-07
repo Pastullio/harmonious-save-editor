@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Traveller builder test</title>
+<link rel="stylesheet" href="../theme.css">
+<style>
+body{margin:0}
+.wrap{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+.panel{margin-top:18px}
+textarea{width:100%;min-height:90px;box-sizing:border-box;font:13px/1.4 ui-monospace,Consolas,monospace;border:1px solid var(--edge);border-radius:12px;background:var(--field);color:var(--ink);padding:10px}
+ol{padding-left:20px}ol li{margin:4px 0}
+code{font-size:13px}
+.status{margin:12px 0 0;min-height:1.4em}
+.status.err{color:var(--danger)}
+pre{background:var(--field);border:1px solid var(--edge);border-radius:12px;padding:12px;white-space:pre-wrap;font-size:13px}
+[hidden]{display:none!important}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{font:inherit;font-weight:600;font-size:15px;border-radius:99px;padding:10px 18px;cursor:pointer;border:1px solid var(--edge);color:var(--ink);background:var(--field);min-height:44px;text-decoration:none;display:inline-flex;align-items:center}
+.btn.main{background:var(--accent);border-color:transparent;color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Traveller builder test</h1>
+  <p>A test of building your traveller for Blender right here in the browser, from your own game files, with no DryDock. Nothing is uploaded.</p>
+  <section class="panel">
+    <h2>1. Your traveller's share code</h2>
+    <textarea id="code" placeholder="Paste an HDT1: code (Traveller › Share in DryDock, or the code page)"></textarea>
+  </section>
+  <section class="panel">
+    <h2>2. The game's archive files</h2>
+    <ol>
+      <li>Press <b>Pick the game files</b>. The folder's usual address is copied for you.</li>
+      <li>Paste it in the file box's address bar and press Enter: <code id="dir">C:\Program Files (x86)\Steam\steamapps\common\No Man's Sky\GAMEDATA\PCBANKS</code> (a different Steam library: the same path under it).</li>
+      <li>Press Ctrl+A to pick every file in it, then Open. Nothing is copied or uploaded: the page only reads the parts it needs.</li>
+    </ol>
+    <input type="file" id="paks" multiple accept=".pak" hidden>
+    <button class="btn main" type="button" id="pick">Pick the game files</button>
+    <p class="status" id="say" role="status"></p>
+  </section>
+  <section class="panel" id="out" hidden>
+    <h2>Result</h2>
+    <pre id="times"></pre>
+    <div class="btns"><a class="btn main" id="dl" download>Download the .glb</a> <button class="btn" type="button" id="copy">Copy the results for Pastullio</button></div>
+  </section>
+</div>
+<script>
+const $ = (s) => document.querySelector(s), say = (m, bad) => { $('#say').textContent = m; $('#say').className = 'status' + (bad ? ' err' : ''); };
+async function readCode(text) {
+  const m = /HDT(\d+):([A-Za-z0-9+/]{8,40000})/.exec(text || ''); if (!m) throw new Error('Paste a traveller share code (it starts with HDT1:) first.');
+  const raw = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  const doc = JSON.parse(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+  const c = (doc.c || []).map((x) => ({ p: x[0], a: x[1], c: x.slice(2, 6).map(Number) })), t = (doc.t || []).map((x) => [x[0], x[1]]);
+  return { name: String(doc.n || 'Traveller').slice(0, 60), groups: doc.g.map((x) => '^' + String(x).replace(/^\^/, '')), look: c.length || t.length ? { c, t } : null };
+}
+$('#pick').onclick = () => { $('#paks').click(); navigator.clipboard.writeText($('#dir').textContent).catch(() => {}); };
+$('#paks').onchange = async () => {
+  const files = [...$('#paks').files].filter((f) => /\.pak$/i.test(f.name));
+  if (!files.length) return say('Pick the .pak files in the PCBANKS folder.', true);
+  let trav; try { trav = await readCode($('#code').value); } catch (e) { return say(e.message, true); }
+  say('Starting the builder…'); $('#out').hidden = true;
+  const w = new Worker('worker.js'), t0 = performance.now();
+  w.onmessage = (e) => {
+    const d = e.data;
+    if (d.say) return say(d.say);
+    const ms = (x) => x == null ? '-' : (x / 1000).toFixed(1) + ' s';
+    const lines = [`Traveller: ${trav.name} (${trav.groups.length} parts)`, `Archives picked: ${files.length}, ${(files.reduce((a, f) => a + f.size, 0) / 1e9).toFixed(1)} GB`,
+      `Start the builder: ${ms(d.t.load)}`, `Read the archives: ${ms(d.t.open)}`, `Body and skeleton: ${ms(d.t.body)}`, `Textures in your colours: ${ms(d.t.textures)}`, `Total: ${ms(performance.now() - t0)}`,
+      `File: ${d.t.bytes ? (d.t.bytes / 1e6).toFixed(1) + ' MB' : '-'}`, `Computer: ${navigator.hardwareConcurrency || '?'} cores, ${navigator.userAgent}`];
+    if (d.error) lines.push('Stopped: ' + d.error);
+    $('#times').textContent = lines.join('\n'); $('#out').hidden = false;
+    if (d.glb) { const url = URL.createObjectURL(new Blob([d.glb], { type: 'model/gltf-binary' })); $('#dl').href = url; $('#dl').download = trav.name + '.glb'; $('#dl').hidden = false; say('Done.'); }
+    else { $('#dl').hidden = true; say('It stopped: ' + d.error, true); }
+    w.terminate();
+  };
+  w.postMessage({ files, groups: trav.groups, name: trav.name, look: trav.look });
+};
+$('#copy').onclick = () => navigator.clipboard.writeText($('#times').textContent).then(() => { $('#copy').textContent = 'Copied'; });
+</script>
+</body>
+</html>

@@ -22,3 +22,7 @@
     X-Robots-Tag = "noindex"
     Cache-Control = "no-store"
     Referrer-Policy = "no-referrer"
+[[headers]]
+  for = "/lab/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"

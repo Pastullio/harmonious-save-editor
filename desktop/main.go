@@ -35,12 +35,6 @@ import (
 // found by its old title while an older page is open.
 const appTitle, oldAppTitle = "Harmonious DryDock", "Harmonious Save Editor"
 
-//go:embed index.html
-var indexHTML string
-
-//go:embed guide.html
-var guideHTML string
-
 var (
 	dataRe   = regexp.MustCompile(`(?i)^save\d*\.hg$`)
 	anySave  = regexp.MustCompile(`(?i)^(mf_)?save\d*\.hg$`)
@@ -55,7 +49,14 @@ var (
 	roots    []string
 )
 
+// wasmMain is set by the browser build (wasm_js.go)
+var wasmMain func()
+
 func main() {
+	if wasmMain != nil { // the browser build (WebAssembly): no server, only the functions it hands to the page
+		wasmMain()
+		return
+	}
 	rootFlag := flag.String("root", "", "folder to look for saves in (default: the game's save folder)")
 	noWindow := flag.Bool("no-window", false, "don't open a window; print the address instead")
 	port := flag.Int("port", 47821, "preferred local port")
