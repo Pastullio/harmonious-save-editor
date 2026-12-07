@@ -81,7 +81,13 @@ footer a{color:var(--dim)}
 .howto.on{display:block}
 .howto li{margin:3px 0}
 .howto .cp{color:var(--teal);font-weight:600}
-.postbox{margin-top:18px;border-top:1px solid var(--edge);padding-top:16px}
+.postbox{margin:16px 0 4px;border:2px solid var(--accent);border-radius:16px;background:var(--accent-soft);padding:16px 18px;box-shadow:var(--shadow)}
+.postbox .step{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-bottom:2px}
+#postBtn{font-size:18px;padding:12px 28px;min-height:52px;margin-top:4px}
+.orcopy{margin:14px 0 6px;color:var(--dim);font-size:14.5px}
+.tally{margin:0 0 12px;color:var(--dim);font-size:15px}
+.tally b{color:var(--ink);font-weight:600}
+.herehead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 18px}
 .postbox h3{margin:0 0 4px;font-size:19px;font-weight:600}
 .postbox .tabs{margin:10px 0}
 .shotrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -139,7 +145,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
     </div>
     <a class="btn main" href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock, free</a>
   </div>
-  <h2 class="or-here">Or do it right here in your browser</h2>
+  <div class="herehead"><h2 class="or-here">Or do it right here in your browser</h2><p class="tally" id="tally" role="status" hidden></p></div>
 
   <div class="grid">
     <div class="left">
@@ -192,13 +198,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
         <p class="facts" id="facts"></p>
         <div class="ctx" id="ctx" hidden>Look from: <button type="button" data-c="BaseContext">Main game</button><button type="button" data-c="ExpeditionContext">Expedition</button></div>
         <div class="dots" id="dots"></div>
-        <textarea class="codebox" id="code" readonly spellcheck="false" aria-label="Share code"></textarea>
-        <div class="btns">
-          <button class="btn main" type="button" id="copyPost">Copy for Discord</button>
-          <button class="btn" type="button" id="copyCode">Copy the code</button>
-        </div>
-        <p class="fit" id="fit"></p>
         <div class="postbox" id="postbox" hidden>
+          <span class="step" data-site="post">Next: share it</span>
           <h3>Put <span id="pbName">your traveller</span> in the gallery</h3>
           <p class="note" style="margin:0">Other players find you there and copy your code. Your name shows; nothing else from your save does.</p>
           <div data-site="post">
@@ -226,6 +227,14 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
           </div>
           <div data-site="link" hidden><p class="note">Copy your code, then post it on the gallery site: <a href="@@GALLERY@@">the traveller gallery</a>.</p></div>
         </div>
+        <p class="orcopy" id="orcopy" hidden>Or copy the code and post it yourself:</p>
+        <textarea class="codebox" id="code" readonly spellcheck="false" aria-label="Share code"></textarea>
+        
+        <div class="btns">
+          <button class="btn main" type="button" id="copyPost">Copy for Discord</button>
+          <button class="btn" type="button" id="copyCode">Copy the code</button>
+        </div>
+        <p class="fit" id="fit"></p>
       </div>
     </div>
   </div>
@@ -287,6 +296,20 @@ function swatches(look) {
   for (const x of (look && look.c) || []) { const h = hex(x.c); if (!seen.has(h)) { seen.add(h); out.push(h); } }
   return out;
 }
+// how many travellers were made here and how many are in the gallery (an anonymous count: the site keeps a hash of each
+// code to count it once, nothing about the person)
+const fmt = (n) => Number(n || 0).toLocaleString();
+async function tally(code) {
+  if (!SITE) return;
+  try {
+    const r = await fetch('api/stats', code ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) } : {});
+    if (!r.ok) return;
+    const d = await r.json(), el = $('#tally');
+    if (!d.made) return;
+    el.innerHTML = `<b>${fmt(d.made)}</b> traveller${d.made === 1 ? '' : 's'} made here · <b>${fmt(d.shared)}</b> in the gallery`;
+    el.hidden = false;
+  } catch (_) {}
+}
 async function show() {
   const t = state.t, sw = swatches(t.look), code = await travCodeMake(t), post = '```\n' + code + '\n```';
   $('#bands').innerHTML = (sw.length ? sw : ['#3fe0d0', '#a77bff', '#ff3fa0']).slice(0, 14).map((h) => `<i style="background:${h}"></i>`).join('');
@@ -300,6 +323,11 @@ async function show() {
   $('#fit').textContent = `${code.length.toLocaleString()} characters. ` + (post.length <= DISCORD_MAX ? 'Fits in one Discord message.' : `Longer than one Discord message (${DISCORD_MAX.toLocaleString()}): post it as a text file.`);
   state.post = post; state.code = code;
   $('#postbox').hidden = state.example;
+  // on the site, posting is the next step (owner 2026-12-06: the gallery button wasn't prominent enough); copying stays one line below
+  const lead = SITE && !state.example;
+  $('#copyPost').classList.toggle('main', !lead);
+  $('#orcopy').hidden = !lead;
+  if (lead && state.counted !== code) { state.counted = code; tally(code); }
   $('#pbName').textContent = t.name;
   if (!state.example && state.posted !== code) { $('#postStatus').textContent = ''; $('#postBtn').disabled = false; }
 }
@@ -402,7 +430,7 @@ $('#postBtn').addEventListener('click', async () => {
     const r = await fetch('api/post', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const a = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(a.error || 'The gallery didn\'t answer. Try again in a minute.');
-    state.posted = state.code;
+    state.posted = state.code; tally();
     if (a.key) { try { localStorage.setItem('hdt-my-posts', JSON.stringify([{ id: a.id, key: a.key, name: state.t.name }, ...myPosts().filter((x) => x.id !== a.id)].slice(0, 50))); } catch (_) {} }
     const link = `<a href="gallery.html#t=${a.id}">See it in the gallery</a>`;
     st.className = 'status ok';
@@ -418,5 +446,6 @@ document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('cli
 tab(guess);
 window.__travcode = { readFiles, state: () => state };
 show();
+tally();
 }
 </script>

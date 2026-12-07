@@ -116,3 +116,18 @@ export async function notify(req, text, pic) {
     return r.ok;
   } catch (_) { return false; }
 }
+
+// The counter (owner 2026-12-06: "a counter that shows how many characters have been created"): each look counts once,
+// kept as made/<id> (an empty marker; the id is a hash of the code, nothing about the person), the total in `stats`.
+export async function countMade(s, id) {
+  if (await s.get('made/' + id)) return false;
+  await s.set('made/' + id, '1');
+  const st = (await s.get('stats', { type: 'json' })) || { made: 0 };
+  st.made = (st.made || 0) + 1;
+  await s.setJSON('stats', st);
+  return true;
+}
+export async function readStats(s) {
+  const st = (await s.get('stats', { type: 'json' })) || { made: 0 }, shared = (await readIndex(s)).filter(listed).length;
+  return { made: Math.max(st.made || 0, shared), shared };
+}

@@ -1,6 +1,6 @@
 // POST /api/post {code, picture?, ok?, from?}: put a traveller in the gallery. Answers {id, key, picture} (key lets the
 // poster remove it later), or {id, already: true} when that exact look is in the gallery already.
-import { store, json, fail, sha, newKey, ipHash, rateOk, readCode, readPicture, holdPictures, putInIndex, readBody, notify, md, cleanBy } from '../lib/core.mjs';
+import { store, json, fail, sha, newKey, ipHash, rateOk, readCode, readPicture, holdPictures, putInIndex, readBody, notify, md, cleanBy, countMade } from '../lib/core.mjs';
 
 export default async (req, context) => {
   if (req.method !== 'POST') return fail('Use POST.', 405);
@@ -29,6 +29,7 @@ export default async (req, context) => {
   if (pic) await s.set('img/' + id, pic.buf, { metadata: { type: pic.type } });
   await s.setJSON('posts/' + id, p);
   await putInIndex(s, p);
+  await countMade(s, id);
   if (p.pic === 'waiting') await notify(req, `🖼️ **${md(p.name)}**${p.by ? ` (shared by ${md(p.by)})` : ''} was posted ${p.from === 'drydock' ? 'from DryDock' : 'on the website'} with a picture waiting for your approval.`, pic);
   return json({ id, key, picture: p.pic });
 };
