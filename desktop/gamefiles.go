@@ -34,9 +34,16 @@ const (
 
 type pakEntry struct{ off, size int64 }
 
+// pakReader is an open archive: a file on disk, or in the browser build a File the person picked
+type pakReader interface {
+	io.Reader
+	io.ReaderAt
+	Close() error
+}
+
 type hgpak struct {
 	mu         sync.Mutex
-	f          *os.File
+	f          pakReader
 	compressed bool
 	lz4        bool  // Mac archive: LZ4 chunks
 	chunkLen   int64 // decompressed size of a chunk
@@ -55,10 +62,14 @@ func openPak(path string) (*hgpak, error) {
 	if err != nil {
 		return nil, err
 	}
+	return openPakReader(f, path)
+}
+
+func openPakReader(f pakReader, name string) (*hgpak, error) {
 	p := &hgpak{f: f, files: map[string]pakEntry{}, cache: map[int][]byte{}}
 	if err := p.parse(); err != nil {
 		f.Close()
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	return p, nil
 }

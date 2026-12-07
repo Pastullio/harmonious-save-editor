@@ -28,14 +28,18 @@ import (
 // ------------------------------------------------------------------ the game's archives, opened once
 
 var (
-	gameMu    sync.Mutex
-	gamePakAt string
-	gamePaks  []*hgpak
+	gameMu      sync.Mutex
+	gamePakAt   string
+	gamePaks    []*hgpak
+	browserPaks []*hgpak // set by the browser build (wasm_js.go)
 )
 
 func openGamePaks() ([]*hgpak, error) {
 	gameMu.Lock()
 	defer gameMu.Unlock()
+	if browserPaks != nil { // the browser build: the archives the person picked
+		return browserPaks, nil
+	}
 	banks := gameBanks()
 	if banks == "" {
 		return nil, errors.New("No Man's Sky wasn't found")
