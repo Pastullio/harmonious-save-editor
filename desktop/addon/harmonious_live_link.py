@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 36, 0),
+    "version": (1, 37, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -1029,16 +1029,16 @@ JOINT_LIMITS = (
     (r"spine_01", (-35, 95), (-40, 40), (-60, 60), "fwd"),
     (r"spine_02", (-30, 70), (-35, 35), (-50, 50), "fwd"),
     (r"spine_Top", (-25, 50), (-30, 30), (-45, 45), "fwd"),
-    (r"neck_01_0[12]", (-45, 60), (-40, 40), (-75, 75), "fwd"),
+    (r"neck_01_0[12]", (-60, 60), (-40, 40), (-75, 75), "fwd"),   # 1.37: -60 to look up at the sky
     (r"head_Top", (-20, 20), (-15, 15), (-20, 20), None),
-    (r"[lr]_arm_Clavicle", (-30, 35), (-35, 35), (-15, 15), None),
+    (r"[lr]_arm_Clavicle", (-30, 35), (-30, 45), (-15, 15), None, "up"),   # 1.37: shrugs 45 up for arms held high
     (r"[lr]_arm_Shoulder", None, None, (-110, 110), None),
     (r"[lr]_arm_Elbow", (0, 155), (-8, 8), (-95, 95), "fwd"),
     (r"[lr]_arm_Wrist", (-85, 85), (-40, 40), (-20, 20), None),
-    (r"[lr]_leg_Hip", (-30, 135), (-45, 45), (-55, 55), "fwd"),
+    (r"[lr]_leg_Hip", (-30, 135), (-30, 70), (-55, 55), "fwd", "out"),   # 1.37: 70 out (wide stances, kicks), 30 in
     (r"[lr]_leg_Knee", (0, 150), (-10, 10), (-25, 25), "back"),
     (r"[lr]_leg_Ankle", (-45, 45), (-30, 30), (-20, 20), None),
-    (r"[lr]_leg_Ball", (-40, 40), (-5, 5), (-5, 5), None),
+    (r"[lr]_leg_Ball", (-40, 65), (-5, 5), (-5, 5), "up"),   # 1.37: toes bend 65 up (kneeling, crouching, running)
 )
 
 
@@ -1058,7 +1058,8 @@ def joint_limits(arm):
         spec = next((j for j in JOINT_LIMITS if re.fullmatch(j[0], name)), None)
         if spec is None:
             continue
-        _, flex, side, twist, toward = spec
+        _, flex, side, twist, toward = spec[:5]
+        side_toward = spec[5] if len(spec) > 5 else None
         R = W3 @ b.matrix_local.to_3x3()
         axes = [R.col[i].normalized() for i in range(3)]
         along = axes[0]
@@ -1077,10 +1078,24 @@ def joint_limits(arm):
             # limb, and a Blender bone's tail lies along its Y, not the limb)
             kid = next((c for c in b.children if (c.head_local - b.head_local).length > 1e-4), None)
             line = ((arm.matrix_world @ kid.head_local) - (arm.matrix_world @ b.head_local)) if kid else along
-            want = fwd if toward == "fwd" else -fwd
+            want = {"fwd": fwd, "back": -fwd, "up": up}[toward]
             turned = mathutils.Matrix.Rotation(0.5, 3, axes[fi]) @ line
             if (turned - line).dot(want) < 0:
                 flex = (-flex[1], -flex[0])
+        if side is not None and side_toward is not None:
+            # the larger end of the side range swings the limb that way: "out" away from the body (the hip opens
+            # more than it crosses), "up" (the clavicle shrugs higher than it drops)
+            out_dir = up
+            if side_toward == "out":
+                pair = {"l": "r", "r": "l"}.get(name[0])
+                other = arm.data.bones.get(b.name[:len(b.name) - len(name)] + pair + name[1:]) if pair else None
+                out_dir = ((arm.matrix_world @ b.head_local) - (arm.matrix_world @ other.head_local)) if other else None
+            if out_dir is not None:
+                kid = next((c for c in b.children if (c.head_local - b.head_local).length > 1e-4), None)
+                line = ((arm.matrix_world @ kid.head_local) - (arm.matrix_world @ b.head_local)) if kid else along
+                turned = mathutils.Matrix.Rotation(0.5, 3, axes[si]) @ line
+                if (turned - line).dot(out_dir) < 0:
+                    side = (-side[1], -side[0])
         lim = [None, None, None]
         for i, r in ((0, twist), (fi, flex), (si, side)):
             if r is not None:

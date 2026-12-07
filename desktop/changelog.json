@@ -1,5 +1,13 @@
 [
  {
+  "version": "2026.12.07.0242",
+  "date": "2026-12-07",
+  "notes": [
+   "LiveLink add-on 1.37.0: more natural freedom in four joints. Legs open wider to the side (big stances, kicks, sitting cross-legged), toes bend up further (kneeling, crouching, running), the head tips further back to look up, and shoulders lift higher for arms held high.",
+   "Reinstall the add-on to get it: About or Traveller > Get LiveLink > Install it in Blender for me."
+  ]
+ },
+ {
   "version": "2026.12.07.0203",
   "date": "2026-12-07",
   "notes": [

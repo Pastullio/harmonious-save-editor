@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.07.0203",
+  "version": "2026.12.07.0242",
   "date": "2026-12-07",
-  "size": 15422464,
-  "sha256": "407fbcadcae35eb66ae545313928a86c348dc5936643b5bad4bfa5c99aa9c9f4",
-  "notes": "LiveLink add-on 1.36.0 (install it again: Get LiveLink › Install it in Blender for me): Tab on a traveller now switches between Pose mode and Object mode. Before, Tab opened the skeleton's edit mode, which showed the body in its rest position as if the pose were gone.\nClicking an elbow, knee or wrist now picks the bone that bends there (the forearm, shin or hand) instead of the one above it.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.0203/HarmoniousSaveEditor.exe",
+  "size": 15424000,
+  "sha256": "e160994c7e4be8fd22367dddaf3e5811b48f2866252b7d564505f8de6475e531",
+  "notes": "LiveLink add-on 1.37.0: more natural freedom in four joints. Legs open wider to the side (big stances, kicks, sitting cross-legged), toes bend up further (kneeling, crouching, running), the head tips further back to look up, and shoulders lift higher for arms held high.\nReinstall the add-on to get it: About or Traveller > Get LiveLink > Install it in Blender for me.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.0242/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

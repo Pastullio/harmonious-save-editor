@@ -152,5 +152,39 @@ for label, kw in (("short arms", {"arms": 0.8}), ("long arms", {"arms": 1.15}), 
            (abs(fist - 0.12) < 0.03 or k >= 0.99 or (k == 0 and fist <= 0.15)) and feet < 0.12 and along("neck_01_02", "head_Top").z > 0.9
            and min(at(n).z for n in J if n not in ("ROOT", "Trajectory")) > -0.04)
 
+# 1.37.0 (owner 2026-12-06): wider hips (70 out, 30 in), toes (65 up), neck (60 back), clavicle (45 up); each range's
+# larger end must swing the limb the intended way on both sides
+import math
+import mathutils
+arm, J = build()
+fwd, left, up = live.body_frame(arm)
+lims, W = live.joint_limits(arm), arm.matrix_world
+
+
+def widest(bone, want):
+    """Degrees the joint allows towards `want`, on the axis that moves it that way most."""
+    b = arm.data.bones[bone]
+    R = W.to_3x3() @ b.matrix_local.to_3x3()
+    kid = next(c for c in b.children if (c.head_local - b.head_local).length > 1e-4)
+    line = (W @ kid.head_local) - (W @ b.head_local)
+    best = (0, 0)
+    for i in (1, 2):
+        if lims[b.name][i] is None:
+            continue
+        for a in lims[b.name][i]:
+            d = ((mathutils.Matrix.Rotation(a, 3, R.col[i].normalized()) @ line) - line).normalized().dot(want)
+            if d > best[0]:
+                best = (d, round(abs(math.degrees(a))))
+    return best[1]
+
+
+for s in "lr":
+    out = (W @ arm.data.bones[s + "_leg_Hip"].head_local) - (W @ arm.data.bones[("r" if s == "l" else "l") + "_leg_Hip"].head_local)
+    ok("%s hip opens 70 out and crosses 30 in" % s, widest(s + "_leg_Hip", out) == 70 and widest(s + "_leg_Hip", -out) == 30)
+    ok("%s toes bend 65 up, 40 down" % s, widest(s + "_leg_Ball", up) == 65 and widest(s + "_leg_Ball", -up) == 40)
+    ok("%s clavicle shrugs 45 up, 30 down" % s, widest(s + "_arm_Clavicle", up) == 45 and widest(s + "_arm_Clavicle", -up) == 30)
+ok("the neck tips 60 back", any(r and round(math.degrees(r[0])) == -60 and round(math.degrees(r[1])) == 60
+                                 for r in lims["neck_01_01"][1:]))
+
 print("ALL PASS" if not fails else "FAILED: " + "; ".join(fails))
 sys.exit(1 if fails else 0)
