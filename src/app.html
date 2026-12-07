@@ -2382,6 +2382,7 @@ async function postToGallery(t, code, opt = {}) {
   await customDialog({ title: 'Post ' + t.name + ' to the gallery', html: `<div class="tg-wrap"><div class="tg-pic" id="tgPic"><span class="live-dot"></span></div>
     <div><p>Other players see ${esc(t.name)} in the traveller gallery and can copy the code to add them in DryDock. Only the look and the name go up, nothing else from your save.</p>
     ${opt.other ? `<label class="tg-by">Shared by <input id="tgBy" maxlength="40" placeholder="Who made ${esc(t.name)} (optional)"></label><p class="dim small-print" data-keep>Only post travellers their makers shared publicly. The gallery shows this credit on the card.</p>` : ''}
+    <label class="tg-by">Name on the card <input id="tgName" maxlength="40" value="${esc(t.name)}" aria-label="Name on the card"></label>
     <label class="chk"><input type="checkbox" id="tgWithPic" checked> Post DryDock's picture of ${esc(t.name)} too</label>
     <p class="dim small-print" data-keep>Pictures show once they've been checked. Until then the card shows your colours.</p>
     <div class="toolbar"><button class="btn primary" type="button" id="tgPost">Post to the gallery</button></div>
@@ -2394,11 +2395,11 @@ async function postToGallery(t, code, opt = {}) {
         btn.disabled = true; note.className = 'dim'; note.textContent = 'Posting…';
         try {
           const data = withPic ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(pic); }) : '';
-          const r = await api('/api/gallery/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, picture: data, ok: !!withPic, by: opt.other ? ($('#tgBy', body).value || '').trim().slice(0, 40) : '' }) });
+          const r = await api('/api/gallery/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, picture: data, ok: !!withPic, by: opt.other ? ($('#tgBy', body).value || '').trim().slice(0, 40) : '', name: ($('#tgName', body).value || '').trim().slice(0, 40) }) });
           const ans = await r.json().catch(() => ({ error: 'The gallery didn\'t answer.' }));
           if (!r.ok) throw new Error(ans.error || 'The gallery didn\'t take it.');
           const link = `${ans.site || GALLERY_SITE}/gallery.html#t=${ans.id}${ans.key ? '&k=' + encodeURIComponent(ans.key) : ''}`;
-          if (ans.key) { try { const l = JSON.parse(localStorage.getItem('hse-gallery-posts') || '[]').filter((x) => x.id !== ans.id); l.unshift({ id: ans.id, key: ans.key, name: t.name, code, site: ans.site || GALLERY_SITE }); localStorage.setItem('hse-gallery-posts', JSON.stringify(l.slice(0, 100))); } catch (_) {} }
+          if (ans.key) { try { const l = JSON.parse(localStorage.getItem('hse-gallery-posts') || '[]').filter((x) => x.id !== ans.id); l.unshift({ id: ans.id, key: ans.key, name: ($('#tgName', body).value || '').trim() || t.name, code, site: ans.site || GALLERY_SITE }); localStorage.setItem('hse-gallery-posts', JSON.stringify(l.slice(0, 100))); } catch (_) {} }
           const manage = ans.key ? `${ans.site || GALLERY_SITE}/manage.html#t=${ans.id}&k=${encodeURIComponent(ans.key)}` : '';
           note.className = ''; note.innerHTML = (ans.added ? `DryDock's picture was added to ${esc(t.name)}'s card. It shows once it's been checked.` : ans.already ? `${esc(t.name)}'s look is in the gallery already.` : `Posted!${ans.picture === 'waiting' ? ' The picture shows once it\'s been checked.' : ''}`) + ` <a href="${esc(link)}" target="_blank" rel="noopener">Open the gallery</a>` + (manage ? `<br><span class="dim small-print">Your private <a href="${esc(manage)}" target="_blank" rel="noopener">manage link</a> renames, re-pictures or removes it later; DryDock keeps it under Share › Manage my gallery card.</span>` : '');
           toast(ans.already ? 'Already in the gallery.' : t.name + ' is in the traveller gallery.');

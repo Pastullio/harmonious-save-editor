@@ -1,5 +1,13 @@
 [
  {
+  "version": "2026.12.07.2328",
+  "date": "2026-12-07",
+  "notes": [
+   "Traveller gallery: name your card when you post it (Traveller › Share › Post to the gallery has a Name on the card box), so it doesn't have to be your save's player name.",
+   "To rename a card you already posted from DryDock: Traveller › Share › Manage my gallery card."
+  ]
+ },
+ {
   "version": "2026.12.07.1909",
   "date": "2026-12-07",
   "notes": [

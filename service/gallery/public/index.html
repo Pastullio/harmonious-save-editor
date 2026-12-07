@@ -83,6 +83,8 @@ footer a{color:var(--dim)}
 .howto .cp{color:var(--teal);font-weight:600}
 .postbox{margin:16px 0 4px;border:2px solid var(--accent);border-radius:16px;background:var(--accent-soft);padding:16px 18px;box-shadow:var(--shadow)}
 .postbox .step{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-bottom:2px}
+.namebox{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;font-weight:500}
+.namebox input{flex:1 1 200px;min-width:0;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);color:inherit}
 #postBtn{font-size:18px;padding:12px 28px;min-height:52px;margin-top:4px}
 .orcopy{margin:14px 0 6px;color:var(--dim);font-size:14.5px}
 .tally{margin:0 0 12px;color:var(--dim);font-size:15px}
@@ -300,6 +302,7 @@ footer, footer a { color: var(--dim) !important; }
           <h3>Put <span id="pbName">your traveller</span> in the gallery</h3>
           <p class="note" style="margin:0">Other players find you there and copy your code. Your name shows; nothing else from your save does.</p>
           <div data-site="post">
+            <label class="namebox">Name on the card <input id="pbNameIn" maxlength="40" autocomplete="off"></label>
             <div class="tabs" id="picTabs" role="group" aria-label="Picture">
               <button type="button" data-pic="none" aria-pressed="true">Colour card</button>
               <button type="button" data-pic="shot" aria-pressed="false">My screenshot</button>
@@ -860,6 +863,7 @@ async function show() {
   $('#orcopy').hidden = !lead;
   if (lead && state.counted !== code) { state.counted = code; tally(code); }
   $('#pbName').textContent = t.name;
+  if (state.named !== code) { state.named = code; $('#pbNameIn').value = t.name; }   // a new save resets the name; the poster's typing stays
   if (!state.example && state.posted !== code) { $('#postStatus').textContent = ''; $('#postBtn').disabled = false; }
 }
 const say = (msg, kind) => { const s = $('#status'); s.textContent = msg; s.className = 'status' + (kind ? ' ' + kind : ''); };
@@ -956,7 +960,7 @@ $('#postBtn').addEventListener('click', async () => {
   if (withShot && !$('#shotOk').checked) return set('Tick the box to say the screenshot is yours to share.', 'err');
   btn.disabled = true; set('Posting…');
   try {
-    const body = { code: state.code, from: 'web' };
+    const body = { code: state.code, from: 'web', name: $('#pbNameIn').value.trim().slice(0, 40) };
     if (withShot) { body.picture = await b64(shot); body.ok = true; }
     const r = await fetch('api/post', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const a = await r.json().catch(() => ({}));
