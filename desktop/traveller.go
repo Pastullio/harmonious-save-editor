@@ -360,7 +360,7 @@ func handleTravellerGLB(w http.ResponseWriter, r *http.Request) {
 }
 
 // travellerGLBVersion changes whenever travellerGLB writes something different, so older cached files are rebuilt.
-const travellerGLBVersion = 1
+const travellerGLBVersion = 2 // 2: one mesh per outfit piece
 
 // travellerGLBCached keeps each finished traveller in the app folder's "traveller" cache (owner 2026-11-16: the
 // Exosuit page took 20-30 s every start while the textures and the save's colour layers were worked out again).
@@ -532,7 +532,7 @@ func travellerGLB(names []string, name string, textures bool, look *travLook) ([
 	if err != nil {
 		return nil, err
 	}
-	out := &meshOut{onlyDepth: 1, collect: true}
+	out := &meshOut{onlyDepth: 1, collect: true, pieces: travellerPieces}
 	if err := buildMesh(travellerScene, map[string]string{"_names": strings.Join(names, "|")}, "", 0, out, identity(), 0); err != nil {
 		return nil, err
 	}
@@ -555,6 +555,14 @@ func travellerGLB(names []string, name string, textures bool, look *travLook) ([
 	return writeGLB(name, out.parts, joints, byIndex, textures, look)
 }
 
+// travellerPieces: the outfit slots of playercharacter.scene.mbin (the outermost option groups under the body).
+// Each comes into Blender as its own object, so a piece can be hidden there (owner 2026-12-06: "Can I hide parts?";
+// hidden only in Blender, never in prints, poses sent to DryDock or the game).
+var travellerPieces = map[string]string{
+	"HEAD": "Head", "TORSO": "Torso", "CHEST": "Chest", "LEGS": "Legs", "BOOTS": "Boots", "GLOVES": "Gloves",
+	"BACKPACK": "Backpack", "CAPE": "Cape",
+}
+
 // ------------------------------------------------------------------ glTF
 
 type glbBuf struct{ b bytes.Buffer }
@@ -566,6 +574,7 @@ func (g *glbBuf) align() {
 }
 
 type prim struct {
+	piece    string
 	material string
 	matPath  string // the game material, for its textures
 	pos, nrm []float32
@@ -577,7 +586,7 @@ type prim struct {
 
 func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]int, withTextures bool, look *travLook) ([]byte, error) {
 	static := len(joints) == 0
-	// one primitive per material
+	// one primitive per material in each piece (a traveller's outfit slot; everything else is one piece)
 	prims := map[string]*prim{}
 	var order []string
 	for _, p := range parts {
@@ -585,11 +594,16 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		if mat == "" || mat == "." {
 			mat = "default"
 		}
-		pr := prims[mat]
+		piece := p.piece
+		if piece == "" {
+			piece = "Body"
+		}
+		key := piece + "\x00" + mat
+		pr := prims[key]
 		if pr == nil {
-			pr = &prim{material: mat, matPath: p.material}
-			prims[mat] = pr
-			order = append(order, mat)
+			pr = &prim{piece: piece, material: mat, matPath: p.material}
+			prims[key] = pr
+			order = append(order, key)
 		}
 		s := p.s
 		nv := len(s.pos) / 3
@@ -682,6 +696,9 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 	}
 	var gprims []gPrim
 	var mats []gMat
+	matIndex := map[string]int{}       // a material shared by two pieces is written once
+	piecePrims := map[string][]gPrim{} // the primitives of each piece
+	var pieceOrder []string
 	// the game's textures (owner, 2026-11-10): colour, normal and roughness/metal maps per material, as JPEGs
 	var images []map[string]any
 	var texs []map[string]any
@@ -730,7 +747,17 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 			attrs["WEIGHTS_0"] = addAcc(accessor{put(pr.weights, 34962), 5126, nv, "VEC4", nil, nil})
 		}
 		ia := addAcc(accessor{put(pr.idx, 34963), 5125, len(pr.idx), "SCALAR", nil, nil})
-		gm := gMat{Name: k, PBR: map[string]any{"baseColorFactor": []float32{0.55, 0.57, 0.6, 1}, "metallicFactor": 0.1, "roughnessFactor": 0.7}}
+		attrs["POSITION"], attrs["NORMAL"], attrs["TEXCOORD_0"] = pa, na, ua
+		if mi, ok := matIndex[pr.material]; ok {
+			g := gPrim{attrs, ia, mi}
+			gprims = append(gprims, g)
+			if piecePrims[pr.piece] == nil {
+				pieceOrder = append(pieceOrder, pr.piece)
+			}
+			piecePrims[pr.piece] = append(piecePrims[pr.piece], g)
+			continue
+		}
+		gm := gMat{Name: pr.material, PBR: map[string]any{"baseColorFactor": []float32{0.55, 0.57, 0.6, 1}, "metallicFactor": 0.1, "roughnessFactor": 0.7}}
 		if lk := looks[pr.matPath]; lk != nil {
 			if t := texFor(lk.diffuse); t != nil {
 				gm.PBR["baseColorTexture"] = t
@@ -745,8 +772,13 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 			}
 		}
 		mats = append(mats, gm)
-		attrs["POSITION"], attrs["NORMAL"], attrs["TEXCOORD_0"] = pa, na, ua
-		gprims = append(gprims, gPrim{attrs, ia, len(mats) - 1})
+		matIndex[pr.material] = len(mats) - 1
+		g := gPrim{attrs, ia, len(mats) - 1}
+		gprims = append(gprims, g)
+		if piecePrims[pr.piece] == nil {
+			pieceOrder = append(pieceOrder, pr.piece)
+		}
+		piecePrims[pr.piece] = append(piecePrims[pr.piece], g)
 	}
 	if len(gprims) == 0 {
 		return nil, fmt.Errorf("the model has no geometry")
@@ -773,16 +805,28 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		Mesh     *int      `json:"mesh,omitempty"`
 		Skin     *int      `json:"skin,omitempty"`
 	}
-	// node 0: the traveller, node 1: the mesh, nodes 2…: the joints in order
-	nodes := []gNode{{Name: name, Matrix: []float64{-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1}}, {Name: name + " body"}}
-	zero := 0
-	nodes[1].Mesh = &zero
-	if !static {
-		nodes[1].Skin = &zero
-	} else {
+	// node 0: the traveller, then one node per piece (its mesh), then the joints in order. A model in one piece keeps
+	// the old names (mesh: the name, node: "<name> body"); a traveller's pieces are "<name> <piece>"
+	nodes := []gNode{{Name: name, Matrix: []float64{-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1}}}
+	if static {
 		nodes[0].Matrix = nil
 	}
-	nodes[0].Children = []int{1}
+	var meshes []any
+	zero := 0
+	for i, pc := range pieceOrder {
+		mi := i
+		mname, nname := name+" "+pc, name+" "+pc
+		if len(pieceOrder) == 1 {
+			mname, nname = name, name+" body"
+		}
+		meshes = append(meshes, map[string]any{"name": mname, "primitives": piecePrims[pc]})
+		n := gNode{Name: nname, Mesh: &mi}
+		if !static {
+			n.Skin = &zero
+		}
+		nodes = append(nodes, n)
+		nodes[0].Children = append(nodes[0].Children, len(nodes)-1)
+	}
 	jointNodes := make([]int, len(joints))
 	for i, j := range joints {
 		var mtx []float64
@@ -813,7 +857,7 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		"scene":       0,
 		"scenes":      []any{map[string]any{"name": name, "nodes": []int{0}}},
 		"nodes":       nodes,
-		"meshes":      []any{map[string]any{"name": name, "primitives": gprims}},
+		"meshes":      meshes,
 		"materials":   mats,
 		"accessors":   accs,
 		"bufferViews": views,

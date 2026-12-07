@@ -91,6 +91,48 @@ func TestWriteGLB(t *testing.T) {
 	if _, ok := a["JOINTS_0"]; !ok || doc.Materials[0].Name != "tri" {
 		t.Fatalf("primitive %+v materials %+v", a, doc.Materials)
 	}
+
+	// owner 2026-12-06 ("Can I hide parts?"): a traveller's outfit slots are meshes of their own, each its own
+	// skinned node, a material they share written once
+	parts = []meshPart{
+		{name: "Bag", material: `MODELS\X\BAG.MATERIAL.MBIN`, s: s, geo: geo, m: identity(), skinned: true, piece: "Backpack"},
+		{name: "Suit", material: `MODELS\X\TRI.MATERIAL.MBIN`, s: s, geo: geo, m: identity(), skinned: true, piece: "Torso"},
+		{name: "Strap", material: `MODELS\X\TRI.MATERIAL.MBIN`, s: s, geo: geo, m: identity(), skinned: true, piece: "Backpack"},
+	}
+	b, err = writeGLB("Tester", parts, []tJoint{j1, j2}, map[int]int{2: 0, 3: 1}, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jl = int(binary.LittleEndian.Uint32(b[12:]))
+	var doc2 struct {
+		Nodes []struct {
+			Name string
+			Mesh *int
+			Skin *int
+		}
+		Meshes []struct {
+			Name       string
+			Primitives []struct{ Material int }
+		}
+		Materials []struct{ Name string }
+	}
+	if err := json.Unmarshal(bytes.TrimRight(b[20:20+jl], " "), &doc2); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc2.Meshes) != 2 || doc2.Meshes[0].Name != "Tester Backpack" || len(doc2.Meshes[0].Primitives) != 2 ||
+		doc2.Meshes[1].Name != "Tester Torso" || len(doc2.Materials) != 2 ||
+		doc2.Meshes[1].Primitives[0].Material != doc2.Meshes[0].Primitives[1].Material {
+		t.Fatalf("pieces: meshes %+v materials %+v", doc2.Meshes, doc2.Materials)
+	}
+	skinned := 0
+	for _, n := range doc2.Nodes {
+		if n.Mesh != nil && n.Skin != nil && n.Name == doc2.Meshes[*n.Mesh].Name {
+			skinned++
+		}
+	}
+	if skinned != 2 {
+		t.Fatalf("piece nodes %+v", doc2.Nodes)
+	}
 }
 
 func TestShrinkDDS(t *testing.T) {
