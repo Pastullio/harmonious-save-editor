@@ -1,5 +1,13 @@
 [
  {
+  "version": "2026.12.07.1909",
+  "date": "2026-12-07",
+  "notes": [
+   "LiveLink: easier to see which corvette it is on for. Shipwright's corvette list marks it with a green LiveLink tag, and any other corvette says LiveLink is on elsewhere, with a Switch LiveLink to … button.",
+   "When Blender sends a build for a different corvette, the message now says exactly where to click in DryDock, and that nothing was changed."
+  ]
+ },
+ {
   "version": "2026.12.07.1844",
   "date": "2026-12-07",
   "notes": [
