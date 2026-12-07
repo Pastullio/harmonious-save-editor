@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.07.0117",
+  "version": "2026.12.07.0203",
   "date": "2026-12-07",
-  "size": 15418880,
-  "sha256": "836a58d1b386c8012342cc84353dcf8a8c2db3c74fc95409826cb946f13c7f51",
-  "notes": "Get LiveLink can now install the add-on in Blender for you: close Blender, press Install it in Blender for me, and LiveLink is in and switched on. No file to find.\nThe add-on file keeps its own name when saved again (a second copy named \"(2)\" couldn't be installed in Blender), and the install window shows where it was saved, OneDrive folders included.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.0117/HarmoniousSaveEditor.exe",
+  "size": 15422464,
+  "sha256": "407fbcadcae35eb66ae545313928a86c348dc5936643b5bad4bfa5c99aa9c9f4",
+  "notes": "LiveLink add-on 1.36.0 (install it again: Get LiveLink › Install it in Blender for me): Tab on a traveller now switches between Pose mode and Object mode. Before, Tab opened the skeleton's edit mode, which showed the body in its rest position as if the pose were gone.\nClicking an elbow, knee or wrist now picks the bone that bends there (the forearm, shin or hand) instead of the one above it.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.0203/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

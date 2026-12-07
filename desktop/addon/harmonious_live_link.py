@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 35, 0),
+    "version": (1, 36, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -1291,7 +1291,17 @@ def bone_at(arm, obj, face, location):
                 n = names.get(g.group)
                 if n in bones and g.weight > 0.001:
                     votes[n] = votes.get(n, 0.0) + g.weight * near
-        return max(votes, key=votes.get) if votes else None
+        if not votes:
+            return None
+        # at a joint the skin belongs to both bones (owner 2026-12-06, a player: "the selector does NOT like
+        # elbows"): of the bones with a real share of the click, the one whose own joint is nearest is the one that
+        # bends there (an elbow picks the forearm, a knee the shin, a wrist the hand)
+        top = max(votes.values())
+        near = [n for n, v in votes.items() if v >= 0.3 * top and n in arm.pose.bones]
+        if len(near) > 1:
+            W = arm.matrix_world
+            return min(near, key=lambda n: ((W @ arm.pose.bones[n].head) - location).length)
+        return max(votes, key=votes.get)
     finally:
         ev.to_mesh_clear()
 
@@ -1657,7 +1667,7 @@ class HARMONIOUS_OT_traveller(bpy.types.Operator):
                 context.scene.tool_settings.transform_pivot_point = "INDIVIDUAL_ORIGINS"
             except RuntimeError:
                 pass
-        set_status("%s is in the scene, in Pose mode: click a part of the body to show its bone, then press R to turn it. Ctrl+Tab goes back to Object mode." % name)
+        set_status("%s is in the scene, in Pose mode: click a part of the body to show its bone, then press R to turn it. Tab switches between Pose mode and Object mode." % name)
         return {"FINISHED"}
 
 
@@ -3332,6 +3342,26 @@ class HARMONIOUS_OT_pose_mode(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HARMONIOUS_OT_tab(bpy.types.Operator):
+    """Tab on a traveller (owner 2026-12-06, a player: "if you hit tab, it resets the pose"): Blender's Tab opens the
+    skeleton's Edit Mode, which shows the body in its rest position, and editing bones there would change the
+    traveller's proportions. On a traveller, Tab switches between Pose Mode and Object Mode instead; anything else keeps
+    Blender's own Tab (this one's poll fails and the key goes on)."""
+    bl_idname = "harmonious.tab"
+    bl_label = "Pose Mode / Object Mode"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        o = context.active_object
+        return context.mode in ("POSE", "OBJECT") and o is not None and traveller_of(o) is not None
+
+    def execute(self, context):
+        arm = traveller_of(context.active_object)
+        _CURRENT["name"] = arm.name
+        return bpy.ops.harmonious.pose_mode(mode="OBJECT" if context.mode == "POSE" else "POSE")
+
+
 def has_traveller():
     arm = find_traveller()
     return arm is not None and bool(arm.get("harmonious_traveller"))
@@ -4665,7 +4695,7 @@ _KEYMAPS = []
 
 CLASSES = (HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
            HARMONIOUS_OT_pose_save, HARMONIOUS_OT_poses_folder, HARMONIOUS_OT_hold_tool, HARMONIOUS_OT_drop_tool, HARMONIOUS_OT_send_pose, HARMONIOUS_OT_picture,
-           HARMONIOUS_OT_body_part, HARMONIOUS_OT_body_parts_clear, HARMONIOUS_OT_pose_mode, HARMONIOUS_OT_light, HARMONIOUS_OT_select_light, HARMONIOUS_OT_send_ship,
+           HARMONIOUS_OT_body_part, HARMONIOUS_OT_body_parts_clear, HARMONIOUS_OT_pose_mode, HARMONIOUS_OT_tab, HARMONIOUS_OT_light, HARMONIOUS_OT_select_light, HARMONIOUS_OT_send_ship,
            HARMONIOUS_OT_tip, HARMONIOUS_OT_camera, HARMONIOUS_OT_add_blend, HARMONIOUS_OT_backdrop, HARMONIOUS_OT_print, HARMONIOUS_OT_print_preview, HARMONIOUS_OT_camera_view, HARMONIOUS_OT_clean_view,
            HARMONIOUS_PT_live, HARMONIOUS_PT_build, HARMONIOUS_PT_traveller, HARMONIOUS_PT_poses, HARMONIOUS_PT_parts,
            HARMONIOUS_PT_tool, HARMONIOUS_PT_share, HARMONIOUS_PT_export, HARMONIOUS_PT_print, HARMONIOUS_PT_support, HARMONIOUS_OT_print_pick)
@@ -4747,6 +4777,12 @@ def register():
             kmi = km.keymap_items.new(HARMONIOUS_OT_pick_part.bl_idname, "LEFTMOUSE", "CLICK", shift=shift)
             kmi.properties.extend = shift
             _KEYMAPS.append((km, kmi))
+        # Tab on a traveller: Pose Mode and Object Mode, not the skeleton's Edit Mode (which shows the rest position)
+        kmi = km.keymap_items.new(HARMONIOUS_OT_tab.bl_idname, "TAB", "PRESS")
+        _KEYMAPS.append((km, kmi))
+        km = kc.keymaps.new(name="Object Mode", space_type="EMPTY")
+        kmi = km.keymap_items.new(HARMONIOUS_OT_tab.bl_idname, "TAB", "PRESS")
+        _KEYMAPS.append((km, kmi))
 
 
 def unregister():

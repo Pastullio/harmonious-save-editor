@@ -1,5 +1,13 @@
 [
  {
+  "version": "2026.12.07.0203",
+  "date": "2026-12-07",
+  "notes": [
+   "LiveLink add-on 1.36.0 (install it again: Get LiveLink › Install it in Blender for me): Tab on a traveller now switches between Pose mode and Object mode. Before, Tab opened the skeleton's edit mode, which showed the body in its rest position as if the pose were gone.",
+   "Clicking an elbow, knee or wrist now picks the bone that bends there (the forearm, shin or hand) instead of the one above it."
+  ]
+ },
+ {
   "version": "2026.12.07.0117",
   "date": "2026-12-07",
   "notes": [
