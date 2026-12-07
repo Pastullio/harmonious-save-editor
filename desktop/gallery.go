@@ -46,12 +46,13 @@ func handleGalleryPost(w http.ResponseWriter, r *http.Request) {
 		Picture string `json:"picture,omitempty"`
 		OK      bool   `json:"ok,omitempty"`
 		By      string `json:"by,omitempty"`
+		Name    string `json:"name,omitempty"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 3<<20)).Decode(&in); err != nil || !strings.HasPrefix(in.Code, "HDT") {
 		http.Error(w, "send a share code", http.StatusBadRequest)
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"code": in.Code, "picture": in.Picture, "ok": in.OK, "from": "drydock", "by": in.By})
+	body, _ := json.Marshal(map[string]any{"code": in.Code, "picture": in.Picture, "ok": in.OK, "from": "drydock", "by": in.By, "name": in.Name})
 	cl := &http.Client{Timeout: 45 * time.Second}
 	resp, err := cl.Post(galleryService()+"/api/post", "application/json", bytes.NewReader(body))
 	if err != nil {

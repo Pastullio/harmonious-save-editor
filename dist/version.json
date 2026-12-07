@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.07.1909",
+  "version": "2026.12.07.2328",
   "date": "2026-12-07",
-  "size": 15438336,
-  "sha256": "62a3ec198b53628bace871453995c799190f446dc3993f5a0e3544c4cdec77cf",
-  "notes": "LiveLink: easier to see which corvette it is on for. Shipwright's corvette list marks it with a green LiveLink tag, and any other corvette says LiveLink is on elsewhere, with a Switch LiveLink to … button.\nWhen Blender sends a build for a different corvette, the message now says exactly where to click in DryDock, and that nothing was changed.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.1909/HarmoniousSaveEditor.exe",
+  "size": 15439360,
+  "sha256": "97e97a2259d34fccbfee9244a0c01bf965af70d3f9cbd5fc6d8172a41e27ece5",
+  "notes": "Traveller gallery: name your card when you post it (Traveller › Share › Post to the gallery has a Name on the card box), so it doesn't have to be your save's player name.\nTo rename a card you already posted from DryDock: Traveller › Share › Manage my gallery card.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.2328/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

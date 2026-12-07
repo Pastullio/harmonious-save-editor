@@ -1,4 +1,4 @@
-// POST /api/post {code, picture?, ok?, from?}: put a traveller in the gallery. Answers {id, key, picture} (key lets the
+// POST /api/post {code, picture?, ok?, from?, by?, name?} (name: the card's own, else the code's): put a traveller in the gallery. Answers {id, key, picture} (key lets the
 // poster remove it later), or {id, already: true} when that exact look is in the gallery already.
 import { store, json, fail, sha, newKey, ipHash, rateOk, readCode, readPicture, holdPictures, putInIndex, readBody, notify, md, cleanBy, countMade } from '../lib/core.mjs';
 
@@ -25,7 +25,7 @@ export default async (req, context) => {
   const who = ipHash(req, context);
   if (!(await rateOk(s, 'post', who, 6))) return fail('That\'s a lot of travellers in one hour. Try again later.', 429);
   const key = newKey();
-  const p = { ...t, id, by: cleanBy(body.by), from: body.from === 'drydock' ? 'drydock' : 'web', created: Date.now(), pic: pic ? (holdPictures() ? 'waiting' : 'ok') : '', picV: 1, hidden: false, reports: [], keyHash: sha(key), who };
+  const p = { ...t, id, name: (typeof body.name === 'string' && cleanBy(body.name)) || t.name, by: cleanBy(body.by), from: body.from === 'drydock' ? 'drydock' : 'web', created: Date.now(), pic: pic ? (holdPictures() ? 'waiting' : 'ok') : '', picV: 1, hidden: false, reports: [], keyHash: sha(key), who };
   if (pic) await s.set('img/' + id, pic.buf, { metadata: { type: pic.type } });
   await s.setJSON('posts/' + id, p);
   await putInIndex(s, p);

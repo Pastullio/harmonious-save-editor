@@ -122,6 +122,18 @@ footer a{color:var(--dim)}
   <footer>Run by Pastullio the Harmonious for the <a href="https://discord.gg/NzTHwmQpy">DryDock community</a>. Codes hold a traveller's parts, colours and name, nothing else from anyone's save. Something wrong on a card? Use Report in its ⋯ menu.</footer>
 </div></div>
 
+<dialog id="own">
+  <form method="dialog">
+    <h2>Change <span id="ownName"></span></h2>
+    <p>Each traveller has a private manage link that renames it, changes its picture or removes it. It's kept where you posted from:</p>
+    <ul>
+      <li><b>Posted from DryDock:</b> open DryDock, go to <b>Traveller › Share</b> and press <b>Manage my gallery card</b>.</li>
+      <li><b>Posted on this website:</b> open the gallery in the same browser you posted from; this menu then shows <b>Manage my traveller</b>.</li>
+    </ul>
+    <p class="dim">Lost it? Ask in the <a href="https://discord.gg/NzTHwmQpy" style="color:var(--teal)">Discord</a> and we'll send you a new link.</p>
+    <div class="row"><button class="btn main" value="ok" type="submit">Got it</button></div>
+  </form>
+</dialog>
 <dialog id="rep">
   <form method="dialog" id="repForm">
     <h2>Report <span id="repName"></span></h2>
@@ -166,7 +178,7 @@ function cardHtml(p) {
         <details class="more"><summary class="btn small" aria-label="More for ${esc(p.name)}">⋯</summary><div class="menu">
           <button type="button" data-a="discord">Copy for Discord</button>
           <button type="button" data-a="link">Copy a link to this traveller</button>
-          ${mineK ? '<button type="button" data-a="manage">Manage my traveller</button><button type="button" class="danger" data-a="remove">Remove my traveller</button>' : ''}
+          ${mineK ? '<button type="button" data-a="manage">Manage my traveller</button><button type="button" class="danger" data-a="remove">Remove my traveller</button>' : '<button type="button" data-a="mine">This is mine: rename or remove it</button>'}
           <button type="button" class="danger" data-a="report">Report</button>
         </div></details></div>
     </div></article>`;
@@ -205,6 +217,7 @@ $('#grid').addEventListener('click', async (e) => {
   if (b.dataset.a === 'discord') copy('```\n' + p.code + '\n```', 'Copied for Discord.');
   if (b.dataset.a === 'link') copy(location.origin + location.pathname + '#t=' + p.id, 'Link copied.');
   if (b.dataset.a === 'manage') { const m = mine().find((x) => x.id === p.id); if (m) location.href = 'manage.html#t=' + p.id + '&k=' + encodeURIComponent(m.key); }
+  if (b.dataset.a === 'mine') { $('#ownName').textContent = p.name; $('#own').showModal(); }
   if (b.dataset.a === 'report') { repId = p.id; $('#repName').textContent = p.name; $('#repNote').value = ''; $('#rep').showModal(); }
   if (b.dataset.a === 'remove') {
     if (!confirm(`Take ${p.name} out of the gallery?`)) return;

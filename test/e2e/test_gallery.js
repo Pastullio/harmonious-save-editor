@@ -67,6 +67,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   await p.waitForFunction(() => /Your traveller/.test(document.querySelector('#tag').textContent), null, { timeout: 15000 });
   ok('picks the newest save of everything selected', /save3\.hg, your newest save/.test(await p.textContent('#status')) && /3 parts/.test(await p.textContent('#facts')));
   ok('…and offers to post it', await p.isVisible('#postbox') && await p.isVisible('#postBtn'));
+  ok('the card\'s name starts as the save\'s, and can be changed before posting', (await p.inputValue('#pbNameIn')) === 'Traveller');
   ok('posting comes first: the post box sits above the copy buttons, which step back', await p.evaluate(() => { const pb = document.querySelector('#postbox'), cp = document.querySelector('#copyPost'); return !!(pb.compareDocumentPosition(cp) & Node.DOCUMENT_POSITION_FOLLOWING) && !cp.classList.contains('main'); }) && await p.isVisible('#orcopy'));
   await p.waitForFunction(() => !document.querySelector('#tally').hidden);
   ok('the page counts the traveller made (only a hash kept) and shows the tally', /1\s*traveller made here/.test(await p.textContent('#tally')) && (await (await api('/api/stats')).json()).made === 1);
@@ -193,7 +194,14 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   await g.click(`#t-${id} summary`); await g.click(`#t-${id} [data-a="remove"]`); await g.waitForTimeout(300);
   ok('Remove my traveller takes it out', !(await g.$(`#t-${id}`)) && (await (await api('/api/posts')).json()).total === 7 && !(await globalThis.__HDT_STORE.get('img/' + id)));
   ok('…and only shows on your own', !(await g.$('[data-a="remove"]')));
+  // someone else's card (or yours from DryDock): "This is mine" says where the manage link is
+  await g.click('.card summary'); await g.click('.card [data-a="mine"]'); await g.waitForSelector('#own[open]');
+  ok('"This is mine" says where to rename it: DryDock\'s Share, or the browser it was posted from', /Traveller › Share/.test(await g.textContent('#own')) && /Manage my gallery card/.test(await g.textContent('#own')));
+  await g.click('#own button'); await g.waitForSelector('#own:not([open])', { state: 'attached' });
 
+  // owner 2026-12-07 (Jaina posted from DryDock and couldn't rename it): a card can have its own name, cleaned like the code's
+  const named = await (await api('/api/post', { code: codeFor('SaveName', ['HEAD_GEK', 'TORSO_NAMED']), name: 'Iteration <i>J-0</i>' }, '7.7.7.8')).json();
+  ok('a post can give the card its own name (markup dropped)', (await globalThis.__HDT_STORE.get('posts/' + named.id, { type: 'json' })).name === 'Iteration J-0');
   // DryDock's Traveller › Share › Post to the gallery: through the app, marked as DryDock's, with the remove key in the link
   const { spawn } = require('child_process'), T = path.join(out, 'app'), aroot = path.join(T, 'root'), st = path.join(aroot, 'st_76561198000000000');
   fs.mkdirSync(st, { recursive: true }); fs.mkdirSync(path.join(T, 'home'), { recursive: true });
@@ -207,6 +215,8 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   ok('DryDock\'s Share offers Post to the gallery', (await d.textContent('#tsPost')) === 'Post to the gallery');
   await d.click('#tsPost'); await d.waitForSelector('#tgPost'); await d.waitForFunction(() => !document.querySelector('#tgPic .live-dot'));
   ok('without the game files it posts without a picture, and says so', await d.isDisabled('#tgWithPic') && /needs the game files/.test(await d.textContent('#tgPic')));
+  ok('DryDock\'s post dialog has the name, ready to change', (await d.inputValue('#tgName')) === 'Traveller');
+  await d.fill('#tgName', 'Iteration J-0');
   await d.click('#tgPost'); await d.waitForSelector('#tgNote a');
   const link = await d.getAttribute('#tgNote a', 'href'), did = /#t=([0-9a-f]{12})&k=/.exec(link);
   ok('posted through the app: the link opens the gallery with the remove key', link.startsWith(SITE + '/gallery.html#t=') && !!did && /Posted!/.test(await d.textContent('#tgNote')));
@@ -215,6 +225,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   await d.keyboard.press('Escape'); await d.waitForTimeout(200); d.evaluate(() => travellerShareCode()).catch(() => {}); await d.waitForSelector('#tsPost');
   ok('…and Share then offers Manage my gallery card', await d.isVisible('#tsManage'));
   ok('the gallery has it as DryDock\'s, with the same code DryDock makes', dp && dp.from === 'drydock' && dp.code === myCode);
+  ok('…under the name typed in DryDock', dp && dp.name === 'Iteration J-0');
   await g.goto(link); await g.waitForSelector(`#t-${did[1]}.hl`);
   ok('opening that link highlights it and this browser may remove it', !!(await g.$(`#t-${did[1]} [data-a="remove"]`)) && !/&k=/.test(await g.evaluate(() => location.hash)));
   // Shared travellers: the gallery is a tab in DryDock; one from there can be kept; one from My list goes up with a credit
