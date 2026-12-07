@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.06.2152",
-  "date": "2026-12-06",
-  "size": 15404544,
-  "sha256": "56a128f92ef57fa520f416e675464402937583efc2db7d87c7d1193c98711937",
-  "notes": "Post to the gallery gives you a private manage link to rename your traveller, change the credit, put up a new picture or remove it; Traveller › Share › Manage my gallery card opens it again.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.06.2152/HarmoniousSaveEditor.exe",
+  "version": "2026.12.07.0057",
+  "date": "2026-12-07",
+  "size": 15409152,
+  "sha256": "ac1030a571a71be3beb8d4a4d0cde050aa08774ff57a0bbdb9854d70d6ea563f",
+  "notes": "LiveLink add-on 1.35.0 (install it again in Blender): a traveller .glb dragged into Blender, or brought in with File > Import, is now set up for posing by itself: no more spheres on every bone, plain bones, and the same joints as Import my traveller.\nExport for Blender says how to bring the file into Blender.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.0057/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

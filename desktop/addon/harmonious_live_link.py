@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 34, 2),
+    "version": (1, 35, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -1521,6 +1521,83 @@ class HARMONIOUS_MT_shared(bpy.types.Menu):
             self.layout.operator(HARMONIOUS_OT_traveller.bl_idname, text=name, icon="USER").who = k + 1
 
 
+def setup_traveller(context, arm, meshes, name):
+    """What Import my traveller does to a freshly imported traveller: plain bones, split fingers, a person's joints."""
+    arm["harmonious_traveller"] = name
+    arm.show_in_front = True
+    tidy_skeleton(arm, meshes)
+    try:
+        split_fingers(context, arm, meshes)
+    except Exception as error:   # the fingers stay together; nothing else is lost
+        print("LiveLink: couldn't split the fingers:", error)
+    apply_keep_shape(arm)
+    apply_natural(arm)
+    context.view_layer.objects.active = arm
+    _CURRENT["name"] = arm.name
+
+
+def drop_bone_spheres():
+    """The glTF importer draws each bone as a sphere (an Icosphere in a glTF_not_exported collection). Remove the
+    spheres no bone uses any more, and the collection once it's empty."""
+    used = {pb.custom_shape for o in bpy.data.objects if o.type == "ARMATURE" for pb in o.pose.bones if pb.custom_shape}
+    for coll in [c for c in bpy.data.collections if c.name.startswith("glTF_not_exported")]:
+        for o in list(coll.objects):
+            if o.type == "MESH" and o.name.startswith("Icosphere") and o not in used:
+                bpy.data.objects.remove(o)
+        if not coll.objects and not coll.children:
+            bpy.data.collections.remove(coll)
+
+
+# A traveller dragged into Blender (or brought in with File > Import > glTF) instead of Import my traveller
+# (owner 2026-12-06: a player dragged DryDock's .glb in and got a sphere on every bone): the importer can't be told
+# not to draw them from inside the file, so the add-on spots a DryDock traveller's skeleton and sets it up as
+# Import my traveller would.
+TRAVELLER_BONES = {"ROOT", "spine_01", "l_leg_Hip", "r_leg_Hip"}
+_ADOPT_SEEN = set()
+
+
+def looks_like_traveller(arm):
+    return arm.type == "ARMATURE" and not arm.get("harmonious_traveller") and TRAVELLER_BONES <= set(arm.data.bones.keys())
+
+
+def adopt_timer():
+    try:
+        adopt_dragged()
+    except Exception as error:   # never stop the timer
+        print("LiveLink: couldn't set up a dragged-in traveller:", error)
+    return 2.0
+
+
+def adopt_dragged():
+    ctx = bpy.context
+    if getattr(ctx, "mode", "OBJECT") != "OBJECT":
+        return
+    for arm in [o for o in bpy.data.objects if o.type == "ARMATURE"]:
+        key = arm.as_pointer()
+        if key in _ADOPT_SEEN:
+            continue
+        _ADOPT_SEEN.add(key)
+        # only a fresh import: its bones still wear the importer's spheres (a file saved after its own set-up has none)
+        if not looks_like_traveller(arm) or not any(pb.custom_shape for pb in arm.pose.bones):
+            continue
+        meshes = [m for m in bpy.data.objects if m.type == "MESH" and m.parent == arm]
+        name = arm.name
+        if name.split(".")[0] in ("Armature", "Root", "ROOT") and meshes:
+            name = meshes[0].name.split(".")[0]
+        for window in ctx.window_manager.windows:
+            area = next((a for a in window.screen.areas if a.type == "VIEW_3D"), None)
+            if area is None:
+                continue
+            region = next((r for r in area.regions if r.type == "WINDOW"), None)
+            with ctx.temp_override(window=window, area=area, region=region):
+                setup_traveller(bpy.context, arm, meshes, name)
+            break
+        else:   # no 3D view (Blender run in the background, as the tests do)
+            setup_traveller(ctx, arm, meshes, name)
+        drop_bone_spheres()
+        set_status("%s is set up for posing: Pose Mode in Your traveller, then click a part of the body. (Next time, Import my traveller does this for you.)" % name)
+
+
 class HARMONIOUS_OT_traveller(bpy.types.Operator):
     bl_idname = "harmonious.import_traveller"
     bl_label = "Import my traveller"
@@ -1563,28 +1640,12 @@ class HARMONIOUS_OT_traveller(bpy.types.Operator):
         new = [o for o in bpy.data.objects if o not in before]
         for o in new:
             if o.type == "ARMATURE":
-                o["harmonious_traveller"] = name
-                o.show_in_front = True
-                tidy_skeleton(o, [m for m in new if m.type == "MESH" and m.parent == o])
-                try:
-                    split_fingers(context, o, [m for m in new if m.type == "MESH" and m.parent == o])
-                except Exception as error:   # the fingers stay together; nothing else is lost
-                    print("LiveLink: couldn't split the fingers:", error)
-                apply_keep_shape(o)
-                apply_natural(o)
+                setup_traveller(context, o, [m for m in new if m.type == "MESH" and m.parent == o], name)
                 others = [t for t in travellers() if t != o]
                 if others:   # beside the travellers already here, not inside them
                     o.location.x = max(t.location.x for t in others) + 1.4
-                context.view_layer.objects.active = o
-                _CURRENT["name"] = o.name
                 arm = o
-        # the importer draws each bone as a sphere (an Icosphere in a glTF_not_exported collection); plain bones instead
-        for o in new:
-            if o.type == "MESH" and o.name.startswith("Icosphere") and not o.users_collection[0].name.startswith(name):
-                coll = o.users_collection[0]
-                bpy.data.objects.remove(o)
-                if coll.name.startswith("glTF_not_exported") and not coll.objects:
-                    bpy.data.collections.remove(coll)
+        drop_bone_spheres()
         if arm is not None:   # straight into Pose mode: click a bone and press R to turn it
             try:
                 if context.mode != "OBJECT":
@@ -4677,6 +4738,8 @@ def register():
         bpy.app.handlers.save_post.append(on_save)
     if not bpy.app.timers.is_registered(link_timer):
         bpy.app.timers.register(link_timer, first_interval=1.0, persistent=True)
+    if not bpy.app.timers.is_registered(adopt_timer):
+        bpy.app.timers.register(adopt_timer, first_interval=2.0, persistent=True)
     kc = bpy.context.window_manager.keyconfigs.addon
     if kc is not None:   # a click on the traveller in Pose mode picks the part under it
         km = kc.keymaps.new(name="Pose", space_type="EMPTY")
@@ -4700,6 +4763,8 @@ def unregister():
         _PREVIEWS = None
     if bpy.app.timers.is_registered(link_timer):
         bpy.app.timers.unregister(link_timer)
+    if bpy.app.timers.is_registered(adopt_timer):
+        bpy.app.timers.unregister(adopt_timer)
     if on_save in bpy.app.handlers.save_post:
         bpy.app.handlers.save_post.remove(on_save)
     del bpy.types.Scene.harmonious_live_on

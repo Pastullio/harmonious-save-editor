@@ -1,5 +1,13 @@
 [
  {
+  "version": "2026.12.07.0057",
+  "date": "2026-12-07",
+  "notes": [
+   "LiveLink add-on 1.35.0 (install it again in Blender): a traveller .glb dragged into Blender, or brought in with File > Import, is now set up for posing by itself: no more spheres on every bone, plain bones, and the same joints as Import my traveller.",
+   "Export for Blender says how to bring the file into Blender."
+  ]
+ },
+ {
   "version": "2026.12.06.2152",
   "date": "2026-12-06",
   "notes": [
