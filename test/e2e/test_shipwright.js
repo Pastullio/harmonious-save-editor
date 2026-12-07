@@ -119,6 +119,14 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   ok('…with a starter build linked to that slot, in the game\'s layout', st.ud === 6 && st.keys && st.okeys === 'Timestamp,ObjectID,UserData,Position,Up,At' && st.parts === '^B_GEN_1,^B_TRU_F,^B_TUR_D,^B_LND_A,^B_ALK_A,^B_COK_D,^B_HAB1_A,^U_PARAGON');
   const hc = await p.textContent('.sw-health'); console.log(hc.replace(/\s+/g, ' '));
   ok('…which passes the build check', !/No cockpit|No landing bay|out of order|won't work/.test(hc));
+  // a bay scaled 0.058 can be stored as 0.05799… (Zapper 2026-12-07: "scaled to 0.058; it needs at least 0.058"); 0.0570 still fails
+  const bay = await p.evaluate(() => {
+    const bay = g(shipBuild(6), 'Objects').find((o) => partGroup(g(o, 'ObjectID')) === 'bay'), up = g(bay, 'Up'), old = up.slice();
+    const said = (s) => { up.splice(0, 3, 0, s, 0); const r = corvetteHealth(6).out.map((x) => x[0] + ':' + x[1]).filter((t) => /beam-up/i.test(t)); return r.join(); };
+    const r = { near: said(0.05799999), small: said(0.057) }; up.splice(0, 3, ...old); return r;
+  });
+  ok('a bay at 0.05799 (0.058 saved as a float) passes the beam-up check', /^ok:/.test(bay.near));
+  ok('…and one at 0.057 still fails it', /^bad:.*0\.057/.test(bay.small));
   await p.evaluate((t) => navigator.clipboard.writeText(t), fs.readFileSync(ATT + '0289520e-Death___Glory_3.txt', 'utf8'));
   await p.click('.sw-bar [data-a="paste"]'); await p.waitForSelector('#dlg[open]'); await p.click('#dlgActs .btn.primary'); await p.waitForTimeout(500);
   ok('a real build pastes over the starter', (await p.evaluate(() => [g(shipBuild(6), 'Objects').length, num(g(shipBuild(6), 'UserData')), str(g(shipBuild(6), 'Name'))].join())) === '2091,6,New corvette');
