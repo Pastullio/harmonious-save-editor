@@ -57,3 +57,7 @@ DryDock posts here too (Traveller › Share › Post to the gallery), with its o
   missing from it. **Rebuild the gallery list** at the bottom of the admin page fixes that.
 - `test/e2e/test_gallery.js <fixture dir>` runs these functions on a stand-in store, the three pages in a browser and
   DryDock's Post to the gallery against them.
+
+## The counter
+
+The front page counts each traveller made from a save once (only a hash of the code is kept, as `made/<id>`, with the total in `stats`) and shows it beside "Or do it right here", with how many are in the gallery. The gallery shows the same number beside its own count. `GET /api/stats` gives both.

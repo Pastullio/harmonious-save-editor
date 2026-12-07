@@ -28,7 +28,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   const hook = http.createServer(async (req, res) => { const chunks = []; for await (const c of req) chunks.push(c); pings.push(Buffer.concat(chunks).toString('latin1')); res.writeHead(204); res.end(); });
   await new Promise((r) => hook.listen(0, '127.0.0.1', r)); process.env.NOTIFY_TEST_HOOK = 'http://127.0.0.1:' + hook.address().port;
   process.env.ADMIN_TOKEN = ADMIN; delete process.env.HOLD_PICTURES;
-  const fns = {}; for (const n of ['post', 'posts', 'img', 'report', 'remove', 'admin', 'manage']) fns['/api/' + n] = (await import(path.join(FN, n + '.mjs'))).default;
+  const fns = {}; for (const n of ['post', 'posts', 'img', 'report', 'remove', 'admin', 'manage', 'stats']) fns['/api/' + n] = (await import(path.join(FN, n + '.mjs'))).default;
   const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript', '.css': 'text/css' };
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -67,6 +67,11 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   await p.waitForFunction(() => /Your traveller/.test(document.querySelector('#tag').textContent), null, { timeout: 15000 });
   ok('picks the newest save of everything selected', /save3\.hg, your newest save/.test(await p.textContent('#status')) && /3 parts/.test(await p.textContent('#facts')));
   ok('…and offers to post it', await p.isVisible('#postbox') && await p.isVisible('#postBtn'));
+  ok('posting comes first: the post box sits above the copy buttons, which step back', await p.evaluate(() => { const pb = document.querySelector('#postbox'), cp = document.querySelector('#copyPost'); return !!(pb.compareDocumentPosition(cp) & Node.DOCUMENT_POSITION_FOLLOWING) && !cp.classList.contains('main'); }) && await p.isVisible('#orcopy'));
+  await p.waitForFunction(() => !document.querySelector('#tally').hidden);
+  ok('the page counts the traveller made (only a hash kept) and shows the tally', /1\s*traveller made here/.test(await p.textContent('#tally')) && (await (await api('/api/stats')).json()).made === 1);
+  await api('/api/stats', { code: await p.inputValue('#code') });
+  ok('the same look counts once', (await (await api('/api/stats')).json()).made === 1);
   const myCode = await p.inputValue('#code');
   await p.click('#picTabs button[data-pic="dd"]');
   ok('Picture from DryDock shows the steps and its own buttons, not Post', await p.isHidden('#postBtn') && /Post to the gallery/.test(await p.textContent('.ddsteps')) && await p.isVisible('[data-picpane="dd"] a.btn.main'));
@@ -110,6 +115,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   ok('Show more is hidden when everything is shown', await g.isHidden('#more'));
   ok('the card says the picture is waiting, as the poster\'s own', /Your picture is waiting for approval/.test(await g.textContent(`#t-${id} .wait`)));
   ok('the gallery shows the traveller as a colour card until the picture is checked', await g.isVisible(`#t-${id}.hl .bands`) && (await g.textContent('#count')) === '1 traveller');
+  ok('the stats say one made, one shared', JSON.stringify(await (await api('/api/stats')).json()) === JSON.stringify({ made: 1, shared: 1 }));
   await g.click(`#t-${id} [data-a="copy"]`); await g.waitForTimeout(150);
   await g.click(`#t-${id} summary`);
   ok('your own card offers Manage my traveller', await g.isVisible(`#t-${id} [data-a="manage"]`)); await g.click(`#t-${id} summary`);

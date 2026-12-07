@@ -173,9 +173,13 @@ function cardHtml(p) {
 }
 function draw() {
   $('#grid').innerHTML = posts.length ? posts.map(cardHtml).join('') : `<div class="empty">${q ? 'No traveller by that name yet.' : 'No travellers yet. <a href="./" style="color:var(--teal)">Be the first.</a>'}</div>`;
-  $('#count').textContent = total ? plural(total, 'traveller') : '';
+  $('#count').textContent = countText();
   $('#more').hidden = next == null;
 }
+// travellers made on the site, beside the gallery's count (api/stats)
+let made = 0;
+const countText = () => (total ? plural(total, 'traveller') : '') + (made > total && !q ? ` · ${made.toLocaleString()} made on this site` : '');
+fetch('api/stats').then((r) => r.ok ? r.json() : null).then((d) => { if (d) { made = d.made || 0; $('#count').textContent = countText(); } }).catch(() => {});
 async function load(reset) {
   if (busy) return; busy = true;
   try {
