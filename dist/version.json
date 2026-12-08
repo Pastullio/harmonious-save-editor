@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.08.1608",
+  "version": "2026.12.08.1637",
   "date": "2026-12-08",
-  "size": 15452160,
-  "sha256": "c551a081dc91c8cebe25be3ad598f6104d7995891e89c01578c2283a9df67952",
-  "notes": "Fixed: on the 8th and 9th of a month DryDock could think a newer version was older and say it was up to date. It now also reads the newest version straight from the release, so updates show up sooner.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1608/HarmoniousSaveEditor.exe",
+  "size": 15465472,
+  "sha256": "d8523768708cf11f2dace9c45ab2a7bfdc2fd69a27162036afc545fa4c28c9fd",
+  "notes": "Blender backdrops: your Dock Yard starships are listed too (the newest version of each ship that isn't in your save).\nSend to Blender on a starship's Dock Yard card brings that exact version into Blender.\nBuild a ship from parts in Add a ship and press Send to Blender: it goes into Blender as built, without touching your save.\nInstall the LiveLink add-on again (1.40.0) for these.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1637/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

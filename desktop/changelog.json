@@ -1,5 +1,15 @@
 [
  {
+  "version": "2026.12.08.1637",
+  "date": "2026-12-08",
+  "notes": [
+   "Blender backdrops: your Dock Yard starships are listed too (the newest version of each ship that isn't in your save).",
+   "Send to Blender on a starship's Dock Yard card brings that exact version into Blender.",
+   "Build a ship from parts in Add a ship and press Send to Blender: it goes into Blender as built, without touching your save.",
+   "Install the LiveLink add-on again (1.40.0) for these."
+  ]
+ },
+ {
   "version": "2026.12.08.1608",
   "date": "2026-12-08",
   "notes": [

@@ -2728,6 +2728,7 @@ async function travellerShare() {
   const shipsOut = [];
   try { for (const it of coverItems().filter((x) => x.kind === 'ship' && x.scene)) shipsOut.push({ name: it.name, scene: it.scene, seed: it.seed || '', picks: { ...(it.picks || {}), ...(await partsOf(it.key)) }, look: shipLook(it.i) }); } catch (_) {}
   api('/api/live/traveller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name: travellerName(), look: travellerLook(), tools, ships: shipsOut, shared }) }).catch(() => {});
+  setTimeout(() => dockShare().catch(() => {}), 1500);   // and the Dock Yard's, a moment later (it reads the library)
   // build (or find) the textured traveller in the background now, so the Exosuit card doesn't wait for it later
   setTimeout(() => { if (S.save && !document.hidden) api(travGlbUrl(groups, travellerName(), travellerLook())).then((r) => r.arrayBuffer()).catch(() => {}); }, 4000);
 }
@@ -8492,6 +8493,35 @@ function shipSummary(p, fileName) {
     shipOnly: !!p.ship && type === 'Corvette' && !p.objects,   // a .so: tech, class and inventory for an existing corvette
   };
 }
+// A Dock Yard starship as Blender gets it (owner 2026-12-08): model, seed, the built ship's parts and the owner's
+// Choose parts picks for that card, its own colours. Corvettes come from their .blend instead.
+async function dockShipRef(p, sum, key) {
+  const scene = p.ship ? str(g(p.ship, 'Resource', 'Filename')) : '';
+  if (!scene || sum.type === 'Corvette') return null;
+  const cd = p.ccd && g(p.ccd, 'CustomData');
+  const built = shipKindOf(scene) && cd ? (g(cd, 'DescriptorGroups') || []).map((x) => str(x).replace(/^\^/, '').toUpperCase()).filter((x) => SHIP_GROUP.test(x)) : [];
+  return { name: sum.name, scene, seed: str((seedOf(p.ship) || [])[1]), picks: { ...(built.length ? { _groups: built.join(',') } : {}), ...(await partsOf(key)) }, look: p.ccd ? lookOf(p.ccd) : null };
+}
+// one ship ({name, scene, seed, picks, look}) into the open Blender scene as a backdrop: the Dock Yard's Send to
+// Blender and the ship builder's (add-on 1.40.0, which takes it at its next check-in)
+async function sendShipToBlender(ref) {
+  const r = await (await api('/api/live/starship/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ship: ref }) })).json();
+  const bad = !r.linked || r.addon === 'older';
+  toast(!r.linked ? 'Open Blender with the LiveLink add-on, then press Send to Blender again.' : r.addon === 'older' ? 'Blender has an older LiveLink add-on: install the new one (Get LiveLink), then send again.' : `${ref.name} is on its way to Blender.`, bad);
+  return !bad;
+}
+// the Dock Yard's starships for the add-on's second list: each ship once, its newest version, not those already in
+// the open save (they're in the first list); at most 60
+async function dockShare() {
+  if (!APP) return;
+  const items = garageGroups(await ShipLib.summarize(await ShipLib.files())), slots = S.save ? saveShipSlots() : null, out = [];
+  for (const x of items) {
+    if (out.length >= 60) break;
+    const s = x.sum; if (!s || s.error || !s.whole || s.type === 'Corvette' || dockSlotOf(x, slots) != null) continue;
+    try { const ref = await dockShipRef(await ShipLib.load(x.f), s, 'lib|' + (x.f.coverId || ShipLib.id(x.f))); if (ref) out.push({ ...ref, name: `${s.name} (${s.type})` }); } catch (_) {}
+  }
+  await api('/api/live/dock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ships: out }) });
+}
 function libCoverItem(f, p, sum) {
   const file = p.ship ? str(g(p.ship, 'Resource', 'Filename')) : '';
   const it = { kind: sum.type === 'Corvette' ? 'corvette' : 'ship', i: -1, key: 'lib|' + (f.coverId || ShipLib.id(f)), name: sum.name, type: sum.type, cls: sum.cls,
@@ -8908,7 +8938,7 @@ async function libDetail(x, refresh, vi = 0) {
   const canPut = !p.error && (s.whole || s.buildOnly || s.shipOnly);
   // actions sit under the picture in groups: using the ship, its picture, exporting, the file itself
   const groups = [
-    ['Use', [canPut && S.save && [s.buildOnly || s.shipOnly ? 'Copy corvette' : 'Load ship into game…', 'put', 'primary'], f.src !== 'library' && ['Copy to Ship storage', 'copy']]],
+    ['Use', [canPut && S.save && [s.buildOnly || s.shipOnly ? 'Copy corvette' : 'Load ship into game…', 'put', 'primary'], APP && !p.error && p.ship && s.whole && s.type !== 'Corvette' && ['Send to Blender', 'blender'], f.src !== 'library' && ['Copy to Ship storage', 'copy']]],
     ['Picture', [APP && !p.error && s.type === 'Corvette' && p.objects && ['Render with Blender', 'render'], APP && m.link && ['Get art from the link', 'meta']]],
     ['Export', [!p.error && p.ship && p.objects && ['.nmsship', 'nmsship'], !p.error && p.ship && ['.so', 'so']]],
     ['File', [['Show in folder', 'reveal'], f.src !== 'linked' && [V && V.length > 1 ? 'Delete this version' : 'Delete', 'delete', 'danger-text']]],
@@ -8939,6 +8969,10 @@ async function libDetail(x, refresh, vi = 0) {
     toast(`${plural(n, 'copy', 'copies')} moved to the Deleted folder in your Dock Yard`); render(); return;
   }
   if (v === 'put') { await putShipInSave(p, s); return; }
+  if (v === 'blender') {   // this version, as shown, into the open Blender scene as a backdrop (add-on 1.40.0)
+    try { await sendShipToBlender(await dockShipRef(p, s, 'lib|' + (f.coverId || ShipLib.id(f)))); } catch (e) { toast('Couldn\'t send it: ' + e.message, true); }
+    return;
+  }
   if (v === 'render') {
     const setup = await renderSetup().catch(() => null);
     if (!setup || !setup.ready) { renderSettingsDialog(); return; }
@@ -9758,7 +9792,7 @@ function shipBuilder(host, start) {
   if (!game) { host.innerHTML = '<p class="dim" data-keep>Building a ship from chosen parts reads the parts from your game files. Point DryDock at the game in Settings (the gear), then open this again.</p>'; return { state: () => null, kind: () => kind, stop() {} }; }
   host.innerHTML = `<div class="sb shb"><div class="sb-view"><div class="sb-pic"><div class="tc-art"></div></div>
     <p class="dim small-print sb-how" data-keep>Drag to turn · scroll to zoom · right-drag or Shift-drag to move · double-click to reset</p>
-    <div class="toolbar"><button class="btn" type="button" data-sb="rand">Random ship</button><button class="btn" type="button" data-sb="randcol">Random colours</button></div>
+    <div class="toolbar"><button class="btn" type="button" data-sb="rand">Random ship</button><button class="btn" type="button" data-sb="randcol">Random colours</button>${APP ? '<button class="btn" type="button" data-sb="blender">Send to Blender</button>' : ''}</div>
     <p class="dim small-print" data-keep data-sb="what"></p></div>
     <div class="sb-opts">${start.lockKind ? '' : `<div class="bw-types shb-kinds">${SHIP_KINDS.map((x) => `<button type="button" class="part-tile bw-type${x === kind ? ' on' : ''}" data-kind="${x.k}">${x.label}</button>`).join('')}</div>`}
       <div data-sb="slots"></div><div data-sb="finish"></div><h4 class="sb-h">Colours</h4><div class="sb-cols" data-sb="cols"></div></div></div>`;
@@ -9845,6 +9879,9 @@ function shipBuilder(host, start) {
   host.querySelectorAll('[data-kind]').forEach((b) => b.onclick = () => { if (b.dataset.kind !== kind.k) setKind(b.dataset.kind); });
   const pickRandom = (a) => a[Math.floor(Math.random() * a.length)];
   $s('rand').onclick = () => { if (!slots.length) return; st.groups = slots.map((s) => pickRandom(s.parts).group); drawSlots(); refresh(); };
+  // the ship as built here, exact parts and colours, into the open Blender scene (owner 2026-12-08: "build a ship using
+  // existing parts … similar to how you can in DryDock"); nothing is added to the save
+  const sb = $s('blender'); if (sb) sb.onclick = () => { if (!slots.length) return; sendShipToBlender({ name: `${kind.label}: ${part(0).name}`, scene: kind.scene, seed: '', picks: { _names: slots.flatMap((s, k) => part(k).names || []).join('|') }, look: look() }).catch((e) => toast('Couldn\'t send it: ' + e.message, true)); };
   $s('randcol').onclick = () => { if (!used.length) { toast('These parts take no colours DryDock can read.', true); return; } for (const u of used) st.cols.set(staffKey(u.p, u.a), hexRgb(pickRandom(STAFF_SWATCHES))); drawCols(); paint(); };
   $s('slots').innerHTML = '<p class="dim" data-keep>Reading the parts…</p>'; drawCols(); refresh();
   return { state: () => (slots.length && st.groups.length === slots.length ? { groups: [...st.groups], cols: new Map(st.cols), used: used.map((u) => [u.p, u.a]), finish: st.finish } : null), kind: () => kind, names: () => slots.map((s, k) => part(k).name),

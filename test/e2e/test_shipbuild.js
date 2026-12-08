@@ -61,6 +61,15 @@ const SLOTS = { fighter: [{ id: 'FIGHTER_COCKPIT', label: 'UI_SHIP_BUILDER_INPUT
     await q.click('#shHost .sb-crow:first-child .sb-dot[data-hex="#3fc66b"]'); await q.waitForTimeout(600);
     ok('a swatch repaints it in that colour', JSON.stringify(JSON.parse(whole()[whole().length - 1].get('look')).c[0].c) === '[0.2471,0.7765,0.4196,1]' && (await q.$$eval('#shHost .sb-cname', (l) => l.map((x) => x.textContent.trim()).join('|'))) === 'Paint|Undercoat');
     if (SHOTS) await q.screenshot({ path: path.join(SHOTS, 'shipbuild.png') });
+    // Send to Blender (owner 2026-12-08: "build a ship using existing parts … in Blender"): the ship as built, exact parts and
+    // colours, handed to the add-on's next check-in; nothing goes in the save
+    const shipsBefore = await q.evaluate(() => ships().length);
+    const sentBody = new Promise((res) => q.on('request', (rq) => { if (/\/api\/live\/starship\/send/.test(rq.url())) res(JSON.parse(rq.postData())); }));
+    await q.click('#shHost [data-sb="blender"]');
+    const sent = await Promise.race([sentBody, new Promise((r) => setTimeout(() => r(null), 3000))]);
+    await q.waitForTimeout(300);
+    ok('Send to Blender sends the built ship: its kind, every part\'s nodes and the colours shown', !!sent && /FIGHTER_PROC/.test(sent.ship.scene) && sent.ship.picks._names === JSON.parse(whole()[whole().length - 1].get('picks'))._names && JSON.stringify(sent.ship.look.c[0].c) === '[0.2471,0.7765,0.4196,1]' && /^Fighter: /.test(sent.ship.name));
+    ok('…says Blender isn\'t open here, and adds nothing to the save', /Open Blender/.test(await q.textContent('#toast')) && (await q.evaluate(() => ships().length)) === shipsBefore);
     await q.fill('#shName', 'Test Wing'); await q.selectOption('#shCls', 'A');
     const slot = +(await q.$eval('#shSlot', (x) => x.value));
     await q.click('#dlgActs .btn.primary'); await q.waitForTimeout(500);
