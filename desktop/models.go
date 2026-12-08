@@ -534,6 +534,38 @@ func (o *meshOut) add(s *meshStream, m mat4) {
 	}
 }
 
+// ridesJoint: is a mesh under a joint rigid in the joint's own space rather than skinned in the model's?
+// Only a mesh without a run of skin matrices can be; then its vertices' middle decides: placed by the joint
+// it lands at the joint, placed as model space it lands somewhere else (checked with stand-in scenes in
+// TestRidesJoint; the freighters and exocraft the skinned rule was made for all carry skin data).
+func ridesJoint(n *sceneNode, s *meshStream, m, bind, joint mat4) bool {
+	first, _ := strconv.Atoi(n.Attrs["FIRSTSKINMAT"])
+	last, _ := strconv.Atoi(n.Attrs["LASTSKINMAT"])
+	if len(s.bones) > 0 && last > first {
+		return false
+	}
+	if len(s.pos) < 3 {
+		return false
+	}
+	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for v := 0; v+2 < len(s.pos); v += 3 {
+		for c := 0; c < 3; c++ {
+			lo[c] = math.Min(lo[c], float64(s.pos[v+c]))
+			hi[c] = math.Max(hi[c], float64(s.pos[v+c]))
+		}
+	}
+	c := [3]float64{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}
+	at := func(t mat4) [3]float64 {
+		return [3]float64{t[0]*c[0] + t[1]*c[1] + t[2]*c[2] + t[3], t[4]*c[0] + t[5]*c[1] + t[6]*c[2] + t[7], t[8]*c[0] + t[9]*c[1] + t[10]*c[2] + t[11]}
+	}
+	j := [3]float64{joint[3], joint[7], joint[11]}
+	dist := func(p [3]float64) float64 { return math.Hypot(math.Hypot(p[0]-j[0], p[1]-j[1]), p[2]-j[2]) }
+	local, model := dist(at(m)), dist(at(bind))
+	// only when it clearly fits better: a joint near the model's middle can't tell them apart (and needn't)
+	return local+0.05 < model*0.5
+}
+
 func buildMesh(scenePath string, picks map[string]string, seed string, lod int, out *meshOut, parent mat4, depth int) error {
 	if depth > 12 {
 		return nil
@@ -551,6 +583,10 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 	}
 	// Meshes under a JOINT are skinned: their vertices are already in the model's space (their
 	// AABB attributes say so), so they take the transform from above the skeleton, not the joints'.
+	// A mesh that only rides on a joint (a hauler's turning engine, owner 2026-12-08: the Iron Vulture's
+	// right turbine sat under the hull) is not skinned: its vertices are the joint's own, so it takes the
+	// joint's transform after all (`ridesJoint`).
+	var joint mat4 // the innermost joint's place in the model
 	var walk func(n *sceneNode, m mat4, bind *mat4)
 	walk = func(n *sceneNode, m mat4, bind *mat4) {
 		if n.Type == "JOINT" && bind == nil {
@@ -558,6 +594,11 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 			bind = &b
 		}
 		m = matMul(m, transformOf(n.T))
+		if n.Type == "JOINT" {
+			prev := joint
+			joint = m
+			defer func() { joint = prev }()
+		}
 		switch n.Type {
 		case "MODEL":
 			if g := n.Attrs["GEOMETRY"]; g != "" && geo == nil {
@@ -572,6 +613,9 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 					s = geo.byHash[n.Attrs["HASH"]]
 				}
 				if s != nil && !skipMaterial(n.Attrs["MATERIAL"]) && (out.only == "" || out.inside >= out.onlyDepth) {
+					if bind != nil && ridesJoint(n, s, m, *bind, joint) {
+						bind = nil
+					}
 					if bind != nil {
 						out.add(s, *bind)
 					} else {
