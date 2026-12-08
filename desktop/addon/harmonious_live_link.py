@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 42, 0),
+    "version": (1, 42, 1),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -1650,6 +1650,81 @@ class HARMONIOUS_MT_shared(bpy.types.Menu):
             self.layout.operator(HARMONIOUS_OT_traveller.bl_idname, text=name, icon="USER").who = k + 1
 
 
+# Sticks that run joint to joint (add-on 1.42.1, a player 2026-12-08: "I have selected right leg … the selected bones
+# are one hip, one knee, and the opposite leg ankle and toe"). The glTF importer turns each bone by the game's joint
+# axes, and the game's bones lie along their own X, so Blender draws them along Y: sideways. On a real traveller the
+# right hip's and knee's sticks reach across to the other leg (heads at x +0.12/+0.17, tails at -0.35/-0.27), and so
+# do others. Moving the tails would turn the bones themselves and break the poses, the joint ranges and saved poses, so
+# each body bone instead draws a custom shape: one shared two-point line, turned and stretched in the bone's own space
+# from its joint to the next one (the pose's aim joint, else the child that carries the chain on). Drawing only.
+STICK_SHAPE = "Harmonious stick"
+
+
+def stick_shape():
+    ob = bpy.data.objects.get(STICK_SHAPE)
+    if ob is None or ob.type != "MESH":
+        me = bpy.data.meshes.new(STICK_SHAPE)
+        me.from_pydata([(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)], [(0, 1)], [])
+        ob = bpy.data.objects.new(STICK_SHAPE, me)
+    return ob
+
+
+def has_straight_sticks(arm):
+    return any(pb.custom_shape is not None and pb.custom_shape.name.startswith(STICK_SHAPE) for pb in arm.pose.bones)
+
+
+def _stick_next(b, body):
+    """The joint a bone's stick runs to (None at the end of a chain)."""
+    tail = lambda n: n.rsplit(":", 1)[-1]
+    name = tail(b.name)
+    want = POSE_AIM.get(name) or POSE_AIM.get("X" + name[1:] if name[:2] in ("l_", "r_") else "")
+    if want and want.startswith("X_"):
+        want = name[0] + want[1:]
+    kids = [c for c in b.children if c.name in body]
+    if want:
+        hit = next((c for c in b.children_recursive if tail(c.name) == want and c.name in body), None)
+        if hit is not None:
+            return hit
+    if not kids:
+        return None
+    if len(kids) == 1:
+        return kids[0]
+    stem = name.rsplit("_", 1)[0]
+    same = [c for c in kids if tail(c.name).rsplit("_", 1)[0] == stem]
+    return max(same or kids, key=lambda c: len(c.children_recursive))
+
+
+def straight_sticks(arm):
+    from mathutils import Vector
+    shape = stick_shape()
+    body = {b.name for b in body_bones(arm)}
+    y = Vector((0.0, 1.0, 0.0))
+    for b in arm.data.bones:
+        pb = arm.pose.bones.get(b.name)
+        if pb is None or b.name not in body or b.name.startswith(("IK ", "Bend ")):
+            continue
+        head = b.head_local
+        nxt = _stick_next(b, body)
+        if nxt is not None and nxt.name.rsplit(":", 1)[-1] == "ROOT":   # ROOT moves freely: no stick to it
+            continue
+        d = (nxt.head_local - head) if nxt is not None else None
+        if d is None or d.length < 0.002:   # the end of a chain (a toe, a fingertip): a short stick on from its parent
+            if b.parent is None or (head - b.parent.head_local).length < 0.002:
+                continue
+            d = head - b.parent.head_local
+            d = d.normalized() * min(0.12, max(0.03, d.length * 0.35))
+        local = b.matrix_local.to_3x3().inverted() @ d
+        if local.length < 1e-6:
+            continue
+        pb.custom_shape = shape
+        pb.use_custom_shape_bone_size = False
+        pb.custom_shape_translation = (0.0, 0.0, 0.0)
+        pb.custom_shape_rotation_euler = y.rotation_difference(local.normalized()).to_euler("XYZ")
+        pb.custom_shape_scale_xyz = (local.length,) * 3
+        if hasattr(pb, "custom_shape_wire_width"):
+            pb.custom_shape_wire_width = 2.5
+
+
 def setup_traveller(context, arm, meshes, name):
     """What Import my traveller does to a freshly imported traveller: plain bones, split fingers, a person's joints."""
     arm["harmonious_traveller"] = name
@@ -1661,6 +1736,10 @@ def setup_traveller(context, arm, meshes, name):
         split_fingers(context, arm, meshes)
     except Exception as error:   # the fingers stay together; nothing else is lost
         print("LiveLink: couldn't split the fingers:", error)
+    try:
+        straight_sticks(arm)
+    except Exception as error:   # the bones keep Blender's own sticks
+        print("LiveLink: couldn't draw the bones joint to joint:", error)
     apply_keep_shape(arm)
     apply_natural(arm)
     context.view_layer.objects.active = arm
@@ -1700,7 +1779,25 @@ def adopt_timer():
         keep_parts_out()
     except Exception as error:
         print("LiveLink: couldn't tidy a backdrop:", error)
+    try:
+        straighten_old()
+    except Exception as error:
+        print("LiveLink: couldn't redraw a traveller's bones:", error)
     return 2.0
+
+
+_STRAIGHT_SEEN = set()
+
+
+def straighten_old():
+    """A traveller set up by an earlier add-on (in a saved file) gets the joint-to-joint sticks once."""
+    for arm in [o for o in bpy.data.objects if o.type == "ARMATURE" and o.get("harmonious_traveller")]:
+        key = arm.as_pointer()
+        if key in _STRAIGHT_SEEN:
+            continue
+        _STRAIGHT_SEEN.add(key)
+        if not has_straight_sticks(arm):
+            straight_sticks(arm)
 
 
 def adopt_dragged():
@@ -1713,7 +1810,7 @@ def adopt_dragged():
             continue
         _ADOPT_SEEN.add(key)
         # only a fresh import: its bones still wear the importer's spheres (a file saved after its own set-up has none)
-        if not looks_like_traveller(arm) or not any(pb.custom_shape for pb in arm.pose.bones):
+        if not looks_like_traveller(arm) or not any(pb.custom_shape and not pb.custom_shape.name.startswith(STICK_SHAPE) for pb in arm.pose.bones):
             continue
         meshes = [m for m in bpy.data.objects if m.type == "MESH" and m.parent == arm]
         name = arm.name
