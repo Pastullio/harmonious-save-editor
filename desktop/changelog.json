@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.08.1851",
+  "date": "2026-12-08",
+  "notes": [
+   "Blender: each part of a starship turns round its own pivot (a wing at its hinge, landing gear at its joint, other parts at their middle) instead of round the ship's centre. The Iron Vulture's wings are now a left and a right part. Take ships out of the backdrop list and add them again."
+  ]
+ },
+ {
   "version": "2026.12.08.1817",
   "date": "2026-12-08",
   "notes": [

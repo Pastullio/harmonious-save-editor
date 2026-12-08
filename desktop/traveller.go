@@ -806,6 +806,15 @@ type prim struct {
 	joints   []uint16
 	weights  []float32
 	idx      []uint32
+	pivot    *[3]float64
+}
+
+func pieceSet(prims map[string]*prim) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range prims {
+		out[p.piece] = true
+	}
+	return out
 }
 
 func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]int, withTextures bool, look *travLook) ([]byte, error) {
@@ -825,7 +834,7 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		key := piece + "\x00" + mat
 		pr := prims[key]
 		if pr == nil {
-			pr = &prim{piece: piece, material: mat, matPath: p.material}
+			pr = &prim{piece: piece, material: mat, matPath: p.material, pivot: p.pivot}
 			prims[key] = pr
 			order = append(order, key)
 		}
@@ -947,6 +956,48 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		texIndex[t.key] = len(texs) - 1
 		return &gTex{len(texs) - 1}
 	}
+	// A static model in several pieces (a starship for Blender) gets each piece's own pivot as its node's place, its
+	// vertices relative to it, so a part turns round itself in Blender, not round the ship's middle (owner
+	// 2026-12-08). The pivot is the joint or placement DryDock found, else the middle of the piece.
+	pivots := map[string][3]float32{}
+	if static && len(pieceSet(prims)) > 1 {
+		lo, hi := map[string][3]float32{}, map[string][3]float32{}
+		for _, k := range order {
+			pr := prims[k]
+			if pr.pivot != nil {
+				pivots[pr.piece] = [3]float32{float32(pr.pivot[0]), float32(pr.pivot[1]), float32(pr.pivot[2])}
+				continue
+			}
+			l, okL := lo[pr.piece]
+			h := hi[pr.piece]
+			if !okL {
+				l = [3]float32{math.MaxFloat32, math.MaxFloat32, math.MaxFloat32}
+				h = [3]float32{-math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
+			}
+			for v := 0; v+2 < len(pr.pos); v += 3 {
+				for c := 0; c < 3; c++ {
+					l[c] = float32(math.Min(float64(l[c]), float64(pr.pos[v+c])))
+					h[c] = float32(math.Max(float64(h[c]), float64(pr.pos[v+c])))
+				}
+			}
+			lo[pr.piece], hi[pr.piece] = l, h
+		}
+		for pc, l := range lo {
+			if _, ok := pivots[pc]; !ok {
+				h := hi[pc]
+				pivots[pc] = [3]float32{(l[0] + h[0]) / 2, (l[1] + h[1]) / 2, (l[2] + h[2]) / 2}
+			}
+		}
+		for _, k := range order {
+			pr := prims[k]
+			pv := pivots[pr.piece]
+			for v := 0; v+2 < len(pr.pos); v += 3 {
+				pr.pos[v] -= pv[0]
+				pr.pos[v+1] -= pv[1]
+				pr.pos[v+2] -= pv[2]
+			}
+		}
+	}
 	for _, k := range order {
 		pr := prims[k]
 		nv := len(pr.pos) / 3
@@ -1045,6 +1096,9 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		}
 		meshes = append(meshes, map[string]any{"name": mname, "primitives": piecePrims[pc]})
 		n := gNode{Name: nname, Mesh: &mi}
+		if pv, ok := pivots[pc]; ok && (pv[0] != 0 || pv[1] != 0 || pv[2] != 0) {
+			n.Matrix = []float64{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, float64(pv[0]), float64(pv[1]), float64(pv[2]), 1}
+		}
 		if !static {
 			n.Skin = &zero
 		}

@@ -506,7 +506,9 @@ type meshOut struct {
 	piece  string
 	// byRef: each referenced scene is a piece of its own, named after its node (a starship for Blender: cockpit,
 	// wings, thrusters, landing gear… as separate objects, owner 2026-12-08: "I can't change or move any of the parts")
-	byRef bool
+	byRef   bool
+	inJoint bool                  // byRef: already inside a piece that starts at a joint
+	pivots  map[string][3]float64 // byRef: where each piece turns (its joint, or where its part is placed)
 }
 
 type meshPart struct {
@@ -515,8 +517,9 @@ type meshPart struct {
 	geo            *geomStreams
 	m              mat4 // model space
 	skinned        bool
-	firstSkin      int    // FIRSTSKINMAT: where this mesh's bone slots start in geo.skinLayout
-	piece          string // the outfit slot it belongs to (meshOut.pieces), "" when none
+	firstSkin      int         // FIRSTSKINMAT: where this mesh's bone slots start in geo.skinLayout
+	piece          string      // the outfit slot it belongs to (meshOut.pieces), "" when none
+	pivot          *[3]float64 // byRef: the piece's pivot in model space (nil: its middle)
 }
 
 func (o *meshOut) add(s *meshStream, m mat4) {
@@ -534,6 +537,15 @@ func (o *meshOut) add(s *meshStream, m mat4) {
 		if a < nv && b < nv && c < nv {
 			o.idx = append(o.idx, base+a, base+b, base+c)
 		}
+	}
+}
+
+func (o *meshOut) setPivot(piece string, m mat4) {
+	if o.pivots == nil {
+		o.pivots = map[string][3]float64{}
+	}
+	if _, ok := o.pivots[piece]; !ok {
+		o.pivots[piece] = [3]float64{m[3], m[7], m[11]}
 	}
 }
 
@@ -618,6 +630,15 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 			bind = &b
 		}
 		m = matMul(m, transformOf(n.T))
+		// a starship for Blender: the first joint that sits somewhere of its own starts a piece that turns there (the
+		// Iron Vulture's wings, each with its turbine, on L_Wing_JNT / R_Wing_JNT; a landing gear leg on its root)
+		if out.byRef && n.Type == "JOINT" && !out.inJoint && (n.T[6] != 0 || n.T[7] != 0 || n.T[8] != 0) {
+			prevPiece := out.piece
+			out.piece = strings.TrimSpace(out.piece + " " + refPieceLabel(strings.TrimSuffix(strings.TrimSuffix(n.Name, "_JNT"), "JNT")))
+			out.inJoint = true
+			out.setPivot(out.piece, m)
+			defer func() { out.piece, out.inJoint = prevPiece, false }()
+		}
 		switch n.Type {
 		case "MODEL":
 			if g := n.Attrs["GEOMETRY"]; g != "" && geo == nil {
@@ -645,6 +666,9 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 					}
 					if out.collect {
 						p := meshPart{name: n.Name, material: n.Attrs["MATERIAL"], s: s, geo: geo, m: m, skinned: bind != nil, piece: out.piece}
+						if pv, ok := out.pivots[out.piece]; ok {
+							p.pivot = &pv
+						}
 						if bind != nil {
 							p.m = *bind
 						}
@@ -660,14 +684,18 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 			}
 		case "REFERENCE":
 			if ref := n.Attrs["SCENEGRAPH"]; ref != "" && !skipReference(ref) {
-				prev := out.piece
+				prev, prevJ := out.piece, out.inJoint
 				if out.byRef {
 					if l := refPieceLabel(n.Name); l != "" {
 						out.piece = l
+						out.inJoint = false
+						if n.T[6] != 0 || n.T[7] != 0 || n.T[8] != 0 {
+							out.setPivot(l, m) // placed somewhere of its own: it turns there
+						}
 					}
 				}
 				_ = buildMesh(ref, picks, seed, lod, out, m, depth+1)
-				out.piece = prev
+				out.piece, out.inJoint = prev, prevJ
 			}
 		}
 		// pick one option per group, and one level of detail per mesh family
