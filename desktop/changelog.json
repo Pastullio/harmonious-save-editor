@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.08.2132",
+  "date": "2026-12-08",
+  "notes": [
+   "LiveLink add-on 1.42.1: a body part's bones are drawn from joint to joint. Before, some bones were drawn sideways, so Right leg looked as if it picked the other leg's ankle and toe. Install the new add-on in Blender (LiveLink page or About > Get the LiveLink add-on)."
+  ]
+ },
+ {
   "version": "2026.12.08.1907",
   "date": "2026-12-08",
   "notes": [

@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.08.1907",
+  "version": "2026.12.08.2132",
   "date": "2026-12-08",
-  "size": 15534592,
-  "sha256": "c9574fa18f283bf6ad5a30bc9160d197c19fb22b2e17363c22f4b19a12c23b2b",
-  "notes": "Dock Yard: ships saved by Goatfungus's save editor (.sh0) now load like any other ship file. Link their folder or use Import files, then Load ship into game.\nDock Yard: the first time you open it, DryDock asks whether to look for your old ship files. It searches your own folders by file name only and lets you pick which folders to link (also under Manage folders > Find old ship files).\nMulti-tools: Add a multi-tool > Copy one of mine now takes a multi-tool file (Goatfungus's .wp0), and Look on this PC lists the ones it finds, each with Add.\nFixed: loading a starship into a save with no bases stopped with an error.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1907/HarmoniousSaveEditor.exe",
+  "size": 15539712,
+  "sha256": "5a7bc66eec658f289958c90d1464d451b18ab11ef709eb3d4a482b0490af2029",
+  "notes": "LiveLink add-on 1.42.1: a body part's bones are drawn from joint to joint. Before, some bones were drawn sideways, so Right leg looked as if it picked the other leg's ankle and toe. Install the new add-on in Blender (LiveLink page or About > Get the LiveLink add-on).",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.2132/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

@@ -81,7 +81,14 @@ ok("there are Icosphere objects to tidy", any(o.name.startswith("Icosphere") for
 live.adopt_dragged()
 ok("the dragged traveller is now a LiveLink traveller", bool(t.get("harmonious_traveller")))
 ok("its name comes from the file", "Zapper" in str(t.get("harmonious_traveller")))
-ok("no bone wears a sphere", not any(pb.custom_shape for pb in t.pose.bones))
+ok("no bone wears a sphere", not any(pb.custom_shape and not pb.custom_shape.name.startswith(live.STICK_SHAPE) for pb in t.pose.bones))
+# the bones are drawn joint to joint (add-on 1.42.1: the importer's sticks ran sideways, a right leg's across to the left)
+ok("the bones are drawn as sticks from joint to joint", live.has_straight_sticks(t))
+for pb in t.pose.bones:   # as a traveller in a file saved with an earlier add-on
+    pb.custom_shape = None
+live._STRAIGHT_SEEN.clear()
+live.straighten_old()
+ok("a traveller set up by an earlier add-on gets them too", live.has_straight_sticks(t))
 ok("bones are plain sticks", t.data.display_type == "STICK")
 ok("Keep the body's proportions is on (joints turn, they don't stretch)", all(t.pose.bones["spine_01"].lock_location) and all(t.pose.bones["spine_01"].lock_scale))
 ok("the travellers list has it", t in live.travellers())
