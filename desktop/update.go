@@ -19,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -72,16 +73,21 @@ func (progressWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func updateURL() string {
+// releaseVersionURL: the newest release's own copy of version.json (a release asset since 2026-12-08). The raw
+// GitHub copy (defaultUpdateURL) can be served old for a long while by GitHub's file servers, which ignore a
+// cache-busting query (owner 2026-12-08: an hour after two releases his DryDock still said it was up to date).
+const releaseVersionURL = "https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/version.json"
+
+// updateURLs: where to read version.json, newest answer wins. HSE_UPDATE_URL (tests) replaces both.
+func updateURLs() []string {
 	if u := os.Getenv("HSE_UPDATE_URL"); u != "" {
-		return u
+		return []string{u}
 	}
-	return defaultUpdateURL
+	return []string{releaseVersionURL, defaultUpdateURL}
 }
 
-func latestRelease() (*releaseInfo, error) {
-	c := &http.Client{Timeout: 10 * time.Second}
-	res, err := c.Get(updateURL())
+func fetchRelease(c *http.Client, u string) (*releaseInfo, error) {
+	res, err := c.Get(u)
 	if err != nil {
 		return nil, err
 	}
@@ -99,16 +105,43 @@ func latestRelease() (*releaseInfo, error) {
 	return &r, nil
 }
 
+func latestRelease() (*releaseInfo, error) { return latestReleaseFrom(updateURLs()) }
+
+// latestReleaseFrom asks every address and keeps the newest version any of them gives
+func latestReleaseFrom(urls []string) (*releaseInfo, error) {
+	c := &http.Client{Timeout: 10 * time.Second}
+	var best *releaseInfo
+	var firstErr error
+	for _, u := range urls {
+		r, err := fetchRelease(c, u)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		if best == nil || newerVersion(r.Version, best.Version) {
+			best = r
+		}
+	}
+	if best == nil {
+		return nil, firstErr
+	}
+	return best, nil
+}
+
 // versions are dates with dots (2026.10.30.1215): compare them number by number
 func newerVersion(a, b string) bool {
 	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
 	for i := 0; i < len(pa) || i < len(pb); i++ {
+		// strconv, not fmt.Sscan: Sscan reads "08" as a broken octal number and gave 0, so on the 8th and 9th of a month
+		// (and at times like 0858) a newer build looked older and nobody was offered it (owner 2026-12-08)
 		var x, y int
 		if i < len(pa) {
-			fmt.Sscan(pa[i], &x)
+			x, _ = strconv.Atoi(pa[i])
 		}
 		if i < len(pb) {
-			fmt.Sscan(pb[i], &y)
+			y, _ = strconv.Atoi(pb[i])
 		}
 		if x != y {
 			return x > y
