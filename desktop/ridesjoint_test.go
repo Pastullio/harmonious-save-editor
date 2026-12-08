@@ -16,6 +16,11 @@ func TestRidesJoint(t *testing.T) {
 	joint := transformOf([9]float32{0, 0, 0, 1, 1, 1, 6, 0, 0}) // the wing's turbine joint, 6 m out
 	m := joint
 
+	// the Iron Vulture's turbine disc: no skin run, so it follows its joint whatever its vertices look like
+	disc := &sceneNode{Attrs: map[string]string{"FIRSTSKINMAT": "0", "LASTSKINMAT": "0"}}
+	if !ridesJoint(disc, cube(6, 0, 0), m, bind, joint) {
+		t.Error("a mesh with no skin matrices should always follow its joints")
+	}
 	rigid := &sceneNode{Attrs: map[string]string{}}
 	if !ridesJoint(rigid, cube(0, 0, 0), m, bind, joint) {
 		t.Error("a rigid turbine modelled round its joint should ride the joint")
