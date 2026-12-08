@@ -473,7 +473,7 @@ def draw_logo(context, layout):
 
 class HARMONIOUS_PT_live(bpy.types.Panel):
     bl_label = "LiveLink"
-    bl_idname = "HARMONIOUS_PT_live"
+    bl_idname = "HARMONIOUS_PT_ll_live"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "LiveLink"
@@ -3542,7 +3542,7 @@ def draw_who(layout, arm):
 
 class HARMONIOUS_PT_mode(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Pose Mode"
-    bl_idname = "HARMONIOUS_PT_mode"
+    bl_idname = "HARMONIOUS_PT_ll_mode"
     bl_order = 4
     header_icon = ("s_mode", "POSE_HLT")
 
@@ -3563,7 +3563,7 @@ class HARMONIOUS_PT_mode(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_poses(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Pose"
-    bl_idname = "HARMONIOUS_PT_poses"
+    bl_idname = "HARMONIOUS_PT_ll_poses"
     bl_order = 5
     header_icon = ("s_pose", "ARMATURE_DATA")
 
@@ -3606,7 +3606,7 @@ class HARMONIOUS_PT_poses(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_parts(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Body parts"
-    bl_idname = "HARMONIOUS_PT_parts"
+    bl_idname = "HARMONIOUS_PT_ll_parts"
     bl_order = 6
     bl_options = {"DEFAULT_CLOSED"}
     header_icon = ("s_parts", "BONE_DATA")
@@ -3637,7 +3637,7 @@ class HARMONIOUS_PT_parts(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_tool(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Multi-tool"
-    bl_idname = "HARMONIOUS_PT_tool"
+    bl_idname = "HARMONIOUS_PT_ll_tool"
     bl_order = 7
     header_icon = ("s_tool", "TOOL_SETTINGS")
 
@@ -4301,8 +4301,8 @@ class HARMONIOUS_OT_backdrop(bpy.types.Operator):
         return {"FINISHED"}
 
 
-SHARE_TIP = ("Light your traveller here, frame it with the camera, then go to Export: both go to the editor's Traveller "
-             "page, the 3D pose to turn there, the picture as you framed it.")
+SHARE_TIP = ("Light your traveller here, frame it in Camera view, then go to Export: the picture and the 3D pose both go "
+             "to DryDock's Holograms page.")
 
 
 class HARMONIOUS_OT_tip(bpy.types.Operator):
@@ -4439,7 +4439,7 @@ class HARMONIOUS_PT_import(LiveLinkPanel, bpy.types.Panel):
     """Everything that comes in from DryDock (add-on 2.0.0, owner 2026-12-08): travellers, the build this file sends
     to your save, and backdrops (ships and .blends brought in as scenery)."""
     bl_label = "Import"
-    bl_idname = "HARMONIOUS_PT_import"
+    bl_idname = "HARMONIOUS_PT_ll_import"
     bl_order = 3
     header_icon = ("s_import", "IMPORT")
 
@@ -4519,7 +4519,7 @@ class HARMONIOUS_PT_import(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_light(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Lighting"
-    bl_idname = "HARMONIOUS_PT_light"
+    bl_idname = "HARMONIOUS_PT_ll_light"
     bl_order = 8
     header_icon = ("s_light", "LIGHT_AREA")
 
@@ -4556,7 +4556,7 @@ class HARMONIOUS_PT_light(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_camera(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Camera view"
-    bl_idname = "HARMONIOUS_PT_camera"
+    bl_idname = "HARMONIOUS_PT_ll_camera"
     bl_order = 9
     header_icon = ("s_camera", "VIEW_CAMERA")
 
@@ -5172,18 +5172,18 @@ class HARMONIOUS_OT_print(bpy.types.Operator):
 
 
 PICTURE_STEPS = (
-    "Pose your traveller: pick a pose in Poses, or click parts of the body in Pose Mode and turn them (R).",
-    "Optional: put a corvette, base or any prop behind them: Lighting & Rendering, Backdrop, Choose a .blend file.",
-    "Pick a lighting in Lighting & Rendering.",
-    "Press Traveller camera, then See what the camera sees, and move the view to frame the picture.",
-    "Rendering: Best for the finished picture (slower), Quick to check.",
+    "Pose your traveller: pick a pose in Pose, or go to Pose Mode, click parts of the body and turn them (R).",
+    "Optional: put a ship, corvette or any .blend behind them: Import, Backdrops.",
+    "Pick a lighting in Lighting.",
+    "In Camera view, press Traveller camera, then See what the camera sees, and move the view to frame the picture.",
+    "Quality (here in Export): Best for the finished picture (slower), Quick to check.",
     "Press Render a picture. It's saved to the Exports folder and shows on DryDock's Holograms page, ready for a background, glyphs and text.",
 )
 
 
 class HARMONIOUS_PT_export(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Export"
-    bl_idname = "HARMONIOUS_PT_export"
+    bl_idname = "HARMONIOUS_PT_ll_export"
     bl_order = 1
     header_icon = ("s_export", "EXPORT")
 
@@ -5219,7 +5219,7 @@ class HARMONIOUS_PT_print(LiveLinkPanel, bpy.types.Panel):
     """3D printing in its own panel, in neon green (owner 2026-11-13): it works without a traveller, so a corvette's
     or base's own .blend can be printed too."""
     bl_label = "3D print"
-    bl_idname = "HARMONIOUS_PT_print"
+    bl_idname = "HARMONIOUS_PT_ll_print"
     bl_order = 10
     header_icon = ("print", "MOD_SOLIDIFY")
 
@@ -5290,7 +5290,7 @@ class HARMONIOUS_PT_print(LiveLinkPanel, bpy.types.Panel):
         if find_traveller() is not None and not backdrops():
             hint = layout.column(align=True)
             hint.scale_y = 0.8
-            for line in wrap("To print a corvette beside your traveller, add it as a backdrop (Lighting & Rendering).", 40):
+            for line in wrap("To print a corvette beside your traveller, add it as a backdrop (Import, Backdrops).", 40):
                 hint.label(text=line)
         tip = layout.column(align=True)
         tip.scale_y = 0.8
@@ -5300,7 +5300,7 @@ class HARMONIOUS_PT_print(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_support(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Support the creator"
-    bl_idname = "HARMONIOUS_PT_support"
+    bl_idname = "HARMONIOUS_PT_ll_support"
     bl_order = 2
     header_icon = "FUND"
     bl_options = {"DEFAULT_CLOSED"}  # one line until opened (owner, 2026-11-06: open was too in-your-face)
@@ -5356,7 +5356,26 @@ CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_send,
            HARMONIOUS_PT_parts, HARMONIOUS_PT_tool, HARMONIOUS_PT_light, HARMONIOUS_PT_camera, HARMONIOUS_PT_print, HARMONIOUS_OT_print_pick)
 
 
+# Panels of earlier versions (ids before 1.43.0). Installing over an add-on that is running leaves its old panels in
+# Blender until it restarts (owner 2026-12-08: the old Builds, Your traveller and Lighting & Rendering showed beside the
+# new ones), so register takes them out first.
+OLD_PANELS = ("HARMONIOUS_PT_live", "HARMONIOUS_PT_build", "HARMONIOUS_PT_traveller", "HARMONIOUS_PT_poses", "HARMONIOUS_PT_parts",
+              "HARMONIOUS_PT_tool", "HARMONIOUS_PT_share", "HARMONIOUS_PT_export", "HARMONIOUS_PT_print", "HARMONIOUS_PT_support",
+              "HARMONIOUS_PT_mode", "HARMONIOUS_PT_import", "HARMONIOUS_PT_light", "HARMONIOUS_PT_camera")
+
+
+def drop_old_panels():
+    for name in OLD_PANELS:
+        cls = getattr(bpy.types, name, None)
+        if cls is not None and cls not in CLASSES:
+            try:
+                bpy.utils.unregister_class(cls)
+            except RuntimeError:
+                pass
+
+
 def register():
+    drop_old_panels()
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.Scene.harmonious_live_on = bpy.props.BoolProperty(
