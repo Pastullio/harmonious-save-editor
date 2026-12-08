@@ -1158,6 +1158,9 @@ def apply_natural(arm):
     W3i = arm.matrix_world.inverted().to_3x3()
     hinges = finger_hinges(arm) if on else {}
     limits = joint_limits(arm) if on else {}
+    # with Move hands and feet on, the IK carries the limbs (its own limits) and the wrist/ankle copies the handle's
+    # turn; a joint it leaves past its range stays free after (FREE_JOINT). Keeping the wrist's range on after the
+    # copy didn't work: Blender reads the copied turn as other Euler angles and clamped wrists that were in range.
     reach_bones = {n for limb in reach_limbs(arm) for n in limb[:3]} if reach_on(arm) else set()
     for pb in arm.pose.bones:
         c = pb.constraints.get(NATURAL)
@@ -1170,7 +1173,7 @@ def apply_natural(arm):
                 c = pb.constraints.new("LIMIT_ROTATION")
                 c.name = NATURAL
             c.owner_space = "LOCAL"
-            c.mute = pb.name in reach_bones
+            c.mute = pb.name in reach_bones or bool(pb.get(FREE_JOINT))
             if hasattr(c, "euler_order"):
                 c.euler_order = "XYZ"
             if hasattr(c, "use_legacy_behavior"):
@@ -1476,6 +1479,16 @@ def show_bone(arm, name, extend=False):
 REACH = (("r", "arm", "Shoulder", "Elbow", "Wrist", "hand", "elbow"), ("l", "arm", "Shoulder", "Elbow", "Wrist", "hand", "elbow"),
          ("r", "leg", "Hip", "Knee", "Ankle", "foot", "knee"), ("l", "leg", "Hip", "Knee", "Ankle", "foot", "knee"))
 REACH_IK, REACH_ROT = "Harmonious reach", "Harmonious reach turn"
+# A joint that Move hands and feet left outside its natural range (the IK's limits are measured another way than the
+# joint ranges, so a bend the IK allowed can be past them) keeps its range off until the next pose or Reset pose,
+# so switching the handles off never moves the traveller (a player 2026-12-08: "the body part jumps slightly").
+FREE_JOINT = "harmonious_free"
+
+
+def clear_free_joints(arm):
+    for pb in arm.pose.bones:
+        if FREE_JOINT in pb:
+            del pb[FREE_JOINT]
 
 
 def reach_limbs(arm):
@@ -1527,10 +1540,14 @@ def set_reach(arm, on):
         # bake: remember how every joint looks, drop the IK, put the look back into the joints
         order = [n for up, mid, end, _h, _g in limbs for n in (up, mid, end)]
         keep = {n: arm.pose.bones[n].matrix.copy() for n in order}
-        for n in order:
-            pb = arm.pose.bones[n]
-            for c in [c for c in pb.constraints if c.name in (REACH_IK, REACH_ROT)]:
-                pb.constraints.remove(c)
+        # every reach constraint goes first, the IK on the forearm's/shin's tip bone too: with it still steering, the
+        # joints were put back against the IK's arm, and once the tip bone was deleted the hand jumped (5 mm, 8°)
+        # (add-on 1.43.0, a player 2026-12-08: "the body part jumps slightly to a new position")
+        helpers = {n for *_x, handle, guide in limbs for n in (handle, guide, handle + " tip")}
+        for pb in arm.pose.bones:
+            if pb.name in order or pb.name in helpers:
+                for c in [c for c in pb.constraints if c.name in (REACH_IK, REACH_ROT)]:
+                    pb.constraints.remove(c)
         bpy.context.view_layer.update()
         for n in order:
             pb = arm.pose.bones[n]
@@ -1544,6 +1561,16 @@ def set_reach(arm, on):
                     arm.data.edit_bones.remove(eb)
         bpy.ops.object.mode_set(mode="POSE" if mode == "POSE" else "OBJECT")
         apply_natural(arm)
+        bpy.context.view_layer.update()
+        for n in order:   # parents first: a joint the ranges would move stays as it is
+            pb = arm.pose.bones[n]
+            now, was = pb.matrix, keep[n]
+            if (now.translation - was.translation).length > 1e-4 or now.to_quaternion().rotation_difference(was.to_quaternion()).angle > 1e-3:
+                c = pb.constraints.get(NATURAL)
+                if c is not None:
+                    c.mute = True
+                    pb[FREE_JOINT] = 1
+                _set_visual(arm, pb, was)
         return
     look = {n: arm.pose.bones[n].matrix.copy() for up, mid, end, _h, _g in limbs for n in (up, mid, end)}
     bpy.ops.object.mode_set(mode="EDIT")
@@ -2477,6 +2504,7 @@ def clear_pose(arm):
         clear_pose(arm)
         set_reach(arm, True)
         return
+    clear_free_joints(arm)   # their ranges come back with the next apply_natural (Reset pose, a pose)
     for pb in arm.pose.bones:
         pb.location = (0, 0, 0)
         pb.rotation_quaternion = (1, 0, 0, 0)
@@ -2806,6 +2834,7 @@ def _pose_traveller(context, key):
     arm = find_traveller()
     if arm is None:
         return "Import your traveller first"
+    clear_free_joints(arm)
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"
     natural_mute(arm, True)
@@ -2946,6 +2975,7 @@ class HARMONIOUS_OT_pose_reset(bpy.types.Operator):
     def execute(self, context):
         arm = find_traveller()
         clear_pose(arm)
+        apply_natural(arm)   # joints Move hands and feet left free get their ranges back
         remember_pose(arm, None)
         for side in ("l", "r"):
             context.scene["harmonious_curl_" + side] = 0.0
