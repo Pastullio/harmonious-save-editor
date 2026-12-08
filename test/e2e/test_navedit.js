@@ -13,7 +13,7 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   const open = async () => { await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)'); };
   const groups = () => p.$$eval('#nav .nav-group', (gs) => gs.map((g) => [...g.querySelectorAll('button')].map((x) => x.dataset.s).join(',')));
-  await p.goto(url); await open();
+  await p.goto(url); await p.evaluate(() => localStorage.setItem('hse-find-asked', '1'));   /* the Dock Yard's first-visit question (test_find_old.js) */ await open();
   const before = await groups();
   ok('the usual sidebar to begin with', before[0] === 'overview,shipwright,livelink,coords,library' && before.length === 5);
   await p.click('#navEditBtn'); await p.waitForSelector('#nav.nav-editing');

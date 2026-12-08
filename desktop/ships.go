@@ -27,7 +27,7 @@ import (
 	"time"
 )
 
-var shipExts = map[string]bool{".json": true, ".txt": true, ".nmsship": true, ".so": true}
+var shipExts = map[string]bool{".json": true, ".txt": true, ".nmsship": true, ".so": true, ".sh0": true}
 
 const maxShipFiles = 10000
 

@@ -14,7 +14,7 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   const url = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 1000 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(url); await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)');
+  await p.goto(url); await p.evaluate(() => localStorage.setItem('hse-find-asked', '1'));   /* the Dock Yard's first-visit question (test_find_old.js) */ await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)');
   await p.waitForTimeout(2500);   // the Garage copies the save's ships when it opens
   // a "render" on disk for every corvette in the Garage (any PNG named by the build's hash will do)
   const keys = await p.evaluate(async () => {

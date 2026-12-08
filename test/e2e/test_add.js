@@ -12,7 +12,7 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   const url = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 1000 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-  const open = async () => { await p.goto(url); await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)'); await p.waitForTimeout(600); };
+  const open = async () => { await p.goto(url); await p.evaluate(() => localStorage.setItem('hse-find-asked', '1'));   /* the Dock Yard's first-visit question (test_find_old.js) */ await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)'); await p.waitForTimeout(600); };
   await open();
   const confirm = async () => { await p.waitForSelector('#dlg[open]'); await p.click('#dlgActs .btn.primary'); await p.waitForTimeout(250); };
   const shipsNow = () => p.evaluate(() => g(ps(), 'ShipOwnership').map((s) => str(g(s, 'Name'))));
