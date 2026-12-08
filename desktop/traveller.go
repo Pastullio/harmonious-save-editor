@@ -389,7 +389,12 @@ func handleLiveShipRef(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
-	writeJSON(w, map[string]any{"ref": t, "colours": cols})
+	var look *travLook
+	if len(t.Look) > 0 {
+		look = parseLook(string(t.Look))
+	}
+	pal, sw := shipSwatches(look)
+	writeJSON(w, map[string]any{"ref": t, "colours": cols, "palette": pal, "swatches": sw})
 }
 
 // POST /api/live/starship/paint {ref} -> the ship as a .glb painted in ref.look's colours (the add-on takes the textures)

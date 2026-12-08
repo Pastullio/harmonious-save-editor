@@ -17,6 +17,7 @@ var knownLayouts = []struct {
 	{"metadata/reality/tables/nms_reality_gctechnologytable.mbin", 0x9373B1DC2FEEE859, nil, "technology names and where it fits"},
 	{"metadata/reality/tables/nms_reality_gcproceduraltechnologytable.mbin", 0x63A7DEF7997212ED, nil, "upgrade names"},
 	{"language/nms_loc1_english.mbin", 0xDE95E805E17A7B69, nil, "every name (the game's English text)"},
+	{colourPalettesFile, colourPalettesGUID, nil, "the game's colour swatches for ships"},
 	{"metadata/reality/tables/nms_dialog_gcalienspeechtable.mbin", 0x29A23A2F80FBE6D8, nil, "words on the Knowledge page"},
 	{"metadata/reality/tables/frigatetraittable.mbin", 0x59E8152F3D9078A8, nil, "frigate traits"},
 	{"metadata/reality/tables/settlementperkstable.mbin", 0x34625E03A674E543, nil, "settlement perks"},

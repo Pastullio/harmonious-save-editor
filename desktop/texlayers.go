@@ -93,7 +93,8 @@ type travLook struct {
 		Alt     string     `json:"a"`
 		Colour  [4]float64 `json:"c"`
 	} `json:"c"`
-	Options [][2]string `json:"t"` // [option group ID, option name], without ^
+	Options [][2]string `json:"t"`             // [option group ID, option name], without ^
+	Pal     string      `json:"pal,omitempty"` // a ship's PaletteID (which colour set its swatches come from)
 }
 
 func parseLook(s string) *travLook {

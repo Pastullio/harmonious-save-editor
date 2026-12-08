@@ -73,7 +73,9 @@ class H(http.server.BaseHTTPRequestHandler):
             self.wfile.write(json.dumps({"ref": {"name": "Sentinel Interceptor", "scene": "models/common/spacecraft/s.scene.mbin", "seed": "0x1",
                                                  "picks": {}, "look": {"c": [{"p": "Rock", "a": "Primary", "c": [0.5, 0.5, 0.5, 1]}], "t": []}},
                                          "colours": [{"p": "Paint", "a": "Primary", "name": "Paint", "rgb": [1, 0, 0]},
-                                                     {"p": "Rock", "a": "Primary", "name": "Metal", "rgb": [0.5, 0.5, 0.5]}]}).encode())
+                                                     {"p": "Rock", "a": "Primary", "name": "Metal", "rgb": [0.5, 0.5, 0.5]}],
+                                         "palette": "SHIP", "swatches": [{"name": "Red", "rgb": [1, 0, 0]}, {"name": "Blue", "rgb": [0, 0, 1]},
+                                                                         {"name": "Grey", "rgb": [0.5, 0.5, 0.5]}]}).encode())
             return
         if self.path.startswith("/api/live/starship"):
             q = dict(x.split("=") for x in self.path.split("?")[1].split("&"))
@@ -214,6 +216,26 @@ except Exception:
     traceback.print_exc()
 ok("the Backdrop box shows the colours under the ship", "Colours" in lines and "Put back its own colours" in lines)
 ok("the colour box can send them to DryDock", "Send colours to DryDock (for the game)" in lines)
+# Only the game's own colours (owner 2026-12-08: the game showed Blender's free colours as its nearest swatch)
+ok("the backdrop keeps the game's swatches DryDock sent", [x["name"] for x in live.ship_swatches(holder)] == ["Red", "Blue", "Grey"])
+ok("the colour box offers the swatches, not a colour wheel", lines.count("harmonious.ship_swatch") == 3 * len(scene.harmonious_ship_colours)
+   and "prop" not in lines and "Only the game's own colours" in lines)
+n0 = len(PAINTED)
+r6 = bpy.ops.harmonious.ship_swatch(i=0, k=1)
+for _ in range(100):
+    if live.paint_timer() is None:
+        break
+    time.sleep(0.1)
+ok("a swatch paints that colour and repaints the ship", r6 == {"FINISHED"} and json.loads(holder[live.SHIP_COLS])[0]["rgb"] == [0.0, 0.0, 1.0]
+   and len(PAINTED) == n0 + 1 and pixel(holder) == (0, 0, 1))
+ok("a swatch outside the list does nothing", bpy.ops.harmonious.ship_swatch(i=0, k=9) == {"CANCELLED"})
+png = live._png([0.2, 0.4, 0.6], 8)
+ok("swatch pictures are real PNGs", png.startswith(b"\x89PNG") and b"IEND" in png)
+ok("nearest swatch", live.nearest_swatch([0.9, 0.1, 0.1], live.ship_swatches(holder))[0] == 0)
+holder[live.SHIP_SW] = "[]"
+lines = []
+live.HARMONIOUS_PT_scene.draw(type("Pnl", (), {"layout": Lay(lines)})(), bpy.context)
+ok("without swatches (an older DryDock) the colour wheel stays", "prop" in lines and "harmonious.ship_swatch" not in lines)
 
 print("ALL PASS" if not fails else "FAILED: " + "; ".join(fails), flush=True)
 os._exit(1 if fails else 0)   # the add-on's link thread would keep Python running

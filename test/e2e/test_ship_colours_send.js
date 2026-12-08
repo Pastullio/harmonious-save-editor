@@ -35,10 +35,14 @@ const [FX, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => {
       const s = list[i]; return { i, scene: str(g(s, 'Resource', 'Filename')), seed: str((seedOf(s) || [])[1]), name: str(g(s, 'Name')), hasLegacy: Array.isArray(legacy) };
     });
     console.log('     ship', JSON.stringify(ship));
+    // the game's ship colours (the app reads them from customisationcolourpalettes.mbin; this save has no game files)
+    await p.evaluate(() => { PALS.p = { SHIP: [{ name: 'Red', rgb: [0.87, 0.404, 0.404] }, { name: 'Green', rgb: [0.439216, 0.666667, 0.454902] }, { name: 'Dark red', rgb: [0.503, 0.225, 0.225] }, { name: 'White', rgb: [1, 1, 1] }],
+      SHIP_METALLIC: [{ name: 'Red', rgb: [0.717, 0.539, 0.539] }, { name: 'Green', rgb: [0.482, 0.645, 0.493] }] }; });
     ok('without the live token the colours are refused', (await post({ ref: { scene: ship.scene }, colours: [{ p: 'Paint', a: 'Primary', rgb: [0, 1, 0] }] }, 'wrong')).status !== 200);
     const r = await post({ ref: { name: ship.name, scene: ship.scene, seed: ship.seed }, colours: [{ p: 'Paint', a: 'Primary', rgb: [0.1, 0.8, 0.2] }, { p: 'Undercoat', a: 'Alternative4', rgb: [0.9, 0.1, 0.1] }] });
     ok('Blender can send colours', r.status === 200 && JSON.parse(r.body).ok);
     await p.waitForFunction(() => document.querySelector('#dlg').open && /Colours from Blender/.test(document.querySelector('#dlgTitle').textContent), null, { timeout: 10000 });
+    ok('the dialog says they are the game\'s own colours', /game's own ship swatches/.test(await p.textContent('#dlgBody')));
     ok('DryDock asks which ship gets them, offering the same ship', await p.$eval('#scSlot', (s, i) => s.value === String(i), ship.i) && (await p.$$('.sc-sw')).length === 2);
     await p.click('#dlgActs button:has-text("Use these colours")');
     await p.waitForFunction(() => !document.querySelector('#dlg').open);
@@ -49,7 +53,7 @@ const [FX, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => {
       return { n: cols.length, paint: find('Paint', 'Primary'), under: find('Undercoat', 'Alternative4'), legacy: Array.isArray(legacy) ? legacy[i] : null, dirty: S.dirty };
     }, ship.i);
     console.log('     after', JSON.stringify(after));
-    ok('the slot gets the full colour list with the new colours', after.n >= 300 && after.paint && Math.abs(after.paint[1] - 0.8) < 1e-6 && after.under && Math.abs(after.under[0] - 0.9) < 1e-6);
+    ok('the slot gets the full colour list with the new colours, as the game\'s own swatches (green and red)', after.n >= 300 && after.paint && Math.abs(after.paint[1] - 0.666667) < 1e-4 && after.under && Math.abs(after.under[0] - 0.87) < 1e-4);
     ok('"use old colours" is off for that ship', !ship.hasLegacy || after.legacy === false);
     ok('nothing is written until Save to game', !!after.dirty);
     // handed over once only
@@ -59,6 +63,12 @@ const [FX, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => {
     await post({ ref: { name: 'Iron Vulture', scene: 'MODELS/COMMON/SPACECRAFT/DROPSHIPS/DROPSHIP_PROC.SCENE.MBIN', seed: '0x1' }, colours: [{ p: 'Paint', a: 'Primary', rgb: [0, 0, 1] }] });
     await p.waitForFunction(() => document.querySelector('#dlg').open, null, { timeout: 10000 });
     ok('a ship not in the save says to load it in first', /isn't in this save/.test(await p.textContent('#dlgBody')));
+    // a ship on the metallic set takes its swatches
+    const metal = await p.evaluate((i) => { const cc = g(ps(), 'CharacterCustomisationData'), cd = g(cc[shipCcdIndex(i)], 'CustomData'); set(cd, 'PaletteID', '^SHIP_METALLIC');
+      applyShipColours(i, [['Paint', 'Primary', [0.1, 0.8, 0.2]]], swatchesFor(PALS.p, slotPaletteID(i)));
+      const x = g(cd, 'Colours').find((c) => str(g(c, 'Palette', 'Palette')).replace(/^\^/, '') === 'Paint' && str(g(c, 'Palette', 'ColourAlt')) === 'Primary'); return g(x, 'Colour').map(num); }, ship.i);
+    ok('a ship on the metallic colour set gets its metallic swatch', Math.abs(metal[0] - 0.482) < 1e-6);
+    ok('the ship\'s look says which colour set it uses', await p.evaluate((i) => shipLook(i).pal === 'SHIP_METALLIC', ship.i));
     ok('no page errors', !errs.length); if (errs.length) console.log(errs);
   } catch (e) { console.log(e); fails.push('crashed'); }
   await b.close(); proc.kill();

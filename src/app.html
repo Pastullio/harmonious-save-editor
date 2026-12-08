@@ -2275,7 +2275,9 @@ function travellerGroups() {
 // the save's colours and texture choices, for painting the model (owner, 2026-11-10): {c: [{p, a, c}], t: [[group, option]]}
 function travellerLook() { const cc = g(ps(), 'CharacterCustomisationData'); return lookOf(Array.isArray(cc) ? cc[0] : null); }
 // a ship's own colours, when it was painted in the game (its CharacterCustomisationData entry)
-function shipLook(i) { const cc = g(ps(), 'CharacterCustomisationData'); return Array.isArray(cc) ? lookOf(cc[shipCcdIndex(i)]) : null; }
+function shipLook(i) { const cc = g(ps(), 'CharacterCustomisationData'); return Array.isArray(cc) ? shipLookOf(cc[shipCcdIndex(i)]) : null; }
+// a ship's look also says which colour set its swatches come from (its PaletteID: ^ is the game's SHIP set)
+function shipLookOf(e) { const l = lookOf(e), cd = e && g(e, 'CustomData'), pal = cd ? str(g(cd, 'PaletteID')).replace(/^\^/, '') : ''; return l && pal ? { ...l, pal } : l; }
 function lookOf(e) {
   const cd = e && g(e, 'CustomData');
   if (!cd) return null;
@@ -6801,7 +6803,7 @@ async function dockShipRef(p, sum, key) {
   if (!scene || sum.type === 'Corvette') return null;
   const cd = p.ccd && g(p.ccd, 'CustomData');
   const built = shipKindOf(scene) && cd ? (g(cd, 'DescriptorGroups') || []).map((x) => str(x).replace(/^\^/, '').toUpperCase()).filter((x) => SHIP_GROUP.test(x)) : [];
-  return { name: sum.name, scene, seed: str((seedOf(p.ship) || [])[1]), picks: { ...(built.length ? { _groups: built.join(',') } : {}), ...(await partsOf(key)) }, look: p.ccd ? lookOf(p.ccd) : null };
+  return { name: sum.name, scene, seed: str((seedOf(p.ship) || [])[1]), picks: { ...(built.length ? { _groups: built.join(',') } : {}), ...(await partsOf(key)) }, look: p.ccd ? shipLookOf(p.ccd) : null };
 }
 // one ship ({name, scene, seed, picks, look}) into the open Blender scene as a backdrop: the Dock Yard's Send to
 // Blender and the ship builder's (add-on 1.40.0, which takes it at its next check-in)
@@ -8140,7 +8142,22 @@ function applyShipLook(slot, kind, st) {
 // colours picked in Blender written into a ship in the save (owner 2026-12-08): the slot's customisation entry gets
 // the full colour list (shape as applyShipLook), those colours changed, and "use old colours" off, or the game colours
 // the ship from its seed and ignores the list (as with staffs). cols: [[palette, alt, [r, g, b]]].
-function applyShipColours(slot, cols) {
+// The game's colour sets (customisationcolourpalettes.mbin, read by the app): a ship's colour picker in the game offers
+// only its set's swatches (SHIP, or SHIP_METALLIC by its PaletteID) and shows any other colour as the nearest one
+// (owner 2026-12-08: Blender's blue and red came out navy and orange), so ship colours are snapped to them.
+const PALS = { p: null, at: 0 };
+async function gamePalettes() {
+  if (!APP) return null;
+  if (PALS.p || Date.now() - PALS.at < 20000) return PALS.p;
+  PALS.at = Date.now();
+  try { const r = await api('/api/model/palettes'); if (r.ok) PALS.p = (await r.json()).palettes || null; } catch (_) {}
+  return PALS.p;
+}
+function swatchesFor(pals, id) { if (!pals) return []; const k = String(id || '').replace(/^\^/, '').toUpperCase() || 'SHIP'; return (pals[k] && pals[k].length ? pals[k] : pals.SHIP) || []; }
+function nearestSwatch(rgb, sw) { let best = null, bd = Infinity; for (const x of sw || []) { const d = x.rgb.reduce((t, v, i) => t + (v - (+rgb[i] || 0)) ** 2, 0); if (d < bd) { bd = d; best = x; } } return best; }
+const slotPaletteID = (slot) => { const cc = g(ps(), 'CharacterCustomisationData'), e = Array.isArray(cc) ? cc[shipCcdIndex(slot)] : null; return e instanceof Map ? str(g(e, 'CustomData', 'PaletteID')) : ''; };
+function applyShipColours(slot, cols, sw) {
+  if (sw && sw.length) cols = cols.map(([p, a, c]) => [p, a, (nearestSwatch(c, sw) || { rgb: c }).rgb]);
   const P = ps(), cc = g(P, 'CharacterCustomisationData'), e = Array.isArray(cc) ? cc[shipCcdIndex(slot)] : null, cd = e instanceof Map ? g(e, 'CustomData') : null;
   if (!(cd instanceof Map) || kOf(cd, 'Colours') == null) return 'This save has no customisation entry for that ship slot. Open a save made by a recent version of the game.';
   const full = (l) => Array.isArray(l) && l.length >= 300;
@@ -8176,13 +8193,17 @@ async function shipColoursDialog(sent) {
     return;
   }
   const same = (m) => str((seedOf(m.s) || [])[1]).toLowerCase() === seed;
+  // shown as the swatches the game will use (the ship's own colour set)
+  const pals = await gamePalettes(), sw = swatchesFor(pals, slotPaletteID(matches[0].i) || (ref.look && ref.look.pal));
+  const shown = sw.length ? cols.map(([p, a, c]) => { const n = nearestSwatch(c, sw); return [p, a, n.rgb, n.name]; }) : cols;
+  const swatchRow = shown.map(([p, a, c, nm]) => `<span class="sc-sw" title="${esc(p + ' ' + a + (nm ? ': ' + nm : ''))}" style="background:rgb(${c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)).join(',')})"></span>`).join('');
   const opts = matches.map((m) => `<option value="${m.i}">Slot ${m.i + 1}: ${esc(entityName(m.s, m.i, 'ship'))}${same(m) ? '' : ' (same model, another ship)'}</option>`).join('');
-  const go = await dialog('Colours from Blender', `<p>Blender sent ${plural(cols.length, 'colour')} for <b>${esc(name)}</b>.</p><div class="sc-row">${swatches}</div>
+  const go = await dialog('Colours from Blender', `<p>Blender sent ${plural(cols.length, 'colour')} for <b>${esc(name)}</b>.</p><div class="sc-row">${swatchRow}</div>${sw.length ? '<p class="dim small-print">Each is one of the game\'s own ship swatches (the game can\'t show others).</p>' : ''}
     <label class="field"><span>Put them on</span><select class="input" id="scSlot">${opts}</select></label>
     <p class="dim" style="margin-top:10px">They go into the ship's colours in your save, and its "use old colours" is switched off, which the game needs to show them (as with staffs). Nothing reaches the game until you press Save to game.</p>`,
     [['Not now', false, 'ghost'], ['Use these colours', true, 'primary']]);
   if (!go) return;
-  const slot = +$('#scSlot').value, err = applyShipColours(slot, cols);
+  const slot = +$('#scSlot').value, err = applyShipColours(slot, cols, swatchesFor(pals, slotPaletteID(slot)));
   if (err) { toast(err, true); return; }
   toast(`Colours put on slot ${slot + 1}. Press Save to game to keep them.`);
   if (S.section === 'ships') render();
@@ -8220,7 +8241,7 @@ function shipBuilder(host, start) {
   const part = (k) => (slots[k] ? slots[k].parts.find((p) => p.group === st.groups[k]) : null) || { name: st.groups[k] || '', names: [] };
   const namesWith = (k, p) => slots.flatMap((s, n) => (n === k ? p : part(n)).names || []).join('|');
   const tint = [150, 205, 235];
-  const look = () => ({ c: used.map((u) => ({ p: u.p, a: u.a, c: [...(st.cols.get(staffKey(u.p, u.a)) || u.avg), 1].map((x) => +(+x).toFixed(4)) })), t: kind.tex && st.finish ? [[kind.tex, st.finish]] : [] });
+  const look = () => ({ c: used.map((u) => ({ p: u.p, a: u.a, c: [...(st.cols.get(staffKey(u.p, u.a)) || u.avg), 1].map((x) => +(+x).toFixed(4)) })), t: kind.tex && st.finish ? [[kind.tex, st.finish]] : [], ...(SHIP_METALLIC.has(st.finish) ? { pal: 'SHIP_METALLIC' } : {}) });
   const lookQ = () => { const lk = look(); return lk.c.length || lk.t.length ? '&look=' + encodeURIComponent(JSON.stringify(lk)) : ''; };
   // each part's picture is the whole ship with that part on it, as a plain shape, drawn when its tile scrolls into view
   const drawThumb = async (c) => {
@@ -8250,12 +8271,28 @@ function shipBuilder(host, start) {
     if (!kind.finishes.length) { box.innerHTML = ''; return; }
     if (!kind.finishes.some(([f]) => f === st.finish)) st.finish = kind.finishes[0][0];
     box.innerHTML = `<h4 class="sb-h">Finish</h4><div class="seg shb-finish">${kind.finishes.map(([f, t]) => `<button type="button" data-finish="${f}" aria-pressed="${f === st.finish}">${t}</button>`).join('')}</div>`;
-    box.querySelectorAll('[data-finish]').forEach((b) => b.onclick = () => { st.finish = b.dataset.finish; box.querySelectorAll('[data-finish]').forEach((x) => x.setAttribute('aria-pressed', x === b)); paintSoon(); });
+    box.querySelectorAll('[data-finish]').forEach((b) => b.onclick = () => { const was = shipSw(); st.finish = b.dataset.finish; box.querySelectorAll('[data-finish]').forEach((x) => x.setAttribute('aria-pressed', x === b)); if (shipSw() !== was) drawCols(); paintSoon(); });
   };
   const setCol = (u, rgb) => { st.cols.set(staffKey(u.p, u.a), rgb); paintSoon(); };
+  // the game's own swatches for this ship (SHIP, or SHIP_METALLIC for the metallic finishes): the game shows any other
+  // colour as the nearest swatch, so with the game's files only these are offered (owner 2026-12-08)
+  let pals = null;
+  const shipSw = () => swatchesFor(pals, SHIP_METALLIC.has(st.finish) ? 'SHIP_METALLIC' : 'SHIP');
+  gamePalettes().then((p) => { if (p && alive) { pals = p; drawCols(); paintSoon(); } });
   const drawCols = () => {
     const box = $s('cols');
     if (!used.length) { box.innerHTML = `<p class="dim" data-keep>${ready ? 'These parts take no colours DryDock can read from the game files. The ship keeps its standard colours.' : 'Reading this ship\'s colours…'}</p>`; return; }
+    const sw = shipSw();
+    if (sw.length) {
+      for (const u of used) { const k = staffKey(u.p, u.a), n = nearestSwatch(st.cols.get(k) || u.avg || [.5, .5, .5], sw); if (n) st.cols.set(k, n.rgb); }
+      box.innerHTML = used.map((u, n) => { const cur = rgbHex(st.cols.get(staffKey(u.p, u.a))), on = sw.find((x) => rgbHex(x.rgb) === cur);
+        return `<div class="sb-crow" data-n="${n}"><span class="sb-cname">${esc(shipColourName(u))}</span><div class="sb-sw">${sw.map((x, k) => `<button type="button" class="sb-dot${x === on ? ' on' : ''}" data-k="${k}" style="--c:${rgbHex(x.rgb)}" title="${esc(x.name)}"></button>`).join('')}</div><span class="small-print sb-hex">${esc(on ? on.name : '')}</span></div>`; }).join('');
+      box.querySelectorAll('.sb-crow').forEach((row) => {
+        const u = used[+row.dataset.n];
+        row.querySelectorAll('.sb-dot').forEach((d) => d.onclick = () => { const x = sw[+d.dataset.k]; row.querySelectorAll('.sb-dot').forEach((e) => e.classList.toggle('on', e === d)); row.querySelector('.sb-hex').textContent = x.name; setCol(u, x.rgb); });
+      });
+      return;
+    }
     box.innerHTML = used.map((u, n) => { const cur = rgbHex(st.cols.get(staffKey(u.p, u.a)) || u.avg || [.5, .5, .5]);
       return `<div class="sb-crow" data-n="${n}"><span class="sb-cname">${esc(shipColourName(u))}</span><div class="sb-sw">${STAFF_SWATCHES.map((h) => `<button type="button" class="sb-dot${h === cur ? ' on' : ''}" data-hex="${h}" style="--c:${h}" title="${h}"></button>`).join('')}<label class="sb-plus${STAFF_SWATCHES.includes(cur) ? '' : ' on'}" style="--c:${cur}" title="Any colour"><input type="color" value="${cur}"><span>+</span></label></div><span class="mono small-print sb-hex">${cur}</span></div>`; }).join('');
     box.querySelectorAll('.sb-crow').forEach((row) => {
@@ -8301,7 +8338,7 @@ function shipBuilder(host, start) {
   // the ship as built here, exact parts and colours, into the open Blender scene (owner 2026-12-08: "build a ship using
   // existing parts … similar to how you can in DryDock"); nothing is added to the save
   const sb = $s('blender'); if (sb) sb.onclick = () => { if (!slots.length) return; sendShipToBlender({ name: `${kind.label}: ${part(0).name}`, scene: kind.scene, seed: '', picks: { _names: slots.flatMap((s, k) => part(k).names || []).join('|') }, look: look() }).catch((e) => toast('Couldn\'t send it: ' + e.message, true)); };
-  $s('randcol').onclick = () => { if (!used.length) { toast('These parts take no colours DryDock can read.', true); return; } for (const u of used) st.cols.set(staffKey(u.p, u.a), hexRgb(pickRandom(STAFF_SWATCHES))); drawCols(); paint(); };
+  $s('randcol').onclick = () => { if (!used.length) { toast('These parts take no colours DryDock can read.', true); return; } const sw = shipSw(); for (const u of used) st.cols.set(staffKey(u.p, u.a), sw.length ? pickRandom(sw).rgb : hexRgb(pickRandom(STAFF_SWATCHES))); drawCols(); paint(); };
   $s('slots').innerHTML = '<p class="dim" data-keep>Reading the parts…</p>'; drawCols(); refresh();
   return { state: () => (slots.length && st.groups.length === slots.length ? { groups: [...st.groups], cols: new Map(st.cols), used: used.map((u) => [u.p, u.a]), finish: st.finish } : null), kind: () => kind, names: () => slots.map((s, k) => part(k).name),
     stop: () => { alive = false; clearTimeout(timer); if (io) io.disconnect(); if (view) { view.stop(); if (view.model) GLTEX.free(view.model); } } };

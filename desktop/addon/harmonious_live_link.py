@@ -18,6 +18,8 @@ bl_info = {
 }
 
 import base64
+import struct
+import zlib
 import json
 import math
 import os
@@ -4102,6 +4104,7 @@ class HARMONIOUS_OT_add_starship(bpy.types.Operator):
             if info.get("colours"):
                 holder[SHIP_REF] = json.dumps(info["ref"])
                 holder[SHIP_COLS] = holder[SHIP_COLS0] = json.dumps(info["colours"])
+                holder[SHIP_SW] = json.dumps(info.get("swatches") or [])
         except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError):
             pass
         set_status("%s is in the scene (move it by its empty)" % holder.name)
@@ -4115,6 +4118,59 @@ class HARMONIOUS_OT_add_starship(bpy.types.Operator):
 # repaint the ship's layered textures in those colours (only the paint layers change, as in DryDock) and swaps the
 # new pictures into the ship's materials. The save is never touched.
 SHIP_REF, SHIP_COLS, SHIP_COLS0 = "harmonious_ship_ref", "harmonious_ship_colours", "harmonious_ship_colours0"
+# The game's own swatches for the ship (add-on 1.43.0, owner 2026-12-08: colours off the colour wheel came out as the
+# nearest swatch in the game, "can we change it so that you can ONLY choose the colors the game recognizes?"): DryDock
+# reads them from the game (customisationcolourpalettes.mbin: SHIP, or SHIP_METALLIC by the ship's PaletteID) and the
+# Colours box offers only those. An older DryDock sends none, and the colour wheel stays.
+SHIP_SW = "harmonious_ship_swatches"
+
+
+def ship_swatches(holder):
+    try:
+        sw = json.loads(holder.get(SHIP_SW) or "[]")
+        return [x for x in sw if isinstance(x, dict) and len(x.get("rgb") or []) >= 3]
+    except (ValueError, TypeError):
+        return []
+
+
+def nearest_swatch(rgb, sw):
+    """(index, distance) of the swatch nearest a colour"""
+    best, bd = -1, 9.0
+    for k, x in enumerate(sw):
+        d = sum((float(x["rgb"][q]) - float(rgb[q])) ** 2 for q in range(3))
+        if d < bd:
+            best, bd = k, d
+    return best, bd
+
+
+def _png(rgb, size=32):
+    """A small square PNG of one colour with a thin dark rim, for a swatch button."""
+    c = bytes(max(0, min(255, round(float(v) * 255))) for v in rgb[:3])
+    edge = bytes(max(0, x - 70) for x in c)
+    rows = b""
+    for y in range(size):
+        rows += b"\0" + b"".join((edge if x in (0, size - 1) or y in (0, size - 1) else c) for x in range(size))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def swatch_icon(rgb):
+    """A swatch's colour as an icon number (0 when previews can't be made)."""
+    try:
+        pv = previews()
+        key = "sw_%02x%02x%02x" % tuple(max(0, min(255, round(float(v) * 255))) for v in rgb[:3])
+        if key not in pv:
+            folder = os.path.join(tempfile.gettempdir(), "harmonious_livelink_swatches")
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, key + ".png")
+            if not os.path.exists(path):
+                with open(path, "wb") as f:
+                    f.write(_png(rgb))
+            pv.load(key, path, "IMAGE")
+        return pv[key].icon_id
+    except Exception:
+        return 0
 PAINT = {"due": 0.0, "ship": None, "busy": False, "result": None, "error": None, "loading": False, "note": "", "painted": None}
 
 
@@ -4371,8 +4427,38 @@ class HARMONIOUS_OT_ship_colours(bpy.types.Operator):
             PAINT["note"], PAINT["painted"] = "Sent to DryDock: pick the ship there", holder.name
             self.report({"INFO"}, "Sent to DryDock. Switch to it to choose which ship in your save gets them.")
             return {"FINISHED"}
+        if not holder.get(SHIP_SW):   # a backdrop added before the swatches: ask DryDock for them once
+            try:
+                info = json.loads(editor_call("/api/live/starship/ref", {"ref": json.loads(holder[SHIP_REF])}, timeout=60).decode("utf-8"))
+                holder[SHIP_SW] = json.dumps(info.get("swatches") or [])
+            except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError):
+                pass
         scene.harmonious_colour_ship = holder.name
         load_colours(context, holder)
+        return {"FINISHED"}
+
+
+class HARMONIOUS_OT_ship_swatch(bpy.types.Operator):
+    """Paint this part of the ship in one of the game's own colours"""
+    bl_idname = "harmonious.ship_swatch"
+    bl_label = "Ship colour"
+    bl_options = {"INTERNAL"}
+    i: bpy.props.IntProperty(options={"SKIP_SAVE"})
+    k: bpy.props.IntProperty(options={"SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, context, props):
+        holder = bpy.data.collections.get(context.scene.harmonious_colour_ship)
+        sw = ship_swatches(holder) if holder else []
+        return sw[props.k].get("name", "Colour") if 0 <= props.k < len(sw) else "A colour the game offers"
+
+    def execute(self, context):
+        scene = context.scene
+        holder = bpy.data.collections.get(scene.harmonious_colour_ship)
+        sw = ship_swatches(holder) if holder else []
+        if not (0 <= self.k < len(sw)) or not (0 <= self.i < len(scene.harmonious_ship_colours)):
+            return {"CANCELLED"}
+        scene.harmonious_ship_colours[self.i].colour = [float(v) for v in sw[self.k]["rgb"][:3]]   # repaints (colour_changed)
         return {"FINISHED"}
 
 
@@ -4698,10 +4784,24 @@ class HARMONIOUS_PT_scene(LiveLinkPanel, bpy.types.Panel):
                     elif PAINT.get("note") and PAINT.get("painted") == c.name:
                         cbox.label(text=PAINT["note"], icon="CHECKMARK" if PAINT["note"].startswith("Repainted") else "INFO")
                     cc = cbox.column(align=True)
-                    for x in scene.harmonious_ship_colours:
-                        r2 = cc.row(align=True)
-                        r2.label(text=x.label)
-                        r2.prop(x, "colour", text="")
+                    sw = ship_swatches(c)
+                    if sw:
+                        cbox.label(text="Only the game's own colours", icon="INFO")
+                    for i, x in enumerate(scene.harmonious_ship_colours):
+                        if not sw:
+                            r2 = cc.row(align=True)
+                            r2.label(text=x.label)
+                            r2.prop(x, "colour", text="")
+                            continue
+                        k, d = nearest_swatch(x.colour, sw)
+                        head = cc.row(align=True)
+                        head.label(text=x.label)
+                        head.label(text=(sw[k].get("name", "") if d < 0.0004 else "Now: not a game colour"), icon_value=swatch_icon(x.colour))
+                        grid = cc.grid_flow(row_major=True, columns=10, even_columns=True, even_rows=True, align=True)
+                        for n, s in enumerate(sw):
+                            op = grid.operator(HARMONIOUS_OT_ship_swatch.bl_idname, text="", icon_value=swatch_icon(s["rgb"]), depress=(n == k and d < 0.0004))
+                            op.i, op.k = i, n
+                        cc.separator()
                     rs = cbox.operator(HARMONIOUS_OT_ship_colours.bl_idname, text="Put back its own colours", icon="LOOP_BACK")
                     rs.name, rs.action = c.name, "RESET"
                     row = cbox.row()
@@ -5543,7 +5643,7 @@ def wrap(text, width=40):
 
 _KEYMAPS = []
 
-CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
+CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_ship_swatch, HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
            HARMONIOUS_OT_pose_save, HARMONIOUS_OT_poses_folder, HARMONIOUS_OT_hold_tool, HARMONIOUS_OT_drop_tool, HARMONIOUS_OT_send_pose, HARMONIOUS_OT_picture,
            HARMONIOUS_OT_body_part, HARMONIOUS_OT_body_parts_clear, HARMONIOUS_OT_pose_mode, HARMONIOUS_OT_tab, HARMONIOUS_OT_light, HARMONIOUS_OT_select_light, HARMONIOUS_OT_send_ship,
            HARMONIOUS_OT_tip, HARMONIOUS_OT_camera, HARMONIOUS_OT_add_blend, HARMONIOUS_OT_add_starship, HARMONIOUS_OT_backdrop, HARMONIOUS_OT_print, HARMONIOUS_OT_print_preview, HARMONIOUS_OT_camera_view, HARMONIOUS_OT_clean_view,
