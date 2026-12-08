@@ -1,5 +1,14 @@
 [
  {
+  "version": "2026.12.08.1702",
+  "date": "2026-12-08",
+  "notes": [
+   "Blender: starships in the backdrop list have a colour button. Change the paint, glow, trim and other colours and DryDock repaints the ship in Blender (your save isn't changed).",
+   "Save ship files for the developer now also takes the ships' animations.",
+   "Install the LiveLink add-on again (1.41.0) for the colours."
+  ]
+ },
+ {
   "version": "2026.12.08.1645",
   "date": "2026-12-08",
   "notes": [

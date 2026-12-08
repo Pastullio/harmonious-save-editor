@@ -133,6 +133,8 @@ func main() {
 	mux.HandleFunc("/api/live/starship", handleLiveStarship)
 	mux.HandleFunc("/api/live/dock", handleLiveDock)
 	mux.HandleFunc("/api/live/starship/send", handleLiveDock)
+	mux.HandleFunc("/api/live/starship/ref", handleLiveShipRef)
+	mux.HandleFunc("/api/live/starship/paint", handleLiveShipPaint)
 	mux.HandleFunc("/api/live/ship", handleLiveShip)
 	mux.HandleFunc("/api/exports/ships", handleExportShips)
 	mux.HandleFunc("/api/exports/prints", handleExportPrints)
@@ -261,7 +263,7 @@ func guard(addr string, next http.Handler) http.Handler {
 			return
 		}
 		// the Blender add-on has its own token (from live.json) and may only send builds, fetch the traveller and send a 3D pose
-		if (r.URL.Path == "/api/live/build" || (r.URL.Path == "/api/live/traveller" && r.Method == http.MethodGet) || ((r.URL.Path == "/api/live/pose" || r.URL.Path == "/api/live/ship") && r.Method == http.MethodPost) || ((r.URL.Path == "/api/live/tool" || r.URL.Path == "/api/live/starship") && r.Method == http.MethodGet)) && liveTokenOK(r) {
+		if (r.URL.Path == "/api/live/build" || (r.URL.Path == "/api/live/traveller" && r.Method == http.MethodGet) || ((r.URL.Path == "/api/live/pose" || r.URL.Path == "/api/live/ship") && r.Method == http.MethodPost) || ((r.URL.Path == "/api/live/tool" || r.URL.Path == "/api/live/starship") && r.Method == http.MethodGet) || r.URL.Path == "/api/live/starship/ref" || (r.URL.Path == "/api/live/starship/paint" && r.Method == http.MethodPost)) && liveTokenOK(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
