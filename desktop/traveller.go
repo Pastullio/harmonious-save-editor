@@ -404,6 +404,43 @@ func handleLiveShipPaint(w http.ResponseWriter, r *http.Request) {
 	sendShipGLB(w, body.Ref)
 }
 
+// Colours picked in Blender, for DryDock to write into the ship in the save (owner 2026-12-08: "if I added this to
+// DryDock, would it show in game?"). POST (the add-on, live token) {ref, colours: [{p, a, rgb}]} keeps them; GET (the
+// page) hands them over once, within ten minutes.
+var shipColoursSent struct {
+	sync.Mutex
+	id   int
+	at   time.Time
+	body json.RawMessage
+}
+
+func handleLiveShipColours(w http.ResponseWriter, r *http.Request) {
+	shipColoursSent.Lock()
+	defer shipColoursSent.Unlock()
+	if r.Method == http.MethodPost {
+		var body struct {
+			Ref     toolRef           `json:"ref"`
+			Colours []json.RawMessage `json:"colours"`
+		}
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		if err != nil || json.Unmarshal(raw, &body) != nil || body.Ref.Scene == "" || len(body.Colours) == 0 {
+			http.Error(w, "no ship or no colours", http.StatusBadRequest)
+			return
+		}
+		shipColoursSent.id++
+		shipColoursSent.at, shipColoursSent.body = time.Now(), raw
+		writeJSON(w, map[string]any{"ok": true, "id": shipColoursSent.id})
+		return
+	}
+	if shipColoursSent.body == nil || time.Since(shipColoursSent.at) > 10*time.Minute {
+		writeJSON(w, map[string]any{})
+		return
+	}
+	out := map[string]any{"id": shipColoursSent.id, "sent": json.RawMessage(shipColoursSent.body)}
+	shipColoursSent.body = nil
+	writeJSON(w, out)
+}
+
 type shipColour struct {
 	Palette string     `json:"p"`
 	Alt     string     `json:"a"`

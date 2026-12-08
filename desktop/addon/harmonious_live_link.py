@@ -4336,12 +4336,15 @@ class HARMONIOUS_OT_ship_colours(bpy.types.Operator):
     bl_description = "Change this starship's colours. DryDock repaints it (only in Blender: your save isn't changed)"
     bl_options = {"REGISTER", "UNDO"}
     name: bpy.props.StringProperty()
-    action: bpy.props.EnumProperty(items=(("OPEN", "Open", ""), ("CLOSE", "Close", ""), ("RESET", "Reset", "")), default="OPEN")
+    action: bpy.props.EnumProperty(items=(("OPEN", "Open", ""), ("CLOSE", "Close", ""), ("RESET", "Reset", ""), ("SEND", "Send", "")), default="OPEN")
 
     @classmethod
     def description(cls, context, props):
         if props.action == "RESET":
             return "Put back the colours it came in with"
+        if props.action == "SEND":
+            return ("Send these colours to DryDock: it asks which ship in your save gets them and switches off its old colours "
+                    "so the game shows them. Nothing reaches the game until you press Save to game in DryDock")
         return "Close the colours" if props.action == "CLOSE" else "Change this starship's colours (only in Blender: your save isn't changed)"
 
     def execute(self, context):
@@ -4355,6 +4358,19 @@ class HARMONIOUS_OT_ship_colours(bpy.types.Operator):
         if self.action == "RESET":
             holder[SHIP_COLS] = holder.get(SHIP_COLS0) or holder.get(SHIP_COLS)
             paint_soon(holder.name, 0)
+        if self.action == "SEND":   # owner 2026-12-08: the colours into the game, through DryDock
+            cols = [{"p": x["p"], "a": x["a"], "rgb": [round(float(v), 4) for v in x["rgb"][:3]]} for x in json.loads(holder.get(SHIP_COLS) or "[]")]
+            try:
+                editor_call("/api/live/starship/colours", {"ref": json.loads(holder[SHIP_REF]), "colours": cols}, timeout=10)
+            except urllib.error.HTTPError as error:
+                self.report({"ERROR"}, error.read().decode("utf-8", "replace").strip() or str(error))
+                return {"CANCELLED"}
+            except (urllib.error.URLError, OSError) as error:
+                self.report({"ERROR"}, "Couldn't reach Harmonious DryDock: %s" % error)
+                return {"CANCELLED"}
+            PAINT["note"], PAINT["painted"] = "Sent to DryDock: pick the ship there", holder.name
+            self.report({"INFO"}, "Sent to DryDock. Switch to it to choose which ship in your save gets them.")
+            return {"FINISHED"}
         scene.harmonious_colour_ship = holder.name
         load_colours(context, holder)
         return {"FINISHED"}
@@ -4676,7 +4692,7 @@ class HARMONIOUS_PT_scene(LiveLinkPanel, bpy.types.Panel):
                 rm.name, rm.action = c.name, "REMOVE"
                 if c.get(SHIP_REF) and scene.harmonious_colour_ship == c.name:
                     cbox = lst.box()
-                    cbox.label(text="Colours (only in Blender)", icon="COLOR")
+                    cbox.label(text="Colours", icon="COLOR")
                     if PAINT["busy"] or (PAINT["due"] and PAINT["ship"] == c.name):
                         cbox.label(text="Painting…", icon="TIME")
                     elif PAINT.get("note") and PAINT.get("painted") == c.name:
@@ -4688,6 +4704,11 @@ class HARMONIOUS_PT_scene(LiveLinkPanel, bpy.types.Panel):
                         r2.prop(x, "colour", text="")
                     rs = cbox.operator(HARMONIOUS_OT_ship_colours.bl_idname, text="Put back its own colours", icon="LOOP_BACK")
                     rs.name, rs.action = c.name, "RESET"
+                    row = cbox.row()
+                    row.scale_y = 1.2
+                    row.enabled = LINK["state"] != "none"
+                    sd = row.operator(HARMONIOUS_OT_ship_colours.bl_idname, text="Send colours to DryDock (for the game)", **ic("s_export", "EXPORT"))
+                    sd.name, sd.action = c.name, "SEND"
 
 
 class HARMONIOUS_PT_light(LiveLinkPanel, bpy.types.Panel):

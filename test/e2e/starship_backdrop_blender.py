@@ -212,7 +212,8 @@ try:
     live.HARMONIOUS_PT_scene.draw(type("Pnl", (), {"layout": Lay(lines)})(), bpy.context)   # the backdrop list is in Your scene (add-on 1.43.0)
 except Exception:
     traceback.print_exc()
-ok("the Backdrop box shows the colours under the ship", "Colours (only in Blender)" in lines and "Put back its own colours" in lines)
+ok("the Backdrop box shows the colours under the ship", "Colours" in lines and "Put back its own colours" in lines)
+ok("the colour box can send them to DryDock", "Send colours to DryDock (for the game)" in lines)
 
 print("ALL PASS" if not fails else "FAILED: " + "; ".join(fails), flush=True)
 os._exit(1 if fails else 0)   # the add-on's link thread would keep Python running
