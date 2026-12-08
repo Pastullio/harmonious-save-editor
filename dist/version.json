@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.08.1817",
+  "version": "2026.12.08.1851",
   "date": "2026-12-08",
-  "size": 15500288,
-  "sha256": "4886b7f6eddc9389243c3e0d95fc9d9a70cc406565fd836866ba3fb94a75ee90",
-  "notes": "Starships in Blender come in as separate parts (cockpit, hull, wings, engines, landing gear) hung on one handle: move the handle for the whole ship, or click a part to move it.\nFixed: starship and corvette backdrops could show twice in Blender.\nFixed: the haulers' landing gear sat crooked, and small trim pieces floated beside the ship.\nInstall the LiveLink add-on again (1.42.0), then take ships out of the backdrop list and add them again.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1817/HarmoniousSaveEditor.exe",
+  "size": 15512064,
+  "sha256": "124bb96b122851f00cbdca3baf836adcc79fd17424bc45b62b5335a62f1103fb",
+  "notes": "Blender: each part of a starship turns round its own pivot (a wing at its hinge, landing gear at its joint, other parts at their middle) instead of round the ship's centre. The Iron Vulture's wings are now a left and a right part. Take ships out of the backdrop list and add them again.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1851/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
