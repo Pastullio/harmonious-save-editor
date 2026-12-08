@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.08.1702",
+  "version": "2026.12.08.1712",
   "date": "2026-12-08",
-  "size": 15496704,
-  "sha256": "d6094890995f0f6cdc1f15172c945a26c3ed9e6820c2a01a814cc069cba162c4",
-  "notes": "Blender: starships in the backdrop list have a colour button. Change the paint, glow, trim and other colours and DryDock repaints the ship in Blender (your save isn't changed).\nSave ship files for the developer now also takes the ships' animations.\nInstall the LiveLink add-on again (1.41.0) for the colours.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1702/HarmoniousSaveEditor.exe",
+  "size": 15497216,
+  "sha256": "655c2b2cded2ddc7fdbdc11fc96316202541b976c87455fa26b396e67cca450e",
+  "notes": "Fixed: the Iron Vulture's turbines (and other parts that hang on a ship's moving joints) are in their rings now, not under the hull, in DryDock and in Blender.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1712/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

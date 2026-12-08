@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.08.1712",
+  "date": "2026-12-08",
+  "notes": [
+   "Fixed: the Iron Vulture's turbines (and other parts that hang on a ship's moving joints) are in their rings now, not under the hull, in DryDock and in Blender."
+  ]
+ },
+ {
   "version": "2026.12.08.1702",
   "date": "2026-12-08",
   "notes": [

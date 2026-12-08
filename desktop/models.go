@@ -534,14 +534,23 @@ func (o *meshOut) add(s *meshStream, m mat4) {
 	}
 }
 
-// ridesJoint: is a mesh under a joint rigid in the joint's own space rather than skinned in the model's?
-// Only a mesh without a run of skin matrices can be; then its vertices' middle decides: placed by the joint
-// it lands at the joint, placed as model space it lands somewhere else (checked with stand-in scenes in
-// TestRidesJoint; the freighters and exocraft the skinned rule was made for all carry skin data).
+// ridesJoint: is a mesh under a joint rigid, placed by the joints above it like any other node, rather than skinned
+// (its vertices already in the model's space)? A mesh with no run of skin matrices (LASTSKINMAT <= FIRSTSKINMAT)
+// can't be skinned, so the game places it by its nodes: the Iron Vulture's turbines (wingss13: each wing a JOINT,
+// the wing meshes carrying the opposite offset, the turbine discs "Rotate"/"Spin…mesh" on it) landed under the hull
+// and off their rings when the joints were skipped (owner 2026-12-08, checked on his ship files). Without those
+// attributes, the mesh's middle decides: placed by the joint it lands at the joint, as model space somewhere else.
 func ridesJoint(n *sceneNode, s *meshStream, m, bind, joint mat4) bool {
-	first, _ := strconv.Atoi(n.Attrs["FIRSTSKINMAT"])
-	last, _ := strconv.Atoi(n.Attrs["LASTSKINMAT"])
-	if len(s.bones) > 0 && last > first {
+	firstS, hasFirst := n.Attrs["FIRSTSKINMAT"]
+	lastS, hasLast := n.Attrs["LASTSKINMAT"]
+	if hasFirst && hasLast {
+		first, err1 := strconv.Atoi(firstS)
+		last, err2 := strconv.Atoi(lastS)
+		if err1 == nil && err2 == nil {
+			return last <= first
+		}
+	}
+	if len(s.bones) > 0 {
 		return false
 	}
 	if len(s.pos) < 3 {
