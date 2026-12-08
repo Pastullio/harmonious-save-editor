@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.07.2328",
-  "date": "2026-12-07",
-  "size": 15439360,
-  "sha256": "97e97a2259d34fccbfee9244a0c01bf965af70d3f9cbd5fc6d8172a41e27ece5",
-  "notes": "Traveller gallery: name your card when you post it (Traveller › Share › Post to the gallery has a Name on the card box), so it doesn't have to be your save's player name.\nTo rename a card you already posted from DryDock: Traveller › Share › Manage my gallery card.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.07.2328/HarmoniousSaveEditor.exe",
+  "version": "2026.12.08.1511",
+  "date": "2026-12-08",
+  "size": 15442944,
+  "sha256": "b25f4d2821ca12f279e7197907e5b70a2d674a10a180900de5b2fa656d82912c",
+  "notes": "Sharing a traveller code (Traveller › Share) now counts it in the gallery website's Galactic registry, the travellers-made counter. Only a fingerprint of the code is kept, each look once.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1511/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

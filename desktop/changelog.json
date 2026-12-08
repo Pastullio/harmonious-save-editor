@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.08.1511",
+  "date": "2026-12-08",
+  "notes": [
+   "Sharing a traveller code (Traveller › Share) now counts it in the gallery website's Galactic registry, the travellers-made counter. Only a fingerprint of the code is kept, each look once."
+  ]
+ },
+ {
   "version": "2026.12.07.2328",
   "date": "2026-12-07",
   "notes": [
