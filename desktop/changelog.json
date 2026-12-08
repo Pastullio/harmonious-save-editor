@@ -1,5 +1,15 @@
 [
  {
+  "version": "2026.12.08.1907",
+  "date": "2026-12-08",
+  "notes": [
+   "Dock Yard: ships saved by Goatfungus's save editor (.sh0) now load like any other ship file. Link their folder or use Import files, then Load ship into game.",
+   "Dock Yard: the first time you open it, DryDock asks whether to look for your old ship files. It searches your own folders by file name only and lets you pick which folders to link (also under Manage folders > Find old ship files).",
+   "Multi-tools: Add a multi-tool > Copy one of mine now takes a multi-tool file (Goatfungus's .wp0), and Look on this PC lists the ones it finds, each with Add.",
+   "Fixed: loading a starship into a save with no bases stopped with an error."
+  ]
+ },
+ {
   "version": "2026.12.08.1851",
   "date": "2026-12-08",
   "notes": [

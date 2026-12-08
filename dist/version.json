@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.08.1851",
+  "version": "2026.12.08.1907",
   "date": "2026-12-08",
-  "size": 15512064,
-  "sha256": "124bb96b122851f00cbdca3baf836adcc79fd17424bc45b62b5335a62f1103fb",
-  "notes": "Blender: each part of a starship turns round its own pivot (a wing at its hinge, landing gear at its joint, other parts at their middle) instead of round the ship's centre. The Iron Vulture's wings are now a left and a right part. Take ships out of the backdrop list and add them again.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1851/HarmoniousSaveEditor.exe",
+  "size": 15534592,
+  "sha256": "c9574fa18f283bf6ad5a30bc9160d197c19fb22b2e17363c22f4b19a12c23b2b",
+  "notes": "Dock Yard: ships saved by Goatfungus's save editor (.sh0) now load like any other ship file. Link their folder or use Import files, then Load ship into game.\nDock Yard: the first time you open it, DryDock asks whether to look for your old ship files. It searches your own folders by file name only and lets you pick which folders to link (also under Manage folders > Find old ship files).\nMulti-tools: Add a multi-tool > Copy one of mine now takes a multi-tool file (Goatfungus's .wp0), and Look on this PC lists the ones it finds, each with Add.\nFixed: loading a starship into a save with no bases stopped with an error.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1907/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

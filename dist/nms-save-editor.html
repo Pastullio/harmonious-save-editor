@@ -746,6 +746,10 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .row-in .input { flex: 1; }
 #dlg:has(.lib-detail) { width: min(760px, calc(100vw - 32px)); max-width: none; }
 .lib-folders { margin: 8px 0 14px; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; }
+.find-list { display: grid; gap: 6px; max-height: 46vh; overflow: auto; margin-top: 10px; }
+.find-row { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px; }
+label.find-row { justify-content: flex-start; cursor: pointer; }
+.find-row .mono { word-break: break-all; }
 /* portal glyphs: the owner's Portal Glyph Banner artwork, drawn as masks so they take the text colour */
 .glyph { display: inline-block; width: 1em; height: 1em; background: currentColor; -webkit-mask: var(--g) center / contain no-repeat; mask: var(--g) center / contain no-repeat; font-style: normal; flex: none; }
 .glyph.empty { background: none; -webkit-mask: none; mask: none; border-bottom: 2px solid var(--line-2); border-radius: 0; }
@@ -8463,7 +8467,16 @@ async function loadShipFile(buf, name) {
   }
   const p = parseShipFile(new TextDecoder().decode(u8));
   if (!p.error && /\.so$/i.test(name)) p.format = 'TAZ .so';
+  if (!p.error && /\.sh\d$/i.test(name)) p.format = 'Goatfungus ship';
   return p;
+}
+// a ship or multi-tool entry somewhere inside another program's file (Goatfungus's .sh0 and .wp0 exports, wrappers
+// round the entry): the first Map that passes test, looked for a few levels down
+function findEntry(v, test, depth = 0) {
+  if (depth > 4 || v == null || typeof v !== 'object') return null;
+  if (v instanceof Map && test(v)) return v;
+  for (const x of v instanceof Map ? v.values() : Array.isArray(v) ? v : []) { const f = findEntry(x, test, depth + 1); if (f) return f; }
+  return null;
 }
 function parseShipFile(text) {
   let doc; try { doc = C.parseJSON(text.replace(/^\uFEFF/, '')); } catch (_) { return { error: "Not a format the library reads yet." }; }
@@ -8476,7 +8489,7 @@ function parseShipFile(text) {
   else if (doc instanceof Map && Array.isArray(g(doc, 'Objects'))) { out.format = 'Corvette build'; out.base = doc; }
   else if (Array.isArray(doc) && doc.length && doc[0] instanceof Map && g(doc[0], 'ObjectID') != null) { out.format = 'Corvette parts'; out.build = doc; }
   else if (doc instanceof Map && Array.isArray(doc.get('Prefab'))) { out.format = 'Base Building App prefab'; out.build = doc.get('Prefab'); }
-  else return { error: "Not a format the library reads yet." };
+  else { const ship = findEntry(doc, (m) => g(m, 'Resource') instanceof Map); if (!ship) return { error: "Not a format the library reads yet." }; out.format = 'Ship file'; out.ship = ship; }
   if (out.ship && !(out.ship instanceof Map)) out.ship = null;
   out.objects = (out.base && g(out.base, 'Objects')) || out.build || null;
   return out;
@@ -8652,12 +8665,12 @@ async function putShipInSave(p, sum) {
   if (!ok) return;
   const i = +$('#putSlot').value;
   if (str(g(list[i], 'Resource', 'Filename'))) await garageCapture();
-  const bases = g(ps(), 'PersistentPlayerBases'), oldBase = shipBuild(i);
+  const bases = g(ps(), 'PersistentPlayerBases') || [], oldBase = shipBuild(i);
   const template = oldBase || bases.find((b) => str(g(b, 'BaseType', 'PersistentBaseTypes')) === 'PlayerShipBase') || null;
   const owner = (oldBase || bases.find((b) => g(b, 'Owner') instanceof Map) || {});
   if (p.ship && !sum.buildOnly) {
     const keepName = sum.shipOnly ? g(list[i], 'Name') : null;
-    list[i] = fromPlain(cloneJSON(p.ship));
+    list[i] = fromPlain(toPlain(cloneJSON(p.ship)));   // through plain names, so a file in the other key style (another editor's export) fits this save
     if (keepName != null) set(list[i], 'Name', keepName);
     const arr = g(ps(), 'ShipUsesLegacyColours'); if (Array.isArray(arr) && typeof p.legacy === 'boolean') arr[i] = p.legacy;
   }
@@ -8769,7 +8782,7 @@ PAGES.library = (el) => {
   // one row of buttons (owner 2026-11-12): the other views, then what you can do here
   const sub = document.createElement('div'); sub.className = 'dy-sub';
   sub.innerHTML = `<button type="button" class="btn small" data-v="all" aria-pressed="${isOn('all')}">All ships</button><button type="button" class="btn small" data-v="linked" aria-pressed="${isOn('linked')}">Linked folders <span data-n="linked"></span></button><button type="button" class="btn small" id="libFolders">Manage folders</button>
-    <label class="btn small">Import files<input type="file" id="libImport" multiple accept=".json,.txt,.nmsship,.so" hidden></label>${S.save ? '<button class="btn small" id="libAddSave" type="button">Add this save\'s ships</button>' : ''}`;
+    <label class="btn small">Import files<input type="file" id="libImport" multiple accept=".json,.txt,.nmsship,.so,.sh0" hidden></label>${S.save ? '<button class="btn small" id="libAddSave" type="button">Add this save\'s ships</button>' : ''}`;
   el.appendChild(sub);
   const bar = sub;
   // the filters beside the Cover Flow / Grid switch
@@ -8808,7 +8821,7 @@ PAGES.library = (el) => {
     $('#libType', filt).innerHTML += types.map((t) => `<option${L.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
     $('#libTag', filt).innerHTML += tags.map((t) => `<option${L.tag === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
     const empty = {
-      library: 'Nothing in Ship storage yet. Use Import files for .json, .txt, .nmsship or .so ships, or Add this save\'s ships.',
+      library: 'Nothing in Ship storage yet. Use Import files for .json, .txt, .nmsship, .so or Goatfungus .sh0 ships, or Add this save\'s ships.',
       garage: 'The Hangar fills itself: every ship in a save you open is copied here, once per version.',
       fav: 'No favourites yet. Star a ship anywhere in the Dock Yard to keep it here.',
       linked: 'Link a folder where you already keep ship files (Manage folders). Its ships show here without being moved or changed.',
@@ -8852,6 +8865,8 @@ PAGES.library = (el) => {
   const addSave = $('#libAddSave', bar);
   if (addSave) addSave.onclick = async () => { let n = 0; for (const { i } of ships()) { await saveShipToLibrary(i, true); n++; } toast(`${plural(n, 'ship')} added to Ship storage`); render(); };
   $('#libFolders', sub).onclick = () => libFoldersDialog();
+  // first visit in the app: offer to look for ships other editors saved (owner 2026-12-08), asked once
+  if (APP) { let asked = '1'; try { asked = localStorage.getItem('hse-find-asked'); } catch (_) {} if (!asked) { try { localStorage.setItem('hse-find-asked', '1'); } catch (_) {} setTimeout(() => { if (alive()) findOldFiles(true); }, 900); } }
   // render every corvette shown here with Blender + Charon Forge (renders are cached by build, so repeats are instant)
   const rb = $('#libRender', filt);
   rb.onclick = async () => {
@@ -9007,14 +9022,42 @@ async function libDetail(x, refresh, vi = 0) {
   }
   refresh();
 }
+// Ships and multi-tools saved by other editors (Goatfungus: .sh0 ships, .wp0 multi-tools) somewhere on this PC
+// (owner 2026-12-08). Asks first; the app looks at file names in the person's own folders and changes nothing.
+// Folders with ships can be linked to the Dock Yard; the multi-tools found are offered in Add a multi-tool.
+const foundTools = () => { try { return JSON.parse(localStorage.getItem('hse-found-tools') || '[]'); } catch (_) { return []; } };
+async function findOldFiles(ask) {
+  if (!APP) return;
+  if (ask && !(await dialog('Look for your old ship files?', `<p>Have you used another save editor, like Goatfungus's? DryDock can look for the ships (<b>.sh0</b>) and multi-tools (<b>.wp0</b>) it saved, so you can bring them back into the game.</p>
+    <p class="dim">It looks in your Desktop, Documents, Downloads, Pictures and OneDrive folders (and other drives, briefly). It only reads file names, moves nothing and changes nothing. You can do this later in Manage folders.</p>`,
+    [['Not now', false, 'ghost'], ['Look for them', true, 'primary']]))) return;
+  toast('Looking for ship and multi-tool files… this can take a few seconds', false, 20000);
+  let r; try { r = await (await api('/api/ships/find')).json(); } catch (e) { toast(e.message, true); return; }
+  const found = r.folders || [], tools = found.flatMap((f) => f.toolFiles || []);
+  try { localStorage.setItem('hse-found-tools', JSON.stringify(tools)); } catch (_) {}
+  if (!found.length) { toast(''); await dialog('Nothing found', `<p>No <b>.sh0</b> ships or <b>.wp0</b> multi-tools in the usual folders${r.cut ? ' (the search stopped after 20 seconds)' : ''}.</p><p class="dim">If you know where they are, add the folder in Manage folders with Browse….</p>`, [['OK', null, 'primary']]); return; }
+  toast('');
+  const rows = found.map((f, k) => `<label class="find-row"><input type="checkbox" data-f="${k}"${f.ships && !f.linked ? ' checked' : ''}${!f.ships || f.linked ? ' disabled' : ''}>
+    <span><span class="mono">${esc(f.dir)}</span><br><span class="dim">${[f.ships && plural(f.ships, 'ship'), f.tools && plural(f.tools, 'multi-tool')].filter(Boolean).join(', ')}${f.linked ? ' · already linked' : ''}</span></span></label>`).join('');
+  let pick = [];
+  const v = await customDialog({ title: 'Found these', html: `<p>Tick the folders to link to the Dock Yard. Their ships show under <b>Linked folders</b>, where <b>Load ship into game…</b> puts one in your save. DryDock only reads them.</p>
+    <div class="find-list">${rows}</div>${tools.length ? `<p class="dim" style="margin-top:12px">${plural(tools.length, 'multi-tool')} found: add them on the Multi-tools page with <b>Add</b> › <b>Copy one of mine</b>.</p>` : ''}`,
+    actions: [['Cancel', false, 'ghost'], ['Link the ticked folders', true, 'primary']],
+    wire: (body) => { const upd = () => { pick = [...body.querySelectorAll('[data-f]:checked')].map((x) => found[+x.dataset.f].dir); }; body.onchange = upd; upd(); } });
+  if (!v || !pick.length) return;
+  for (const dir of pick) await api('/api/ships/folders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ add: dir }) }).catch(() => {});
+  toast(`${plural(pick.length, 'folder')} linked. Their ships are under Linked folders.`);
+  if (S.section === 'library') { if (S.shipLib) { S.shipLib.src = 'linked'; S.shipLib.fav = false; } render(); }
+}
 async function libFoldersDialog() {
   const r = await (await api('/api/ships/folders')).json();
   const v = await dialog('Dock Yard folders', `<p>Your Dock Yard is in <span class="mono">${esc(r.root)}</span>.</p>
     <h4 class="sub-h">Linked folders</h4><p class="dim">Folders where you already keep ship files, like a folder of .json or .txt ships. Their ships show in the Dock Yard under Linked folders without being copied or moved; the app only reads them and never changes them.</p>
     <ul class="lib-folders">${(r.folders || []).map((d) => `<li><span class="mono">${esc(d)}</span> <button class="link" type="button" data-rm="${esc(d)}">Remove</button></li>`).join('') || '<li class="dim">None yet.</li>'}</ul>
     <label class="field"><span>Add a folder by its path</span><input class="input mono" id="lfPath" placeholder="Paste a folder path, or use Browse…"></label>`,
-    [['Close', 'close', 'ghost'], ['Open Dock Yard folder', 'open'], ['Browse…', 'pick'], ['Add path', 'add', 'primary']]);
+    [['Close', 'close', 'ghost'], ['Find old ship files…', 'find'], ['Open Dock Yard folder', 'open'], ['Browse…', 'pick'], ['Add path', 'add', 'primary']]);
   try {
+    if (v === 'find') { await findOldFiles(false); return; }
     if (v === 'open') await api('/api/ships/folders?reveal=1');
     // an empty box means they haven't got a path to paste: browse for the folder instead of doing nothing
     if (v === 'pick' || (v === 'add' && !$('#lfPath').value.trim())) { const res = await (await api('/api/ships/folders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pick: true }) })).json(); if (!res.cancelled) { toast('Folder added'); render(); } }
@@ -9308,6 +9351,20 @@ function addSharedTool(t, donorIdx) {
   if (Object.keys(t.picks).length) IDB.put('parts:' + `tool|${t.name}|${t.seed}|${t.scene}`, t.picks).catch(() => {});   // the sharer's part choices, for its picture
   return slot;
 }
+// a multi-tool file (Goatfungus's .wp0, or any JSON holding a Multitools entry): the entry with a model and an inventory
+function readToolFile(text) {
+  let doc; try { doc = C.parseJSON(text.replace(/^\uFEFF/, '')); } catch (_) { return { error: "That file isn't JSON DryDock can read." }; }
+  const ent = findEntry(doc, (m) => g(m, 'Resource') instanceof Map && (g(m, 'Store') instanceof Map || g(m, 'Seed') != null));
+  if (!ent) return { error: "No multi-tool found in that file. If it's from Goatfungus's editor, send it to Pastullio on Discord so DryDock can learn its layout." };
+  if (/SHIP|SPACECRAFT/i.test(str(g(ent, 'Resource', 'Filename')))) return { error: 'That file is a ship. Add it in the Dock Yard instead (Import files).' };
+  return { ent: cloneJSON(ent) };
+}
+// Look on this PC for multi-tools only (the Add window's Look on this PC); same search as findOldFiles, no linking
+async function findToolsHere() {
+  toast('Looking for multi-tool files… this can take a few seconds', false, 20000);
+  try { const r = await (await api('/api/ships/find')).json(), tools = (r.folders || []).flatMap((f) => f.toolFiles || []); localStorage.setItem('hse-found-tools', JSON.stringify(tools)); toast(tools.length ? plural(tools.length, 'multi-tool') + ' found' : 'No .wp0 multi-tool files in the usual folders'); }
+  catch (e) { toast(e.message, true); }
+}
 async function addToolDialog() {
   const list = g(ps(), 'Multitools') || [], used = new Set(tools().map((x) => x.i));
   const empty = list.map((s, i) => i).filter((i) => !used.has(i)), have = tools();
@@ -9331,6 +9388,10 @@ async function addToolDialog() {
       <label class="field"><span>A copy of</span><select class="input" id="addWhat">${donors}</select></label>
       <p class="dim" style="margin-top:12px">The same look, class and technology. Rename it after.</p>
       <div class="toolbar"><button class="btn primary" type="button" id="atCopy"${full || !have.length ? ' disabled' : ''}>Add the copy</button></div>
+      <h4 style="margin-top:22px">Or from a file</h4>
+      <p class="dim">A multi-tool saved by Goatfungus's editor (<b>.wp0</b>) or another tool's JSON of one. It comes back as it was: look, class, technology and all.</p>
+      <div class="toolbar"><label class="btn${full ? ' disabled' : ''}">Choose a file…<input type="file" id="atFile" accept=".wp0,.json,.txt" hidden${full ? ' disabled' : ''}></label>${APP ? '<button class="btn" type="button" id="atFind">Look on this PC</button>' : ''}</div>
+      <div id="atFound" class="find-list"></div>
     </div>
     <div data-pane="staff"${first === 'staff' ? '' : ' hidden'}>
       <div id="sbHost"></div>
@@ -9360,6 +9421,26 @@ async function addToolDialog() {
         const src = list[+$('#addWhat', body).value], ent = cloneJSON(src), slot = empty[0];
         set(ent, 'Name', (str(g(src, 'Name')) || 'Multi-tool') + ' copy'); list[slot] = ent; markDirty(); done(slot, str(g(ent, 'Name')), finish);
       };
+      const addFromText = (text, fileName) => {
+        if (full) { toast(where, true); return; }
+        const got = readToolFile(text); if (got.error) { toast(got.error, true); return; }
+        const slot = empty[0], like = list.find((x, k) => used.has(k)) || list[slot];
+        const ent = orderLike(fromPlain(toPlain(got.ent)), like);
+        if (!str(g(ent, 'Name'))) set(ent, 'Name', fileName.replace(/\.[^.]+$/, '').replace(/_/g, ' '));
+        list[slot] = ent; markDirty(); done(slot, str(g(ent, 'Name')), finish);
+      };
+      $('#atFile', body).onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) addFromText(await f.text(), f.name); };
+      // multi-tools found on this PC (findOldFiles), each with Add
+      const drawFound = () => {
+        const fl = foundTools(), el = $('#atFound', body); if (!el) return;
+        el.innerHTML = fl.length ? '<h4>Found on this PC</h4>' + fl.map((p, k) => `<div class="find-row"><span><b>${esc(p.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').replace(/_/g, ' '))}</b><br><span class="dim mono">${esc(p)}</span></span><button class="btn small" type="button" data-found="${k}"${full ? ' disabled' : ''}>Add</button></div>`).join('') : '';
+        el.querySelectorAll('[data-found]').forEach((b) => b.onclick = async () => {
+          const p = fl[+b.dataset.found];
+          try { addFromText(await (await api('/api/ships/find?path=' + encodeURIComponent(p))).text(), p.split(/[\\/]/).pop()); } catch (e) { toast(e.message, true); }
+        });
+      };
+      drawFound();
+      if ($('#atFind', body)) $('#atFind', body).onclick = async () => { await findToolsHere(); drawFound(); };
       body.querySelectorAll('[data-sample]').forEach((b) => b.onclick = () => toolSample(b));
       // Build a staff: drawn the first time its tab opens (it loads models)
       let sb = null;
