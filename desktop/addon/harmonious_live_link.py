@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 38, 0),
+    "version": (1, 39, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -64,7 +64,7 @@ def editor_address():
 # ---------------------------------------------------------------- is the editor linked?
 # Every few seconds the add-on asks the editor whether LiveLink is on and for which corvette; the panel shows it,
 # and the editor sees Blender check in.
-LINK = {"state": "none", "target": "", "slot": -1, "corvettes": [], "kind": "corvette", "base": None, "traveller": "", "exports": "", "addon": "", "tools": [], "blends": [], "shared": [], "want": None}
+LINK = {"state": "none", "target": "", "slot": -1, "corvettes": [], "kind": "corvette", "base": None, "traveller": "", "exports": "", "addon": "", "tools": [], "ships": [], "blends": [], "shared": [], "want": None}
 
 
 def newer_addon():
@@ -92,7 +92,7 @@ def check_link_now():
                     slot=int(info.get("slot", -1)), corvettes=info.get("corvettes") or LINK["corvettes"],
                     kind=info.get("kind") or "corvette", base=info.get("base"),
                     traveller=info.get("traveller") or "", exports=info.get("exports") or "", addon=info.get("addon") or "",
-                    tools=list(info.get("tools") or []), blends=list(info.get("blends") or []),
+                    tools=list(info.get("tools") or []), ships=list(info.get("ships") or []), blends=list(info.get("blends") or []),
                     shared=[str(x) for x in info.get("travellers") or []])
         if isinstance(info.get("import"), dict):   # DryDock's "Add to Blender": link_timer brings it in on the main thread
             LINK["want"] = info["import"]
@@ -3714,6 +3714,12 @@ def add_blend(context, path):
         holder.objects.link(o)
     for x in got:
         bpy.data.scenes.remove(x)
+    return _make_backdrop(context, holder, name, off)
+
+
+def _make_backdrop(context, holder, name, off):
+    """What add_blend and add_starship share: holder's contents become a model drawn by one empty behind the traveller."""
+    import mathutils
     # cameras, lights and travellers of that file would change this picture
     for o in list(holder.all_objects):
         if o.type in ("CAMERA", "LIGHT") or o.get("harmonious_traveller") or (o.parent is not None and o.parent.get("harmonious_traveller")):
@@ -3777,6 +3783,91 @@ def add_blend(context, path):
         empty.location = (spot.x, spot.y, arm.matrix_world.translation.z if arm is not None else 0.0)
     context.view_layer.update()
     return holder, len(objs)
+
+
+def add_starship(context, data, name):
+    """A starship from the save (DryDock's textured .glb) as a backdrop, like a corvette .blend (owner 2026-12-08, a
+    player: "can I also import ships? … interceptors or exotic ships"). Returns (the collection, how many objects)."""
+    import tempfile
+    fd, tmp = tempfile.mkstemp(suffix=".glb")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        holder = bpy.data.collections.new(name)
+        holder[BACKDROP] = "starship:" + name
+        context.scene.collection.children.link(holder)
+        layer = next((lc for lc in context.view_layer.layer_collection.children if lc.collection == holder), None)
+        keep = context.view_layer.active_layer_collection
+        if layer is not None:
+            context.view_layer.active_layer_collection = layer
+        try:
+            bpy.ops.import_scene.gltf(filepath=tmp)
+        finally:
+            context.view_layer.active_layer_collection = keep
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    if not holder.all_objects:
+        bpy.data.collections.remove(holder)
+        raise RuntimeError("The starship came in empty")
+    for o in list(holder.objects):
+        o.select_set(False)
+    return _make_backdrop(context, holder, name, {})
+
+
+_SHIP_ITEMS = []
+
+
+def ship_items(self, context):
+    global _SHIP_ITEMS
+    _SHIP_ITEMS = [(str(i), n or "Starship %d" % (i + 1), "Bring %s in as a backdrop" % (n or "this starship")) for i, n in enumerate(LINK.get("ships") or [])] or [("-1", "No starships (open a save in DryDock)", "")]
+    return _SHIP_ITEMS
+
+
+class HARMONIOUS_OT_add_starship(bpy.types.Operator):
+    bl_idname = "harmonious.add_starship"
+    bl_label = "Add a starship"
+    bl_description = ("Bring one of your save's starships into this scene behind your traveller, textured in its own "
+                      "colours, with an empty to move it by. Its parts are the ones DryDock shows for it (Choose parts sets them)")
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(LINK.get("ships"))
+
+    def execute(self, context):
+        addr = editor_address()
+        if addr is None:
+            self.report({"ERROR"}, "Harmonious DryDock isn't running")
+            return {"CANCELLED"}
+        try:
+            i = int(context.scene.harmonious_ship)
+        except (TypeError, ValueError):
+            i = -1
+        names = LINK.get("ships") or []
+        if not 0 <= i < len(names):
+            return {"CANCELLED"}
+        url, token = addr
+        try:
+            req = urllib.request.Request(url.replace("/api/live/build", "/api/live/starship") + "?i=%d" % i, headers={"X-Live-Token": token})
+            with urllib.request.urlopen(req, timeout=180) as res:
+                data = res.read()
+        except urllib.error.HTTPError as error:
+            self.report({"ERROR"}, error.read().decode("utf-8", "replace").strip() or str(error))
+            return {"CANCELLED"}
+        except (urllib.error.URLError, OSError) as error:
+            self.report({"ERROR"}, "Couldn't reach Harmonious DryDock: %s" % error)
+            return {"CANCELLED"}
+        try:
+            holder, n = add_starship(context, data, names[i] or "Starship")
+        except RuntimeError as error:
+            self.report({"ERROR"}, str(error))
+            return {"CANCELLED"}
+        set_status("%s is in the scene (move it by its empty)" % holder.name)
+        redraw()
+        return {"FINISHED"}
 
 
 def backdrops():
@@ -4008,7 +4099,7 @@ class HARMONIOUS_PT_share(LiveLinkPanel, bpy.types.Panel):
         layout = self.layout
         scene = context.scene
         box = layout.box()
-        box.label(text="Backdrop: a corvette, base or any .blend", icon="SCENE_DATA")
+        box.label(text="Backdrop: a corvette, base, starship or any .blend", icon="SCENE_DATA")
         row = box.row(align=True)
         row.prop(scene, "harmonious_blend", text="")
         add = row.row(align=True)
@@ -4016,6 +4107,9 @@ class HARMONIOUS_PT_share(LiveLinkPanel, bpy.types.Panel):
         op = add.operator(HARMONIOUS_OT_add_blend.bl_idname, text="Add", icon="ADD")
         op.filepath = scene.harmonious_blend
         box.operator(HARMONIOUS_OT_add_blend.bl_idname, text="Choose a .blend file…", icon="FILE_FOLDER").browse = True
+        row = box.row(align=True)
+        row.prop(scene, "harmonious_ship", text="")
+        row.operator(HARMONIOUS_OT_add_starship.bl_idname, text="Add", icon="ADD")
         for c in backdrops():
             row = box.row(align=True)
             sel = row.operator(HARMONIOUS_OT_backdrop.bl_idname, text=c.name, icon="RESTRICT_SELECT_OFF")
@@ -4822,7 +4916,7 @@ _KEYMAPS = []
 CLASSES = (HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
            HARMONIOUS_OT_pose_save, HARMONIOUS_OT_poses_folder, HARMONIOUS_OT_hold_tool, HARMONIOUS_OT_drop_tool, HARMONIOUS_OT_send_pose, HARMONIOUS_OT_picture,
            HARMONIOUS_OT_body_part, HARMONIOUS_OT_body_parts_clear, HARMONIOUS_OT_pose_mode, HARMONIOUS_OT_tab, HARMONIOUS_OT_light, HARMONIOUS_OT_select_light, HARMONIOUS_OT_send_ship,
-           HARMONIOUS_OT_tip, HARMONIOUS_OT_camera, HARMONIOUS_OT_add_blend, HARMONIOUS_OT_backdrop, HARMONIOUS_OT_print, HARMONIOUS_OT_print_preview, HARMONIOUS_OT_camera_view, HARMONIOUS_OT_clean_view,
+           HARMONIOUS_OT_tip, HARMONIOUS_OT_camera, HARMONIOUS_OT_add_blend, HARMONIOUS_OT_add_starship, HARMONIOUS_OT_backdrop, HARMONIOUS_OT_print, HARMONIOUS_OT_print_preview, HARMONIOUS_OT_camera_view, HARMONIOUS_OT_clean_view,
            HARMONIOUS_PT_live, HARMONIOUS_PT_build, HARMONIOUS_PT_traveller, HARMONIOUS_PT_poses, HARMONIOUS_PT_parts,
            HARMONIOUS_PT_tool, HARMONIOUS_PT_share, HARMONIOUS_PT_export, HARMONIOUS_PT_print, HARMONIOUS_PT_support, HARMONIOUS_OT_print_pick)
 
@@ -4836,6 +4930,8 @@ def register():
     bpy.types.Scene.harmonious_target_slot = bpy.props.IntProperty(name="Corvette slot", default=-1)
     bpy.types.Scene.harmonious_tool = bpy.props.EnumProperty(name="Multi-tool", items=tool_items,
         description="One of the multi-tools in the save open in the editor")
+    bpy.types.Scene.harmonious_ship = bpy.props.EnumProperty(name="Starship", items=ship_items,
+        description="One of the starships in the save open in DryDock")
     bpy.types.Scene.harmonious_quality = bpy.props.EnumProperty(name="Quality", default="QUICK", items=(
         ("QUICK", "Quick", "EEVEE: a picture in seconds"),
         ("BEST", "Best (Cycles)", "Cycles: real bouncing light, soft shadows and reflections; slower")),
@@ -4948,6 +5044,7 @@ def unregister():
     del bpy.types.Scene.harmonious_lighting
     del bpy.types.Scene.harmonious_glow
     del bpy.types.Scene.harmonious_tool
+    del bpy.types.Scene.harmonious_ship
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
 
