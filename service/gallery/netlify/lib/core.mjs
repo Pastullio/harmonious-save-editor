@@ -127,7 +127,10 @@ export async function countMade(s, id) {
   await s.setJSON('stats', st);
   return true;
 }
+// Travellers made before DryDock's share codes were counted (owner 2026-12-08: 13 known, the site had counted 5).
+// MADE_EARLIER in the site's settings overrides it.
+const madeEarlier = () => { const n = Number(process.env.MADE_EARLIER); return Number.isFinite(n) && n >= 0 ? n : 8; };
 export async function readStats(s) {
   const st = (await s.get('stats', { type: 'json' })) || { made: 0 }, shared = (await readIndex(s)).filter(listed).length;
-  return { made: Math.max(st.made || 0, shared), shared };
+  return { made: Math.max(st.made || 0, shared) + madeEarlier(), shared };
 }

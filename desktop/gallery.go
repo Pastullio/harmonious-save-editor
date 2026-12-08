@@ -73,6 +73,26 @@ func handleGalleryPost(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(ans)
 }
 
+// POST /api/gallery/made {code}: counts a share code made with DryDock in the gallery's "travellers made" (owner
+// 2026-12-08: the count only had the website's). The gallery keeps a hash of the code, nothing else. Never fails the page.
+func handleGalleryMade(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Code string `json:"code"`
+	}
+	if r.Method != http.MethodPost || json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&in) != nil || !strings.HasPrefix(in.Code, "HDT") {
+		http.Error(w, "Send a traveller code.", http.StatusBadRequest)
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"code": in.Code})
+	cl := &http.Client{Timeout: 8 * time.Second}
+	ans := map[string]any{}
+	if resp, err := cl.Post(galleryService()+"/api/stats", "application/json", bytes.NewReader(body)); err == nil {
+		json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&ans)
+		resp.Body.Close()
+	}
+	writeJSON(w, ans)
+}
+
 // GET /api/gallery/posts?q=&from=&n=: the gallery's list, for Shared travellers (the answer as the gallery gives it, plus site)
 func handleGalleryPosts(w http.ResponseWriter, r *http.Request) {
 	q := url.Values{}
