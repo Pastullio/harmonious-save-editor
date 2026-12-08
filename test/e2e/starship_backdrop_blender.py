@@ -209,7 +209,7 @@ class Lay:   # draws the panel into text, to see the box is there
 
 lines = []
 try:
-    live.HARMONIOUS_PT_import.draw(type("Pnl", (), {"layout": Lay(lines)})(), bpy.context)   # backdrops moved to Import (add-on 1.43.0)
+    live.HARMONIOUS_PT_scene.draw(type("Pnl", (), {"layout": Lay(lines)})(), bpy.context)   # the backdrop list is in Your scene (add-on 1.43.0)
 except Exception:
     traceback.print_exc()
 ok("the Backdrop box shows the colours under the ship", "Colours (only in Blender)" in lines and "Put back its own colours" in lines)

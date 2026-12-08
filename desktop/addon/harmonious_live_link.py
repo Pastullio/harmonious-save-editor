@@ -3686,7 +3686,7 @@ def draw_who(layout, arm):
 class HARMONIOUS_PT_mode(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Pose Mode"
     bl_idname = "HARMONIOUS_PT_ll_mode"
-    bl_order = 4
+    bl_order = 5
     header_icon = ("s_mode", "POSE_HLT")
 
     @classmethod
@@ -3695,8 +3695,6 @@ class HARMONIOUS_PT_mode(LiveLinkPanel, bpy.types.Panel):
 
     def draw(self, context):
         layout = self.layout
-        arm = find_traveller()
-        draw_who(layout, arm)
         posing = context.mode == "POSE"
         row = layout.row(align=True)
         row.scale_y = 1.3
@@ -3707,7 +3705,7 @@ class HARMONIOUS_PT_mode(LiveLinkPanel, bpy.types.Panel):
 class HARMONIOUS_PT_poses(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Pose"
     bl_idname = "HARMONIOUS_PT_ll_poses"
-    bl_order = 5
+    bl_order = 6
     header_icon = ("s_pose", "ARMATURE_DATA")
 
     @classmethod
@@ -3753,7 +3751,7 @@ class HARMONIOUS_PT_poses(LiveLinkPanel, bpy.types.Panel):
 class HARMONIOUS_PT_parts(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Body parts"
     bl_idname = "HARMONIOUS_PT_ll_parts"
-    bl_order = 6
+    bl_order = 7
     bl_options = {"DEFAULT_CLOSED"}
     header_icon = ("s_parts", "BONE_DATA")
 
@@ -3784,7 +3782,7 @@ class HARMONIOUS_PT_parts(LiveLinkPanel, bpy.types.Panel):
 class HARMONIOUS_PT_tool(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Multi-tool"
     bl_idname = "HARMONIOUS_PT_ll_tool"
-    bl_order = 7
+    bl_order = 8
     header_icon = ("s_tool", "TOOL_SETTINGS")
 
     @classmethod
@@ -4637,10 +4635,35 @@ class HARMONIOUS_PT_import(LiveLinkPanel, bpy.types.Panel):
         op = add.operator(HARMONIOUS_OT_add_blend.bl_idname, text="Add", icon="ADD")
         op.filepath = scene.harmonious_blend
         col.operator(HARMONIOUS_OT_add_blend.bl_idname, text="Choose any .blend file…", icon="FILE_FOLDER").browse = True
+
+
+class HARMONIOUS_PT_scene(LiveLinkPanel, bpy.types.Panel):
+    """What has been brought in (owner 2026-12-08: Import shows what can come in; what's in the scene, its colours and
+    the buttons to pick it go here): the travellers, who the tools work on, and the backdrops with their colours."""
+    bl_label = "Your scene"
+    bl_idname = "HARMONIOUS_PT_ll_scene"
+    bl_order = 4
+    header_icon = ("s_ship", "OUTLINER_COLLECTION")
+
+    @classmethod
+    def poll(cls, context):
+        return bool(travellers()) or bool(backdrops())
+
+    def draw(self, context):
+        layout = self.layout
+        scene = context.scene
+        everyone = travellers()
+        if everyone:
+            box = layout.box()
+            arm = find_traveller()
+            box.label(text="Travellers" + (" (the tools work on the one picked)" if len(everyone) > 1 else ""), **ic("s_person", "USER"))
+            col = box.column(align=True)
+            for t in everyone:
+                col.operator(HARMONIOUS_OT_choose_traveller.bl_idname, text=traveller_label(t), depress=t == arm and len(everyone) > 1, icon="USER").name = t.name
         have = backdrops()
         if have:
-            lst = box.box()
-            lst.label(text="In this scene")
+            lst = layout.box()
+            lst.label(text="Ships and backdrops", **ic("s_ship", "SCENE_DATA"))
             for c in have:
                 row = lst.row(align=True)
                 sel = row.operator(HARMONIOUS_OT_backdrop.bl_idname, text=c.name, icon="RESTRICT_SELECT_OFF")
@@ -4653,12 +4676,11 @@ class HARMONIOUS_PT_import(LiveLinkPanel, bpy.types.Panel):
                 rm.name, rm.action = c.name, "REMOVE"
                 if c.get(SHIP_REF) and scene.harmonious_colour_ship == c.name:
                     cbox = lst.box()
-                    head = cbox.row()
-                    head.label(text="Colours (only in Blender)", icon="COLOR")
+                    cbox.label(text="Colours (only in Blender)", icon="COLOR")
                     if PAINT["busy"] or (PAINT["due"] and PAINT["ship"] == c.name):
-                        head.label(text="Painting…")
+                        cbox.label(text="Painting…", icon="TIME")
                     elif PAINT.get("note") and PAINT.get("painted") == c.name:
-                        head.label(text=PAINT["note"])
+                        cbox.label(text=PAINT["note"], icon="CHECKMARK" if PAINT["note"].startswith("Repainted") else "INFO")
                     cc = cbox.column(align=True)
                     for x in scene.harmonious_ship_colours:
                         r2 = cc.row(align=True)
@@ -4671,7 +4693,7 @@ class HARMONIOUS_PT_import(LiveLinkPanel, bpy.types.Panel):
 class HARMONIOUS_PT_light(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Lighting"
     bl_idname = "HARMONIOUS_PT_ll_light"
-    bl_order = 8
+    bl_order = 9
     header_icon = ("s_light", "LIGHT_AREA")
 
     @classmethod
@@ -4709,7 +4731,7 @@ class HARMONIOUS_PT_light(LiveLinkPanel, bpy.types.Panel):
 class HARMONIOUS_PT_camera(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Camera view"
     bl_idname = "HARMONIOUS_PT_ll_camera"
-    bl_order = 9
+    bl_order = 10
     header_icon = ("s_camera", "VIEW_CAMERA")
 
     @classmethod
@@ -5372,7 +5394,7 @@ class HARMONIOUS_PT_print(LiveLinkPanel, bpy.types.Panel):
     or base's own .blend can be printed too."""
     bl_label = "3D print"
     bl_idname = "HARMONIOUS_PT_ll_print"
-    bl_order = 10
+    bl_order = 11
     header_icon = ("print", "MOD_SOLIDIFY")
 
     def draw(self, context):
@@ -5504,7 +5526,7 @@ CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_send,
            HARMONIOUS_OT_pose_save, HARMONIOUS_OT_poses_folder, HARMONIOUS_OT_hold_tool, HARMONIOUS_OT_drop_tool, HARMONIOUS_OT_send_pose, HARMONIOUS_OT_picture,
            HARMONIOUS_OT_body_part, HARMONIOUS_OT_body_parts_clear, HARMONIOUS_OT_pose_mode, HARMONIOUS_OT_tab, HARMONIOUS_OT_light, HARMONIOUS_OT_select_light, HARMONIOUS_OT_send_ship,
            HARMONIOUS_OT_tip, HARMONIOUS_OT_camera, HARMONIOUS_OT_add_blend, HARMONIOUS_OT_add_starship, HARMONIOUS_OT_backdrop, HARMONIOUS_OT_print, HARMONIOUS_OT_print_preview, HARMONIOUS_OT_camera_view, HARMONIOUS_OT_clean_view,
-           HARMONIOUS_PT_live, HARMONIOUS_PT_export, HARMONIOUS_PT_support, HARMONIOUS_PT_import, HARMONIOUS_PT_mode, HARMONIOUS_PT_poses,
+           HARMONIOUS_PT_live, HARMONIOUS_PT_export, HARMONIOUS_PT_support, HARMONIOUS_PT_import, HARMONIOUS_PT_scene, HARMONIOUS_PT_mode, HARMONIOUS_PT_poses,
            HARMONIOUS_PT_parts, HARMONIOUS_PT_tool, HARMONIOUS_PT_light, HARMONIOUS_PT_camera, HARMONIOUS_PT_print, HARMONIOUS_OT_print_pick)
 
 
