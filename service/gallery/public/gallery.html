@@ -190,7 +190,7 @@ function draw() {
 }
 // travellers made on the site, beside the gallery's count (api/stats)
 let made = 0;
-const countText = () => (total ? plural(total, 'traveller') : '') + (made > total && !q ? ` · ${made.toLocaleString()} made on this site` : '');
+const countText = () => (total ? plural(total, 'traveller') : '') + (made > total && !q ? ` · ${made.toLocaleString()} made` : '');
 fetch('api/stats').then((r) => r.ok ? r.json() : null).then((d) => { if (d) { made = d.made || 0; $('#count').textContent = countText(); } }).catch(() => {});
 async function load(reset) {
   if (busy) return; busy = true;

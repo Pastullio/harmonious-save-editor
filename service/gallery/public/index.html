@@ -87,8 +87,21 @@ footer a{color:var(--dim)}
 .namebox input{flex:1 1 200px;min-width:0;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);color:inherit}
 #postBtn{font-size:18px;padding:12px 28px;min-height:52px;margin-top:4px}
 .orcopy{margin:14px 0 6px;color:var(--dim);font-size:14.5px}
-.tally{margin:0 0 12px;color:var(--dim);font-size:15px}
-.tally b{color:var(--ink);font-weight:600}
+.ctr{margin-right:auto;display:flex;align-items:center;gap:14px;padding:8px 16px 8px 14px;border-radius:14px;background:linear-gradient(180deg,#0b1830,#050b18);border:1px solid rgba(90,200,255,.45);box-shadow:inset 0 0 0 1px rgba(0,0,0,.3),0 8px 24px rgba(20,120,200,.25);color:#cfe8ff}
+.ctr .cg{display:flex;flex-direction:column;gap:5px}
+.ctr .rtag{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:#7fcfff;line-height:1}
+.ctr .rtag i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3fffb0;box-shadow:0 0 8px #3fffb0;margin-right:6px;vertical-align:1px;animation:ctrblink 1.6s steps(2) infinite}
+@keyframes ctrblink{50%{opacity:.25}}
+.ctr .row{display:flex;align-items:center;gap:9px}
+.ctr .digits{display:flex;gap:4px}
+.ctr .d{width:24px;height:34px;border-radius:6px;display:grid;place-items:center;font:600 22px/1 ui-monospace,'Cascadia Mono',Consolas,monospace;color:#7fe3ff;text-shadow:0 0 8px rgba(80,210,255,.9),0 0 18px rgba(80,210,255,.5);background:linear-gradient(180deg,#0e2440 0%,#08162b 49%,#050f1f 51%,#0a1c33 100%);border:1px solid rgba(110,200,255,.25)}
+.ctr .d.ghost{color:#1f4a6b;text-shadow:none}
+.ctr .pink .d{color:#ff8ad0;text-shadow:0 0 8px rgba(255,90,180,.8),0 0 18px rgba(255,90,180,.4)}
+.ctr .pink .d.ghost{color:#4a2140;text-shadow:none}
+.ctr .u{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:#9fc0dc}
+.ctr .sep{width:1px;align-self:stretch;background:rgba(110,200,255,.28)}
+@media(max-width:700px){.ctr{order:-1;flex:1 1 100%;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.ctr .rtag i{animation:none}}
 .herehead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 18px}
 .postbox h3{margin:0 0 4px;font-size:19px;font-weight:600}
 .postbox .tabs{margin:10px 0}
@@ -220,7 +233,7 @@ footer, footer a { color: var(--dim) !important; }
 </script>
 
 <div class="sky band"><div class="wrap">
-  <nav class="top" aria-label="Site"><a href="./" aria-current="page">Get your code</a><a href="gallery.html">Traveller gallery</a><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock</a><button class="theme" type="button" aria-label="Dark mode"></button></nav>
+  <nav class="top" aria-label="Site"><div class="ctr" id="tally" role="status" hidden><div class="cg"><span class="rtag"><i></i>Galactic registry</span><span class="row"><span class="digits" id="ctrMade"></span><span class="u">travellers</span></span></div><span class="sep"></span><div class="cg"><span class="rtag">Gallery</span><span class="row"><span class="digits pink" id="ctrShared"></span><span class="u">shared</span></span></div></div><a href="./" aria-current="page">Get your code</a><a href="gallery.html">Traveller gallery</a><a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock</a><button class="theme" type="button" aria-label="Dark mode"></button></nav>
   <header>
     <img src="logo.webp" alt="Harmonious DryDock">
     <div>
@@ -244,7 +257,7 @@ footer, footer a { color: var(--dim) !important; }
     </div>
     <a class="btn main" href="https://github.com/Pastullio/harmonious-save-editor/releases/latest">Get DryDock, free</a>
   </div>
-  <div class="herehead"><h2 class="or-here">Or do it right here in your browser</h2><p class="tally" id="tally" role="status" hidden></p></div>
+  <div class="herehead"><h2 class="or-here">Or do it right here in your browser</h2></div>
 
   <div class="grid">
     <div class="left">
@@ -833,6 +846,14 @@ function swatches(look) {
 // how many travellers were made here and how many are in the gallery (an anonymous count: the site keeps a hash of each
 // code to count it once, nothing about the person)
 const fmt = (n) => Number(n || 0).toLocaleString();
+// the Galactic registry (owner 2026-12-08): digit tiles, leading zeros dimmed; the first showing counts up
+const ctrTiles = (n, w) => { const s = String(Math.max(0, Math.round(n))).padStart(w, '0'), lead = s.length - String(Math.round(n)).length; return [...s].map((c, i) => `<span class="d${i < lead ? ' ghost' : ''}">${c}</span>`).join(''); };
+function ctrRoll(el, to, w, animate) {
+  if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.innerHTML = ctrTiles(to, w); return; }
+  const t0 = performance.now(), dur = 1100;
+  const step = (t) => { const k = Math.min(1, (t - t0) / dur); el.innerHTML = ctrTiles(to * (1 - Math.pow(1 - k, 3)), w); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
 async function tally(code) {
   if (!SITE) return;
   try {
@@ -840,8 +861,9 @@ async function tally(code) {
     if (!r.ok) return;
     const d = await r.json(), el = $('#tally');
     if (!d.made) return;
-    el.innerHTML = `<b>${fmt(d.made)}</b> traveller${d.made === 1 ? '' : 's'} made here · <b>${fmt(d.shared)}</b> in the gallery`;
-    el.hidden = false;
+    el.setAttribute('aria-label', `${fmt(d.made)} traveller${d.made === 1 ? '' : 's'} made, ${fmt(d.shared)} shared in the gallery`);
+    const first = el.hidden; el.hidden = false;
+    ctrRoll($('#ctrMade'), d.made, 4, first); ctrRoll($('#ctrShared'), d.shared, 2, first);
   } catch (_) {}
 }
 async function show() {

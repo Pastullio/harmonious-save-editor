@@ -27,7 +27,7 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   const pings = [];
   const hook = http.createServer(async (req, res) => { const chunks = []; for await (const c of req) chunks.push(c); pings.push(Buffer.concat(chunks).toString('latin1')); res.writeHead(204); res.end(); });
   await new Promise((r) => hook.listen(0, '127.0.0.1', r)); process.env.NOTIFY_TEST_HOOK = 'http://127.0.0.1:' + hook.address().port;
-  process.env.ADMIN_TOKEN = ADMIN; delete process.env.HOLD_PICTURES;
+  process.env.ADMIN_TOKEN = ADMIN; delete process.env.HOLD_PICTURES; process.env.MADE_EARLIER = '0';   // counts below start from nothing
   const fns = {}; for (const n of ['post', 'posts', 'img', 'report', 'remove', 'admin', 'manage', 'stats']) fns['/api/' + n] = (await import(path.join(FN, n + '.mjs'))).default;
   const TYPES = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.js': 'text/javascript', '.css': 'text/css' };
   const server = http.createServer(async (req, res) => {
@@ -70,7 +70,12 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   ok('the card\'s name starts as the save\'s, and can be changed before posting', (await p.inputValue('#pbNameIn')) === 'Traveller');
   ok('posting comes first: the post box sits above the copy buttons, which step back', await p.evaluate(() => { const pb = document.querySelector('#postbox'), cp = document.querySelector('#copyPost'); return !!(pb.compareDocumentPosition(cp) & Node.DOCUMENT_POSITION_FOLLOWING) && !cp.classList.contains('main'); }) && await p.isVisible('#orcopy'));
   await p.waitForFunction(() => !document.querySelector('#tally').hidden);
-  ok('the page counts the traveller made (only a hash kept) and shows the tally', /1\s*traveller made here/.test(await p.textContent('#tally')) && (await (await api('/api/stats')).json()).made === 1);
+  ok('the page counts the traveller made (only a hash kept) and shows the tally', /^1 traveller made, 0 shared/.test(await p.getAttribute('#tally', 'aria-label')) && (await (await api('/api/stats')).json()).made === 1);
+  // the Galactic registry (owner 2026-12-08): at the top beside the site's links, digit tiles with the leading zeros dimmed
+  await p.waitForTimeout(1300);
+  const reg = await p.evaluate(() => ({ inNav: !!document.querySelector('nav.top #tally'), made: [...document.querySelectorAll('#ctrMade .d')].map((x) => x.textContent).join(''), ghosts: document.querySelectorAll('#ctrMade .d.ghost').length, shared: [...document.querySelectorAll('#ctrShared .d')].map((x) => x.textContent).join(''), words: document.querySelector('#tally').textContent }));
+  ok('the counter sits in the top bar as a Galactic registry: 0001 travellers, 00 shared', reg.inNav && reg.made === '0001' && reg.ghosts === 3 && reg.shared === '00' && /Galactic registry/i.test(reg.words) && /Gallery/i.test(reg.words));
+  await p.screenshot({ path: path.join(out, 'registry.png'), clip: { x: 0, y: 0, width: 1280, height: 200 } });
   await api('/api/stats', { code: await p.inputValue('#code') });
   ok('the same look counts once', (await (await api('/api/stats')).json()).made === 1);
   const myCode = await p.inputValue('#code');
@@ -213,6 +218,13 @@ const codeFor = (name, groups, cols = [[0.1, 0.5, 0.9, 1]]) => 'HDT1:' + zlib.de
   await d.goto(appUrl); await d.waitForSelector('.slot-row'); await d.click('.slot-row'); await d.waitForSelector('#app:not(.hidden)');
   await d.click('nav button[data-s="exosuit"]'); d.evaluate(() => travellerShareCode()).catch(() => {}); await d.waitForSelector('#tsPost');
   ok('DryDock\'s Share offers Post to the gallery', (await d.textContent('#tsPost')) === 'Post to the gallery');
+  // DryDock's share codes count in the registry too (owner 2026-12-08), through the app, each look once
+  const before = (await (await api('/api/stats')).json()).made, drycode = codeFor('DryMade', ['HEAD_GEK', 'TORSO_DRY']);
+  const viaApp = await d.evaluate(async (c) => { const one = async () => (await (await api('/api/gallery/made', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: c }) })).json()).made; return [await one(), await one(), GALLERY_MADE.size >= 1]; }, drycode).catch((e) => [e.message]);
+  ok('a code made in DryDock counts once in travellers made, and Share sends its own', viaApp[0] === before + 1 && viaApp[1] === before + 1 && viaApp[2] === true);
+  delete process.env.MADE_EARLIER;
+  ok('the count starts with the 8 made before DryDock was counted', (await (await api('/api/stats')).json()).made === before + 1 + 8);
+  process.env.MADE_EARLIER = '0';
   await d.click('#tsPost'); await d.waitForSelector('#tgPost'); await d.waitForFunction(() => !document.querySelector('#tgPic .live-dot'));
   ok('without the game files it posts without a picture, and says so', await d.isDisabled('#tgWithPic') && /needs the game files/.test(await d.textContent('#tgPic')));
   ok('DryDock\'s post dialog has the name, ready to change', (await d.inputValue('#tgName')) === 'Traveller');

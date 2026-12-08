@@ -1,5 +1,5 @@
-// GET /api/stats: {made, shared}: travellers made on the site (each look once) and in the gallery.
-// POST /api/stats {code}: count a code the page just made from a save (only a hash of it is kept).
+// GET /api/stats: {made, shared}: travellers made (each look once) and in the gallery.
+// POST /api/stats {code}: count a code just made from a save, on the site or by DryDock's Share (only a hash of it is kept).
 import { store, json, fail, sha, ipHash, rateOk, readCode, readBody, countMade, readStats } from '../lib/core.mjs';
 
 export default async (req, context) => {

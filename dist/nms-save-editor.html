@@ -2795,6 +2795,7 @@ async function travRender(buf, size) {
 async function travellerShareCode() {
   const t = { name: travellerName(), groups: travellerGroups(), look: travellerLook() };
   const code = await travCodeMake(t), post = '```\n' + code + '\n```', fits = post.length <= DISCORD_MAX;
+  galleryMade(code);
   const copy = async () => { try { await navigator.clipboard.writeText(post); toast('Share code copied. Paste it into Discord.'); return true; } catch (_) { toast('Couldn\'t reach the clipboard. Select the code and copy it.', true); return false; } };
   await copy();
   await customDialog({ title: 'Share ' + t.name, wide: true, html: `<p>Your traveller's look as a share code. Post it in Discord (with a picture, so people see who they are getting); anyone with DryDock copies the code and adds it under <b>Shared travellers</b>. The code holds the parts, colours and texture choices only: the model is built from their own game files.</p>
@@ -2817,6 +2818,9 @@ async function travellerShareCode() {
 const GALLERY_SITE = 'https://harmonious-travellers.netlify.app';
 // the gallery card this look was posted as from here (its id is sha256 of the code; the manage key came back then)
 const galleryPosts = () => { try { const l = JSON.parse(localStorage.getItem('hse-gallery-posts') || '[]'); return Array.isArray(l) ? l : []; } catch (_) { return []; } };
+// a share code made here counts in the gallery's "travellers made" (only a hash is kept there); once per look per run
+const GALLERY_MADE = new Set();
+const galleryMade = (code) => { if (!APP || GALLERY_MADE.has(code)) return; GALLERY_MADE.add(code); api('/api/gallery/made', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).catch(() => {}); };
 const galleryPostFor = (code) => { const l = galleryPosts(); return l.find((x) => x.code === code) || null; };
 async function postToGallery(t, code, opt = {}) {
   let pic = null, picUrl = '';
