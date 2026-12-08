@@ -123,7 +123,7 @@ b.harmonious_curl_r = 0.6
 ok("each traveller keeps its own hand sliders", abs(b.harmonious_curl_r - 0.6) < 1e-6 and a.harmonious_curl_r == 0.0)
 
 # the panels in the owner's order (add-on 1.43.0, 2026-12-08), each drawing without an error, with and without travellers
-ORDER = ["LiveLink", "Support the creator", "Export", "Import", "Your scene", "Pose Mode", "Pose", "Body parts", "Multi-tool", "Lighting", "Camera view", "3D print"]
+ORDER = ["LiveLink", "Support the creator", "Export", "Import", "Lighting", "Your scene", "Pose Mode", "Pose", "Body parts", "Multi-tool", "Camera view", "3D print"]
 panels = sorted((c for c in live.CLASSES if issubclass(c, bpy.types.Panel)), key=lambda c: c.bl_order)
 ok("the panels come in the owner's order", [c.bl_label for c in panels] == ORDER)
 

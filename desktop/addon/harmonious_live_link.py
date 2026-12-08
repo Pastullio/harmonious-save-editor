@@ -3784,8 +3784,8 @@ def draw_who(layout, arm):
 
 class HARMONIOUS_PT_mode(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Pose Mode"
-    bl_idname = "HARMONIOUS_PT_ll_mode"
-    bl_order = 5
+    bl_idname = "HARMONIOUS_PT_ll2_mode"
+    bl_order = 6
     header_icon = ("s_mode", "POSE_HLT")
 
     @classmethod
@@ -3803,8 +3803,8 @@ class HARMONIOUS_PT_mode(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_poses(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Pose"
-    bl_idname = "HARMONIOUS_PT_ll_poses"
-    bl_order = 6
+    bl_idname = "HARMONIOUS_PT_ll2_poses"
+    bl_order = 7
     header_icon = ("s_pose", "ARMATURE_DATA")
 
     @classmethod
@@ -3849,8 +3849,8 @@ class HARMONIOUS_PT_poses(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_parts(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Body parts"
-    bl_idname = "HARMONIOUS_PT_ll_parts"
-    bl_order = 7
+    bl_idname = "HARMONIOUS_PT_ll2_parts"
+    bl_order = 8
     bl_options = {"DEFAULT_CLOSED"}
     header_icon = ("s_parts", "BONE_DATA")
 
@@ -3880,8 +3880,8 @@ class HARMONIOUS_PT_parts(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_tool(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Multi-tool"
-    bl_idname = "HARMONIOUS_PT_ll_tool"
-    bl_order = 8
+    bl_idname = "HARMONIOUS_PT_ll2_tool"
+    bl_order = 9
     header_icon = ("s_tool", "TOOL_SETTINGS")
 
     @classmethod
@@ -4840,8 +4840,8 @@ class HARMONIOUS_PT_scene(LiveLinkPanel, bpy.types.Panel):
     """What has been brought in (owner 2026-12-08: Import shows what can come in; what's in the scene, its colours and
     the buttons to pick it go here): the travellers, who the tools work on, and the backdrops with their colours."""
     bl_label = "Your scene"
-    bl_idname = "HARMONIOUS_PT_ll_scene"
-    bl_order = 4
+    bl_idname = "HARMONIOUS_PT_ll2_scene"
+    bl_order = 5
     header_icon = ("s_ship", "OUTLINER_COLLECTION")
 
     @classmethod
@@ -4910,8 +4910,8 @@ class HARMONIOUS_PT_scene(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_light(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Lighting"
-    bl_idname = "HARMONIOUS_PT_ll_light"
-    bl_order = 9
+    bl_idname = "HARMONIOUS_PT_ll2_light"
+    bl_order = 4
     header_icon = ("s_light", "LIGHT_AREA")
 
     @classmethod
@@ -5756,7 +5756,10 @@ OLD_PANELS = ("HARMONIOUS_PT_live", "HARMONIOUS_PT_build", "HARMONIOUS_PT_travel
               "HARMONIOUS_PT_mode", "HARMONIOUS_PT_import", "HARMONIOUS_PT_light", "HARMONIOUS_PT_camera",
               # the first test copy of 1.43.0 had Export above Support; a file keeps a panel's place by its id, so they
               # have new ids (owner 2026-12-08)
-              "HARMONIOUS_PT_ll_export", "HARMONIOUS_PT_ll_support")
+              "HARMONIOUS_PT_ll_export", "HARMONIOUS_PT_ll_support",
+              # Lighting moved above Your scene (owner 2026-12-08), so the panels whose places changed have new ids too
+              "HARMONIOUS_PT_ll_light", "HARMONIOUS_PT_ll_scene", "HARMONIOUS_PT_ll_mode", "HARMONIOUS_PT_ll_poses",
+              "HARMONIOUS_PT_ll_parts", "HARMONIOUS_PT_ll_tool")
 
 
 def drop_old_panels():
