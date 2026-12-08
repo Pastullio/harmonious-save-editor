@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.08.1511",
+  "version": "2026.12.08.1556",
   "date": "2026-12-08",
-  "size": 15442944,
-  "sha256": "b25f4d2821ca12f279e7197907e5b70a2d674a10a180900de5b2fa656d82912c",
-  "notes": "Sharing a traveller code (Traveller › Share) now counts it in the gallery website's Galactic registry, the travellers-made counter. Only a fingerprint of the code is kept, each look once.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1511/HarmoniousSaveEditor.exe",
+  "size": 15451648,
+  "sha256": "61dd807c166127d8821de4bf83a338265b98e88592b61d1ed4807688850971b6",
+  "notes": "Starships in Blender: LiveLink's Backdrop box (Lighting & Rendering) now lists your save's starships, fighters, haulers, explorers, shuttles, exotics, interceptors and living ships. Add brings one in, textured in its own colours, behind your traveller.\nShips built at the fabricator come with their real parts. For other ships, set their parts with Choose parts on the Starships page first.\nReinstall the LiveLink add-on (1.39.0) to get it: Traveller › Get LiveLink › Install it in Blender for me.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.1556/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

@@ -1,5 +1,14 @@
 [
  {
+  "version": "2026.12.08.1556",
+  "date": "2026-12-08",
+  "notes": [
+   "Starships in Blender: LiveLink's Backdrop box (Lighting & Rendering) now lists your save's starships, fighters, haulers, explorers, shuttles, exotics, interceptors and living ships. Add brings one in, textured in its own colours, behind your traveller.",
+   "Ships built at the fabricator come with their real parts. For other ships, set their parts with Choose parts on the Starships page first.",
+   "Reinstall the LiveLink add-on (1.39.0) to get it: Traveller › Get LiveLink › Install it in Blender for me."
+  ]
+ },
+ {
   "version": "2026.12.08.1511",
   "date": "2026-12-08",
   "notes": [

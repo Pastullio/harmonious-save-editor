@@ -157,6 +157,7 @@ var trav struct {
 	name   string
 	look   string // the save's colours and texture choices (travLook as JSON)
 	tools  []toolRef
+	ships  []toolRef // the save's starships (not corvettes), for the add-on's "Add a starship" backdrop
 	// travellers other people shared as codes (the page sends its list), for the add-on's "Import a shared traveller"
 	// list, and one the page asked Blender to bring in now ("Add to Blender"; who: 0 the save's own, n shared[n-1])
 	shared []sharedTrav
@@ -237,6 +238,7 @@ type toolRef struct {
 	Scene string          `json:"scene"`
 	Seed  string          `json:"seed"`
 	Picks json.RawMessage `json:"picks"`
+	Look  json.RawMessage `json:"look,omitempty"` // a starship's own colours (shipLook)
 }
 
 func toolNames() []string {
@@ -245,6 +247,48 @@ func toolNames() []string {
 		out = append(out, t.Name)
 	}
 	return out
+}
+
+func shipNames() []string {
+	out := []string{}
+	for _, t := range trav.ships {
+		out = append(out, t.Name)
+	}
+	return out
+}
+
+// GET /api/live/starship?i=N (the add-on, with the live token) -> that starship as a textured .glb in its own colours
+// (owner 2026-12-08, a player: "can I also import ships? … interceptors or exotic ships"). Its parts are the save's
+// for a ship built at the fabricator, else the picks made in Choose parts, else DryDock's guess from the seed.
+func handleLiveStarship(w http.ResponseWriter, r *http.Request) {
+	i, err := strconv.Atoi(r.URL.Query().Get("i"))
+	trav.Lock()
+	var t toolRef
+	ok := err == nil && i >= 0 && i < len(trav.ships)
+	if ok {
+		t = trav.ships[i]
+	}
+	trav.Unlock()
+	if !ok {
+		http.Error(w, "Open a save in Harmonious DryDock first.", http.StatusNotFound)
+		return
+	}
+	sc := normGamePath(t.Scene)
+	if !scenePathRe.MatchString(sc) || strings.Contains(sc, "..") {
+		http.Error(w, "not a model path", http.StatusBadRequest)
+		return
+	}
+	look := ""
+	if len(t.Look) > 0 && string(t.Look) != "null" {
+		look = string(t.Look)
+	}
+	glb, err := modelGLB(sc, t.Seed, string(t.Picks), look, t.Name, nil, "", 1)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "model/gltf-binary")
+	w.Write(glb)
 }
 
 // GET /api/live/tool?i=N (the add-on, with the live token) -> that multi-tool as a textured .glb
@@ -291,6 +335,7 @@ func handleLiveTraveller(w http.ResponseWriter, r *http.Request) {
 			Name   string          `json:"name"`
 			Look   json.RawMessage `json:"look"`
 			Tools  []toolRef       `json:"tools"`
+			Ships  []toolRef       `json:"ships"`
 			Shared []sharedTrav    `json:"shared"`
 		}
 		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&v); err != nil {
@@ -298,7 +343,7 @@ func handleLiveTraveller(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		trav.Lock()
-		trav.groups, trav.name, trav.look, trav.tools, trav.shared = v.Groups, strings.TrimSpace(v.Name), string(v.Look), v.Tools, v.Shared
+		trav.groups, trav.name, trav.look, trav.tools, trav.ships, trav.shared = v.Groups, strings.TrimSpace(v.Name), string(v.Look), v.Tools, v.Ships, v.Shared
 		trav.Unlock()
 		writeJSON(w, map[string]any{"ok": true})
 		return

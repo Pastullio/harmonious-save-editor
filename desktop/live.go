@@ -178,13 +178,13 @@ func handleLiveBuild(w http.ResponseWriter, r *http.Request) {
 			base = json.RawMessage("null")
 		}
 		trav.Lock()
-		tname, tools, shared := trav.name, toolNames(), sharedNames()
+		tname, tools, ships, shared := trav.name, toolNames(), shipNames(), sharedNames()
 		var want map[string]any
 		if addonAtLeast(r.URL.Query().Get("addon"), 1, 30) { // older add-ons don't act on it, so it waits for one that does
 			want = wantedImport()
 		}
 		trav.Unlock()
-		writeJSON(w, map[string]any{"ok": true, "armed": armed, "target": target, "slot": slot, "corvettes": corvettes, "kind": kind, "base": base, "version": appVersion, "traveller": tname, "tools": tools, "exports": exportsDir(), "addon": addonVersion, "blends": rememberedBlends(), "travellers": shared, "import": want})
+		writeJSON(w, map[string]any{"ok": true, "armed": armed, "target": target, "slot": slot, "corvettes": corvettes, "kind": kind, "base": base, "version": appVersion, "traveller": tname, "tools": tools, "ships": ships, "exports": exportsDir(), "addon": addonVersion, "blends": rememberedBlends(), "travellers": shared, "import": want})
 		return
 	}
 	if r.Method != http.MethodPost {

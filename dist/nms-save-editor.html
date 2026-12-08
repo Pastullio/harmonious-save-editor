@@ -2724,7 +2724,10 @@ async function travellerShare() {
   // the save's multi-tools too, for "Hold a multi-tool" in Blender
   const tools = [];
   try { for (const it of coverItems().filter((x) => x.kind === 'tool' && x.scene)) tools.push({ name: it.name, scene: it.scene, seed: it.seed || '', picks: { ...(it.picks || {}), ...(await partsOf(it.key)) } }); } catch (_) {}
-  api('/api/live/traveller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name: travellerName(), look: travellerLook(), tools, shared }) }).catch(() => {});
+  // and its starships (not corvettes: those come from their .blend), for the add-on's "Add a starship" backdrop
+  const shipsOut = [];
+  try { for (const it of coverItems().filter((x) => x.kind === 'ship' && x.scene)) shipsOut.push({ name: it.name, scene: it.scene, seed: it.seed || '', picks: { ...(it.picks || {}), ...(await partsOf(it.key)) }, look: shipLook(it.i) }); } catch (_) {}
+  api('/api/live/traveller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name: travellerName(), look: travellerLook(), tools, ships: shipsOut, shared }) }).catch(() => {});
   // build (or find) the textured traveller in the background now, so the Exosuit card doesn't wait for it later
   setTimeout(() => { if (S.save && !document.hidden) api(travGlbUrl(groups, travellerName(), travellerLook())).then((r) => r.arrayBuffer()).catch(() => {}); }, 4000);
 }
@@ -5087,6 +5090,7 @@ async function partsDialog(it, onSaved) {
   if (!res) return;
   if (res === 'reset') { try { await IDB.del('parts:' + it.key); } catch (_) {} toolSeedRecord(it, null); }
   else { const all = {}; for (const { g, ids, cur } of visible(tree.groups)) all[g.group] = merge(all[g.group], ids, cur); try { await IDB.put('parts:' + it.key, all); } catch (_) {} if (seedLab) toolSeedRecord(it, checked ? all : null); }
+  if (APP && S.save) travellerShare().catch(() => {});   // Blender's starships and multi-tools take the new parts
   it.modelTried = false; it.model = null; it.still = null; COVER_MEM.model.delete(it.key); COVER_MEM.still.delete(it.key); await loadModel(it);
   toast('Parts saved for ' + it.name); onSaved && onSaved();
 }
