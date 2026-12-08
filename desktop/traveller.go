@@ -23,6 +23,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -310,31 +311,38 @@ func handleLiveDock(w http.ResponseWriter, r *http.Request) {
 // (owner 2026-12-08, a player: "can I also import ships? … interceptors or exotic ships"). Its parts are the save's
 // for a ship built at the fabricator, else the picks made in Choose parts, else DryDock's guess from the seed.
 func handleLiveStarship(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	i, err := strconv.Atoi(q.Get("i"))
-	trav.Lock()
-	var t toolRef
-	var ok bool
-	switch q.Get("from") {
-	case "dock":
-		ok = err == nil && i >= 0 && i < len(trav.dock)
-		if ok {
-			t = trav.dock[i]
-		}
-	case "send":
-		ok = err == nil && i == trav.sendShipID && trav.sendShip.Scene != ""
-		t = trav.sendShip
-	default:
-		ok = err == nil && i >= 0 && i < len(trav.ships)
-		if ok {
-			t = trav.ships[i]
-		}
-	}
-	trav.Unlock()
+	t, ok := liveShipRef(r)
 	if !ok {
 		http.Error(w, "Open a save in Harmonious DryDock first.", http.StatusNotFound)
 		return
 	}
+	sendShipGLB(w, t)
+}
+
+// liveShipRef: the ship a request names by ?i=&from=save|dock|send
+func liveShipRef(r *http.Request) (toolRef, bool) {
+	q := r.URL.Query()
+	i, err := strconv.Atoi(q.Get("i"))
+	trav.Lock()
+	defer trav.Unlock()
+	switch q.Get("from") {
+	case "dock":
+		if err == nil && i >= 0 && i < len(trav.dock) {
+			return trav.dock[i], true
+		}
+	case "send":
+		if err == nil && i == trav.sendShipID && trav.sendShip.Scene != "" {
+			return trav.sendShip, true
+		}
+	default:
+		if err == nil && i >= 0 && i < len(trav.ships) {
+			return trav.ships[i], true
+		}
+	}
+	return toolRef{}, false
+}
+
+func sendShipGLB(w http.ResponseWriter, t toolRef) {
 	sc := normGamePath(t.Scene)
 	if !scenePathRe.MatchString(sc) || strings.Contains(sc, "..") {
 		http.Error(w, "not a model path", http.StatusBadRequest)
@@ -351,6 +359,115 @@ func handleLiveStarship(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "model/gltf-binary")
 	w.Write(glb)
+}
+
+// Recolouring a starship backdrop in Blender (add-on 1.41.0, owner 2026-12-08). The add-on keeps the ship it
+// brought in (its ref) on the backdrop, so a ship sent long ago can still be repainted.
+
+// GET /api/live/starship/ref?i=&from= -> {ref, colours}: what the add-on keeps, and the colours the model shows
+// POST /api/live/starship/ref {ref} -> the same for a ref the add-on already has
+func handleLiveShipRef(w http.ResponseWriter, r *http.Request) {
+	var t toolRef
+	if r.Method == http.MethodPost {
+		var body struct {
+			Ref toolRef `json:"ref"`
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body) != nil || body.Ref.Scene == "" {
+			http.Error(w, "no ship", http.StatusBadRequest)
+			return
+		}
+		t = body.Ref
+	} else {
+		var ok bool
+		if t, ok = liveShipRef(r); !ok {
+			http.Error(w, "Open a save in Harmonious DryDock first.", http.StatusNotFound)
+			return
+		}
+	}
+	cols, err := shipColours(t)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	writeJSON(w, map[string]any{"ref": t, "colours": cols})
+}
+
+// POST /api/live/starship/paint {ref} -> the ship as a .glb painted in ref.look's colours (the add-on takes the textures)
+func handleLiveShipPaint(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Ref toolRef `json:"ref"`
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body) != nil || body.Ref.Scene == "" {
+		http.Error(w, "no ship", http.StatusBadRequest)
+		return
+	}
+	sendShipGLB(w, body.Ref)
+}
+
+type shipColour struct {
+	Palette string     `json:"p"`
+	Alt     string     `json:"a"`
+	Name    string     `json:"name"`
+	RGB     [3]float64 `json:"rgb"`
+}
+
+// the same names the page gives these colours (STAFF_COLOUR_NAMES)
+var colourOrder = []string{"Paint|Primary", "Crystal|Primary", "Rock|Primary", "Custom_Hands|Primary", "Custom_Hands|Alternative2", "Custom_Hands|Alternative1"}
+var colourNames = map[string]string{"Paint|Primary": "Paint", "Crystal|Primary": "Glow", "Rock|Primary": "Metal",
+	"Custom_Hands|Primary": "Trim", "Custom_Hands|Alternative2": "Trim 2", "Custom_Hands|Alternative1": "Markings"}
+
+func colourName(p, a string) string {
+	if n := colourNames[p+"|"+a]; n != "" {
+		return n
+	}
+	n := strings.ReplaceAll(p, "_", " ")
+	if a != "Primary" {
+		n += " " + strings.TrimPrefix(a, "Alternative")
+	}
+	return n
+}
+
+// shipColours: the palette colours the ship's textures take, with the colour each has now (the ship's own, else
+// the layer's own average)
+func shipColours(t toolRef) ([]shipColour, error) {
+	sc := normGamePath(t.Scene)
+	if !scenePathRe.MatchString(sc) || strings.Contains(sc, "..") {
+		return nil, errors.New("not a model path")
+	}
+	picks := map[string]string{}
+	if len(t.Picks) > 0 {
+		_ = json.Unmarshal(t.Picks, &picks)
+	}
+	resolvePickGroups(picks)
+	out := &meshOut{onlyDepth: 1, collect: true}
+	if err := buildMesh(sc, picks, t.Seed, 0, out, identity(), 0); err != nil {
+		return nil, err
+	}
+	var look *travLook
+	if len(t.Look) > 0 {
+		look = parseLook(string(t.Look))
+	}
+	cols := []shipColour{}
+	for _, u := range modelPalettes(out.parts) {
+		c := shipColour{Palette: u.Palette, Alt: u.Alt, Name: colourName(u.Palette, u.Alt),
+			RGB: [3]float64{float64(u.Avg[0]), float64(u.Avg[1]), float64(u.Avg[2])}}
+		if look != nil {
+			if v, ok := look.colour(u.Palette, u.Alt); ok {
+				c.RGB = v
+			}
+		}
+		cols = append(cols, c)
+	}
+	rank := func(c shipColour) int {
+		for i, k := range colourOrder {
+			if k == c.Palette+"|"+c.Alt {
+				return i
+			}
+		}
+		return len(colourOrder)
+	}
+	sort.SliceStable(cols, func(i, j int) bool { return rank(cols[i]) < rank(cols[j]) })
+	return cols, nil
 }
 
 // GET /api/live/tool?i=N (the add-on, with the live token) -> that multi-tool as a textured .glb

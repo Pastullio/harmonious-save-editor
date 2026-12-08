@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 40, 0),
+    "version": (1, 41, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -24,6 +24,7 @@ import os
 import tempfile
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -3894,8 +3895,266 @@ class HARMONIOUS_OT_add_starship(bpy.types.Operator):
         except RuntimeError as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
+        # what it is and the colours it shows, kept on the backdrop so it can be repainted later (add-on 1.41.0)
+        try:
+            got = editor_call("/api/live/starship/ref?i=%d&from=%s" % (i, frm), timeout=120)
+            info = json.loads(got.decode("utf-8"))
+            if info.get("colours"):
+                holder[SHIP_REF] = json.dumps(info["ref"])
+                holder[SHIP_COLS] = holder[SHIP_COLS0] = json.dumps(info["colours"])
+        except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError):
+            pass
         set_status("%s is in the scene (move it by its empty)" % holder.name)
         redraw()
+        return {"FINISHED"}
+
+
+# ---- Ship colours (add-on 1.41.0, owner 2026-12-08: "Is there a way to change the color in Blender?") ----
+# A starship backdrop keeps what it is (SHIP_REF) and its colours (SHIP_COLS; SHIP_COLS0 = as it came in). The
+# Colours box edits one backdrop's colours at a time (Scene.harmonious_colour_ship); a change asks DryDock to
+# repaint the ship's layered textures in those colours (only the paint layers change, as in DryDock) and swaps the
+# new pictures into the ship's materials. The save is never touched.
+SHIP_REF, SHIP_COLS, SHIP_COLS0 = "harmonious_ship_ref", "harmonious_ship_colours", "harmonious_ship_colours0"
+PAINT = {"due": 0.0, "ship": None, "busy": False, "result": None, "error": None, "loading": False}
+
+
+def editor_call(path, body=None, timeout=180):
+    """A request to DryDock with the live token (GET, or POST of a JSON body); the answer's bytes."""
+    addr = editor_address()
+    if addr is None:
+        raise OSError("Harmonious DryDock isn't running")
+    url, token = addr
+    headers = {"X-Live-Token": token}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url.replace("/api/live/build", path), data=data, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as res:
+        return res.read()
+
+
+def ship_colour_backdrops():
+    return [c for c in backdrops() if c.get(SHIP_REF)]
+
+
+def colour_changed(self, context):
+    if PAINT["loading"]:
+        return
+    holder = bpy.data.collections.get(context.scene.harmonious_colour_ship)
+    if holder is None or not holder.get(SHIP_REF):
+        return
+    holder[SHIP_COLS] = json.dumps([{"p": x.p, "a": x.a, "name": x.label, "rgb": [round(v, 4) for v in x.colour]}
+                                    for x in context.scene.harmonious_ship_colours])
+    paint_soon(holder.name)
+
+
+def paint_soon(name, wait=0.8):
+    """Repaint once the colour has settled (a colour picker changes it at every step)."""
+    PAINT["due"], PAINT["ship"] = time.time() + wait, name
+    if not bpy.app.timers.is_registered(paint_timer):
+        bpy.app.timers.register(paint_timer, first_interval=0.2)
+
+
+def ship_look(holder):
+    """The ref's look with the backdrop's colours put in (others the ship had stay)."""
+    ref = json.loads(holder[SHIP_REF])
+    look = ref.get("look") or {}
+    if not isinstance(look, dict):
+        look = {}
+    cols = [dict(c) for c in (look.get("c") or [])]
+    for x in json.loads(holder.get(SHIP_COLS) or "[]"):
+        rgb = [float(v) for v in x["rgb"]][:3] + [1.0]
+        hit = next((c for c in cols if str(c.get("p", "")).lstrip("^").lower() == x["p"].lower() and str(c.get("a", "")).lower() == x["a"].lower()), None)
+        if hit is not None:
+            hit["c"] = rgb
+        else:
+            cols.append({"p": x["p"], "a": x["a"], "c": rgb})
+    look["c"] = cols
+    ref["look"] = look
+    return ref
+
+
+def paint_timer():
+    if PAINT["busy"]:
+        return 0.3
+    if PAINT["result"] is not None or PAINT["error"] is not None:
+        name, data, err = PAINT["ship"], PAINT["result"], PAINT["error"]
+        PAINT["result"] = PAINT["error"] = None
+        holder = bpy.data.collections.get(PAINT.get("painted") or "")
+        if err:
+            set_status("Couldn't repaint it: %s" % err)
+        elif holder is not None:
+            n = apply_ship_paint(holder, data)
+            set_status("Repainted %s (%d materials)" % (holder.name, n))
+        redraw()
+        if PAINT["due"] == 0:
+            return None
+    if PAINT["due"] == 0:
+        return None
+    if time.time() < PAINT["due"]:
+        return 0.2
+    holder = bpy.data.collections.get(PAINT["ship"] or "")
+    PAINT["due"] = 0
+    if holder is None or not holder.get(SHIP_REF):
+        return None
+    ref, PAINT["painted"], PAINT["busy"] = ship_look(holder), holder.name, True
+    set_status("Painting %s…" % holder.name)
+    redraw()
+
+    def work():
+        try:
+            PAINT["result"] = editor_call("/api/live/starship/paint", {"ref": ref})
+        except urllib.error.HTTPError as error:
+            PAINT["error"] = error.read().decode("utf-8", "replace").strip() or str(error)
+        except (urllib.error.URLError, OSError) as error:
+            PAINT["error"] = "Couldn't reach Harmonious DryDock: %s" % error
+        finally:
+            PAINT["busy"] = False
+    threading.Thread(target=work, daemon=True).start()
+    return 0.3
+
+
+def glb_colour_images(data):
+    """{material name: its base colour picture's bytes} from a .glb."""
+    import struct
+    off, doc, blob = 12, None, b""
+    while off + 8 <= len(data):
+        n, kind = struct.unpack_from("<II", data, off)
+        chunk = data[off + 8:off + 8 + n]
+        if kind == 0x4E4F534A:
+            doc = json.loads(chunk.decode("utf-8"))
+        elif kind == 0x004E4942:
+            blob = chunk
+        off += 8 + n
+    out = {}
+    for m in (doc or {}).get("materials", []):
+        t = (m.get("pbrMetallicRoughness") or {}).get("baseColorTexture")
+        if not t:
+            continue
+        try:
+            img = doc["images"][doc["textures"][t["index"]]["source"]]
+            bv = doc["bufferViews"][img["bufferView"]]
+            o = bv.get("byteOffset", 0)
+            out[m.get("name", "")] = (blob[o:o + bv["byteLength"]], img.get("mimeType", "image/jpeg"))
+        except (KeyError, IndexError, TypeError):
+            continue
+    return out
+
+
+def _base_name(name):
+    import re
+    return re.sub(r"\.\d{3}$", "", name)
+
+
+def _colour_node(mat):
+    """The picture node that feeds the material's Base Color (directly or through a node or two)."""
+    if not mat or not mat.use_nodes:
+        return None
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return None
+    todo, seen = [bsdf.inputs["Base Color"]], set()
+    for _ in range(4):
+        nxt = []
+        for sock in todo:
+            for link in sock.links:
+                node = link.from_node
+                if node.type == "TEX_IMAGE":
+                    return node
+                if node.name not in seen:
+                    seen.add(node.name)
+                    nxt += [i for i in node.inputs if i.is_linked]
+        todo = nxt
+    return None
+
+
+def apply_ship_paint(holder, data):
+    """Swap the repainted pictures into the backdrop's own materials; how many changed."""
+    import tempfile
+    pics = glb_colour_images(data)
+    # Blender keeps names to 63 bytes, and a second copy of a ship gets .001 materials
+    by = {}
+    for k, v in pics.items():
+        by[k] = v
+        by[k.encode("utf-8")[:63].decode("utf-8", "ignore")] = v
+    done, images = 0, {}
+    mats = {s.material for o in holder.all_objects if o.type == "MESH" for s in o.material_slots if s.material}
+    for mat in mats:
+        pic = by.get(_base_name(mat.name))
+        node = _colour_node(mat)
+        if pic is None or node is None:
+            continue
+        key = id(pic[0])
+        if key not in images:
+            fd, tmp = tempfile.mkstemp(suffix=".png" if pic[1] == "image/png" else ".jpg")
+            with os.fdopen(fd, "wb") as f:
+                f.write(pic[0])
+            img = bpy.data.images.load(tmp)
+            img.pack()
+            img.name = "%s %s" % (holder.name, _base_name(mat.name))
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            images[key] = img
+        old = node.image
+        node.image = images[key]
+        if old is not None and old.users == 0:
+            bpy.data.images.remove(old)
+        done += 1
+    return done
+
+
+def load_colours(context, holder):
+    """Put a backdrop's colours in the Colours box."""
+    scene = context.scene
+    PAINT["loading"] = True
+    try:
+        scene.harmonious_ship_colours.clear()
+        for x in json.loads(holder.get(SHIP_COLS) or "[]"):
+            it = scene.harmonious_ship_colours.add()
+            it.p, it.a, it.label = x["p"], x["a"], x.get("name") or x["p"]
+            it.colour = [min(1.0, max(0.0, float(v))) for v in x["rgb"][:3]]
+    finally:
+        PAINT["loading"] = False
+
+
+class HarmoniousShipColour(bpy.types.PropertyGroup):
+    p: bpy.props.StringProperty()
+    a: bpy.props.StringProperty()
+    label: bpy.props.StringProperty()
+    colour: bpy.props.FloatVectorProperty(name="Colour", subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0,
+                                          default=(1.0, 1.0, 1.0), update=colour_changed)
+
+
+class HARMONIOUS_OT_ship_colours(bpy.types.Operator):
+    bl_idname = "harmonious.ship_colours"
+    bl_label = "Ship colours"
+    bl_description = "Change this starship's colours. DryDock repaints it (only in Blender: your save isn't changed)"
+    bl_options = {"REGISTER", "UNDO"}
+    name: bpy.props.StringProperty()
+    action: bpy.props.EnumProperty(items=(("OPEN", "Open", ""), ("CLOSE", "Close", ""), ("RESET", "Reset", "")), default="OPEN")
+
+    @classmethod
+    def description(cls, context, props):
+        if props.action == "RESET":
+            return "Put back the colours it came in with"
+        return "Close the colours" if props.action == "CLOSE" else "Change this starship's colours (only in Blender: your save isn't changed)"
+
+    def execute(self, context):
+        scene = context.scene
+        if self.action == "CLOSE":
+            scene.harmonious_colour_ship = ""
+            return {"FINISHED"}
+        holder = bpy.data.collections.get(self.name)
+        if holder is None or not holder.get(SHIP_REF):
+            return {"CANCELLED"}
+        if self.action == "RESET":
+            holder[SHIP_COLS] = holder.get(SHIP_COLS0) or holder.get(SHIP_COLS)
+            paint_soon(holder.name, 0)
+        scene.harmonious_colour_ship = holder.name
+        load_colours(context, holder)
         return {"FINISHED"}
 
 
@@ -4159,8 +4418,25 @@ class HARMONIOUS_PT_share(LiveLinkPanel, bpy.types.Panel):
             row = box.row(align=True)
             sel = row.operator(HARMONIOUS_OT_backdrop.bl_idname, text=c.name, icon="RESTRICT_SELECT_OFF")
             sel.name, sel.action = c.name, "SELECT"
+            if c.get(SHIP_REF):
+                open_ = scene.harmonious_colour_ship == c.name
+                cb = row.operator(HARMONIOUS_OT_ship_colours.bl_idname, text="", icon="COLOR", depress=open_)
+                cb.name, cb.action = c.name, ("CLOSE" if open_ else "OPEN")
             rm = row.operator(HARMONIOUS_OT_backdrop.bl_idname, text="", icon="X")
             rm.name, rm.action = c.name, "REMOVE"
+            if c.get(SHIP_REF) and scene.harmonious_colour_ship == c.name:
+                cbox = box.box()
+                head = cbox.row()
+                head.label(text="Colours (only in Blender)", icon="COLOR")
+                if PAINT["busy"] or (PAINT["due"] and PAINT["ship"] == c.name):
+                    head.label(text="Painting…")
+                col = cbox.column(align=True)
+                for x in scene.harmonious_ship_colours:
+                    r2 = col.row(align=True)
+                    r2.label(text=x.label)
+                    r2.prop(x, "colour", text="")
+                rs = cbox.operator(HARMONIOUS_OT_ship_colours.bl_idname, text="Put back its own colours", icon="LOOP_BACK")
+                rs.name, rs.action = c.name, "RESET"
         box = layout.box()
         box.label(text="Lighting", icon="LIGHT")
         box.prop(scene, "harmonious_lighting", text="")
@@ -4958,7 +5234,7 @@ def wrap(text, width):
 
 _KEYMAPS = []
 
-CLASSES = (HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
+CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
            HARMONIOUS_OT_pose_save, HARMONIOUS_OT_poses_folder, HARMONIOUS_OT_hold_tool, HARMONIOUS_OT_drop_tool, HARMONIOUS_OT_send_pose, HARMONIOUS_OT_picture,
            HARMONIOUS_OT_body_part, HARMONIOUS_OT_body_parts_clear, HARMONIOUS_OT_pose_mode, HARMONIOUS_OT_tab, HARMONIOUS_OT_light, HARMONIOUS_OT_select_light, HARMONIOUS_OT_send_ship,
            HARMONIOUS_OT_tip, HARMONIOUS_OT_camera, HARMONIOUS_OT_add_blend, HARMONIOUS_OT_add_starship, HARMONIOUS_OT_backdrop, HARMONIOUS_OT_print, HARMONIOUS_OT_print_preview, HARMONIOUS_OT_camera_view, HARMONIOUS_OT_clean_view,
@@ -4977,6 +5253,8 @@ def register():
         description="One of the multi-tools in the save open in the editor")
     bpy.types.Scene.harmonious_ship = bpy.props.EnumProperty(name="Starship", items=ship_items,
         description="One of the starships in the save open in DryDock")
+    bpy.types.Scene.harmonious_ship_colours = bpy.props.CollectionProperty(type=HarmoniousShipColour)
+    bpy.types.Scene.harmonious_colour_ship = bpy.props.StringProperty(name="Colours of", default="")
     bpy.types.Scene.harmonious_dock_ship = bpy.props.EnumProperty(name="Dock Yard starship", items=dock_items,
         description="A starship kept in DryDock's Dock Yard (its newest version). For an older version, open the ship in the Dock Yard and press Send to Blender")
     bpy.types.Scene.harmonious_quality = bpy.props.EnumProperty(name="Quality", default="QUICK", items=(
@@ -5070,6 +5348,8 @@ def unregister():
         bpy.app.timers.unregister(link_timer)
     if bpy.app.timers.is_registered(adopt_timer):
         bpy.app.timers.unregister(adopt_timer)
+    if bpy.app.timers.is_registered(paint_timer):
+        bpy.app.timers.unregister(paint_timer)
     if on_save in bpy.app.handlers.save_post:
         bpy.app.handlers.save_post.remove(on_save)
     del bpy.types.Scene.harmonious_live_on
@@ -5093,6 +5373,8 @@ def unregister():
     del bpy.types.Scene.harmonious_tool
     del bpy.types.Scene.harmonious_ship
     del bpy.types.Scene.harmonious_dock_ship
+    del bpy.types.Scene.harmonious_ship_colours
+    del bpy.types.Scene.harmonious_colour_ship
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
 

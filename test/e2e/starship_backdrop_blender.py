@@ -29,9 +29,29 @@ for o in list(bpy.data.objects):
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 1)); hull = bpy.context.active_object; hull.scale = (1, 4, 0.6); hull.name = "Hull"
 bpy.ops.mesh.primitive_cube_add(size=1, location=(2, 0, 1)); w1 = bpy.context.active_object; w1.scale = (3, 1, 0.1); w1.name = "Wing L"
 bpy.ops.mesh.primitive_cube_add(size=1, location=(-2, 0, 1)); w2 = bpy.context.active_object; w2.scale = (3, 1, 0.1); w2.name = "Wing R"
-glb = os.path.join(out, "ship.glb")
-bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB")
-data = open(glb, "rb").read()
+
+
+def painted(rgb):
+    """The ship's hull in one painted picture (as DryDock's layered textures come), exported as a .glb."""
+    img = bpy.data.images.new("paint", 8, 8)
+    img.pixels = list(rgb) * 64
+    mat = bpy.data.materials.get("Hull_Mat") or bpy.data.materials.new("Hull_Mat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    for n in [n for n in nt.nodes if n.type == "TEX_IMAGE"]:
+        nt.nodes.remove(n)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    nt.links.new(tex.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    hull.data.materials.clear()
+    hull.data.materials.append(mat)
+    path = os.path.join(out, "ship-%d%d%d.glb" % tuple(int(v) for v in rgb[:3]))
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB")
+    return open(path, "rb").read()
+
+
+data = painted((1, 0, 0, 1))    # as it came: red
+blue = painted((0, 0, 1, 1))    # as DryDock repaints it
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "corvette.blend"))   # empty scene: used below as a .blend backdrop
@@ -48,6 +68,13 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("X-Live-Token") != "tok":
             self.send_response(403); self.end_headers(); return
+        if self.path.startswith("/api/live/starship/ref"):
+            self.send_response(200); self.end_headers()
+            self.wfile.write(json.dumps({"ref": {"name": "Sentinel Interceptor", "scene": "models/common/spacecraft/s.scene.mbin", "seed": "0x1",
+                                                 "picks": {}, "look": {"c": [{"p": "Rock", "a": "Primary", "c": [0.5, 0.5, 0.5, 1]}], "t": []}},
+                                         "colours": [{"p": "Paint", "a": "Primary", "name": "Paint", "rgb": [1, 0, 0]},
+                                                     {"p": "Rock", "a": "Primary", "name": "Metal", "rgb": [0.5, 0.5, 0.5]}]}).encode())
+            return
         if self.path.startswith("/api/live/starship"):
             q = dict(x.split("=") for x in self.path.split("?")[1].split("&"))
             SEEN.append(q.get("from"))
@@ -60,7 +87,14 @@ class H(http.server.BaseHTTPRequestHandler):
         self.wfile.write(json.dumps({"armed": False, "ships": ["Old Hauler", "Sentinel Interceptor"]}).encode())
 
 
-SEEN = []
+    def do_POST(self):
+        if self.headers.get("X-Live-Token") != "tok" or self.path != "/api/live/starship/paint":
+            self.send_response(403); self.end_headers(); return
+        PAINTED.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        self.send_response(200); self.send_header("Content-Type", "model/gltf-binary"); self.end_headers(); self.wfile.write(blue)
+
+
+SEEN, PAINTED = [], []
 srv = http.server.HTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 live.editor_address = lambda: ("http://127.0.0.1:%d/api/live/build" % srv.server_port, "tok")
@@ -105,6 +139,63 @@ ok("a version sent from the Dock Yard comes in under its name", r4 == {"FINISHED
 live.LINK["ship_want"] = {"id": 7, "name": "Old Explorer"}
 live.link_timer()
 ok("the check-in's hand-off brings that version in once", live.LINK["ship_want"] is None and len([o for o in bpy.data.objects if o.name.startswith("Old Explorer (move me)")]) == 2)
+
+# Colours (add-on 1.41.0, owner 2026-12-08: "Is there a way to change the color in Blender?"): the backdrop keeps
+# what it is and its colours; a change asks DryDock to repaint it and the new pictures go into its own materials
+import time
+holder = bpy.data.collections.get("Sentinel Interceptor")
+ok("a starship backdrop keeps what it is and its colours", holder.get(live.SHIP_REF) and len(json.loads(holder[live.SHIP_COLS])) == 2)
+r5 = bpy.ops.harmonious.ship_colours(name=holder.name, action="OPEN")
+cols = scene.harmonious_ship_colours
+ok("the colour button opens its colours, named as DryDock names them", r5 == {"FINISHED"} and scene.harmonious_colour_ship == holder.name
+   and [x.label for x in cols] == ["Paint", "Metal"] and tuple(round(v, 3) for v in cols[0].colour) == (1, 0, 0))
+
+
+def pixel(h):
+    mats = {s.material for o in h.all_objects if o.type == "MESH" for s in o.material_slots if s.material}
+    m = next(m for m in mats if m.name.startswith("Hull_Mat"))
+    return tuple(round(v, 2) for v in live._colour_node(m).image.pixels[:3])
+
+
+ok("…the ship starts red", pixel(holder) == (1, 0, 0))
+other = bpy.data.collections.get("Stored Explorer (Explorer)")
+cols[0].colour = (0, 0, 1)
+for _ in range(100):
+    if live.paint_timer() is None:
+        break
+    time.sleep(0.1)
+sent = PAINTED[-1]["ref"] if PAINTED else {}
+ok("a changed colour asks DryDock to repaint it once, with that colour and the ship's other colours kept",
+   len(PAINTED) == 1 and sent.get("scene", "").endswith("s.scene.mbin")
+   and {"p": "Paint", "a": "Primary", "c": [0.0, 0.0, 1.0, 1.0]} in sent["look"]["c"] and {"p": "Rock", "a": "Primary", "c": [0.5, 0.5, 0.5, 1.0]} in sent["look"]["c"])
+ok("…and the new picture goes into this ship's own material", pixel(holder) == (0, 0, 1))
+ok("…other ships keep theirs", other is None or pixel(other) == (1, 0, 0))
+ok("…and it remembers the new colour", json.loads(holder[live.SHIP_COLS])[0]["rgb"] == [0.0, 0.0, 1.0])
+bpy.ops.harmonious.ship_colours(name=holder.name, action="RESET")
+for _ in range(100):
+    if live.paint_timer() is None:
+        break
+    time.sleep(0.1)
+ok("Put back its own colours asks for the colours it came in with", len(PAINTED) == 2 and {"p": "Paint", "a": "Primary", "c": [1.0, 0.0, 0.0, 1.0]} in PAINTED[-1]["ref"]["look"]["c"]
+   and tuple(round(v, 3) for v in scene.harmonious_ship_colours[0].colour) == (1, 0, 0))
+
+
+class Lay:   # draws the panel into text, to see the box is there
+    def __init__(self, out): self.out = out
+    def __getattr__(self, k): return lambda *a, **kw: Lay(self.out)
+    def label(self, text="", **kw): self.out.append(text)
+    def operator(self, idname, text="", **kw):
+        self.out.append(text or idname)
+        return type("P", (), {})()
+    def prop(self, *a, **kw): self.out.append("prop")
+
+
+lines = []
+try:
+    live.HARMONIOUS_PT_share.draw(type("Pnl", (), {"layout": Lay(lines)})(), bpy.context)
+except Exception:
+    traceback.print_exc()
+ok("the Backdrop box shows the colours under the ship", "Colours (only in Blender)" in lines and "Put back its own colours" in lines)
 
 print("ALL PASS" if not fails else "FAILED: " + "; ".join(fails), flush=True)
 os._exit(1 if fails else 0)   # the add-on's link thread would keep Python running

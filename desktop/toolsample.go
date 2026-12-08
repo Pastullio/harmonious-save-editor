@@ -62,6 +62,14 @@ func shipSampleWants(n string) bool {
 		if strings.Contains(n, "/biggs/") || strings.Contains(n, "/industrial/") || strings.Contains(n, "/frigates/") || strings.Contains(n, "/commonparts/") {
 			return false
 		}
+		// animations and what plays them (owner 2026-12-08: moving parts in Blender), and the haulers' geometry
+		// (the Iron Vulture's turbine sat under the hull: `ridesJoint` needs checking on the real files)
+		if strings.HasSuffix(n, ".anim.mbin") || strings.HasSuffix(n, ".entity.mbin") {
+			return true
+		}
+		if strings.Contains(n, "/dropships/") && strings.Contains(n, ".geometry.") {
+			return true
+		}
 		return strings.HasSuffix(n, ".scene.mbin") || strings.HasSuffix(n, ".descriptor.mbin") || strings.HasSuffix(n, ".material.mbin")
 	case strings.HasSuffix(n, ".texture.mbin"):
 		return strings.Contains(n, "/spacecraft/") && !strings.Contains(n, "/biggs/") && !strings.Contains(n, "/industrial/") && !strings.Contains(n, "/frigates/")
