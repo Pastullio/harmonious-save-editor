@@ -5335,7 +5335,7 @@ PICTURE_STEPS = (
 
 class HARMONIOUS_PT_export(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Export"
-    bl_idname = "HARMONIOUS_PT_ll_export"
+    bl_idname = "HARMONIOUS_PT_ll2_export"
     bl_order = 2
     header_icon = ("s_export", "EXPORT")
 
@@ -5452,7 +5452,7 @@ class HARMONIOUS_PT_print(LiveLinkPanel, bpy.types.Panel):
 
 class HARMONIOUS_PT_support(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Support the creator"
-    bl_idname = "HARMONIOUS_PT_ll_support"
+    bl_idname = "HARMONIOUS_PT_ll2_support"
     bl_order = 1
     header_icon = "FUND"
     bl_options = {"DEFAULT_CLOSED"}  # one line until opened (owner, 2026-11-06: open was too in-your-face)
@@ -5513,7 +5513,10 @@ CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_send,
 # new ones), so register takes them out first.
 OLD_PANELS = ("HARMONIOUS_PT_live", "HARMONIOUS_PT_build", "HARMONIOUS_PT_traveller", "HARMONIOUS_PT_poses", "HARMONIOUS_PT_parts",
               "HARMONIOUS_PT_tool", "HARMONIOUS_PT_share", "HARMONIOUS_PT_export", "HARMONIOUS_PT_print", "HARMONIOUS_PT_support",
-              "HARMONIOUS_PT_mode", "HARMONIOUS_PT_import", "HARMONIOUS_PT_light", "HARMONIOUS_PT_camera")
+              "HARMONIOUS_PT_mode", "HARMONIOUS_PT_import", "HARMONIOUS_PT_light", "HARMONIOUS_PT_camera",
+              # the first test copy of 1.43.0 had Export above Support; a file keeps a panel's place by its id, so they
+              # have new ids (owner 2026-12-08)
+              "HARMONIOUS_PT_ll_export", "HARMONIOUS_PT_ll_support")
 
 
 def drop_old_panels():

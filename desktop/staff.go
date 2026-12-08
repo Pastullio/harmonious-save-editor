@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 )
 
 const staffScene = "MODELS/COMMON/WEAPONS/MULTITOOL/STAFFMULTITOOL.SCENE.MBIN"
@@ -128,7 +129,13 @@ func staffNames(groups []string) []string {
 }
 
 // modelPalettes lists the palette colours a model's layered textures take, in the order its materials appear.
-func modelPalettes(parts []meshPart) []palUse {
+func modelPalettes(parts []meshPart) []palUse { return modelPalettesLook(parts, nil) }
+
+// modelPalettesLook: the palette colours the model shows with this look's finish (texture options): the layer
+// picture the look picks, as layeredColour paints it (owner 2026-12-08: Blender listed colours of the ship's other
+// finish, so changing them did nothing). Avg is what that layer shows unpainted (the game's own average when it
+// gives one, else the picture's).
+func modelPalettesLook(parts []meshPart, look *travLook) []palUse {
 	var out []palUse
 	seen, mats := map[string]bool{}, map[string]bool{}
 	for _, p := range parts {
@@ -148,15 +155,18 @@ func modelPalettes(parts []meshPart) []palUse {
 		if err != nil {
 			continue
 		}
-		var none *travLook
 		for _, ly := range parseProceduralTexture(tex) {
-			t := none.pick(ly)
+			t := look.pick(ly)
 			if t == nil || t.palette == "" || t.alt == "" || t.alt == "None" {
 				continue
 			}
 			if k := t.palette + "|" + t.alt; !seen[k] {
 				seen[k] = true
-				out = append(out, palUse{Palette: t.palette, Alt: t.alt, Avg: [3]float32{t.avg[0], t.avg[1], t.avg[2]}, Layer: ly.name})
+				avg := [3]float32{t.avg[0], t.avg[1], t.avg[2]}
+				if !t.override && look != nil {
+					avg = layerAverage(t.file)
+				}
+				out = append(out, palUse{Palette: t.palette, Alt: t.alt, Avg: avg, Layer: ly.name})
 			}
 		}
 	}
@@ -181,4 +191,47 @@ func handleStaff(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, res)
+}
+
+var (
+	layerAvgMu sync.Mutex
+	layerAvgs  = map[string][3]float32{}
+)
+
+// layerAverage: a layer picture's average colour, weighed by how solid it is (all its pixels alike when it is all but
+// see-through), as recolour measures it.
+func layerAverage(file string) [3]float32 {
+	layerAvgMu.Lock()
+	if v, ok := layerAvgs[file]; ok {
+		layerAvgMu.Unlock()
+		return v
+	}
+	layerAvgMu.Unlock()
+	var out [3]float32
+	if b, err := gameFile(file); err == nil {
+		if img, err := decodeDDS(shrinkDDS(b, 256)); err == nil {
+			var sum, plain [3]float64
+			var w, n float64
+			for i := 0; i+3 < len(img.Pix); i += 4 * 3 {
+				a := float64(img.Pix[i+3]) / 255
+				for c := 0; c < 3; c++ {
+					v := float64(img.Pix[i+c]) / 255
+					sum[c] += v * a
+					plain[c] += v
+				}
+				w += a
+				n++
+			}
+			if w < n*0.01 {
+				sum, w = plain, n
+			}
+			if w > 0 {
+				out = [3]float32{float32(sum[0] / w), float32(sum[1] / w), float32(sum[2] / w)}
+			}
+		}
+	}
+	layerAvgMu.Lock()
+	layerAvgs[file] = out
+	layerAvgMu.Unlock()
+	return out
 }

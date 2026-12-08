@@ -448,7 +448,11 @@ func shipColours(t toolRef) ([]shipColour, error) {
 		look = parseLook(string(t.Look))
 	}
 	cols := []shipColour{}
-	for _, u := range modelPalettes(out.parts) {
+	pick := look
+	if pick == nil {
+		pick = &travLook{} // no look: still measure each layer's own colour
+	}
+	for _, u := range modelPalettesLook(out.parts, pick) {
 		c := shipColour{Palette: u.Palette, Alt: u.Alt, Name: colourName(u.Palette, u.Alt),
 			RGB: [3]float64{float64(u.Avg[0]), float64(u.Avg[1]), float64(u.Avg[2])}}
 		if look != nil {
