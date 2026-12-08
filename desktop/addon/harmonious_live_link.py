@@ -2954,7 +2954,7 @@ def build_glb(context):
     if arm is not None:
         skip.update(traveller_meshes(arm))
         skip.update(held_tools(arm))
-    skip.update(o for o in bpy.data.objects if o.get(PREVIEW_TAG))
+    skip.update(o for o in bpy.data.objects if o.get(PREVIEW_TAG) or o.get(GROUND_TAG))
     coll = bpy.data.collections.new("_harmonious_ship_export")
     context.scene.collection.children.link(coll)
     made = []
@@ -3221,6 +3221,12 @@ LIGHTINGS = (
     ("HERO", "Hero", "Low and dramatic: strong rim lights on both sides, a dark front"),
     ("SUNSET", "Sunset", "Warm low sun from the side, cool blue shadows"),
     ("SPACE", "Space", "One hard light like a distant star, with a coloured rim"),
+    ("DAYLIGHT", "Daylight", "A bright sun high up and a blue sky, like a planet at noon"),
+    ("OVERCAST", "Overcast", "Soft, even light from all round, hardly any shadow"),
+    ("NEON", "Neon", "Pink and cyan lights from either side, like a night city or the Space Anomaly"),
+    ("MOONLIGHT", "Moonlight", "A cool, dim light from above and behind on a dark blue night"),
+    ("CAMPFIRE", "Campfire", "Warm orange light from low in front, deep shadows above"),
+    ("SPOTLIGHT", "Spotlight", "One light straight down from above, dark all round"),
     ("KEEP", "Keep my lights", "Use the lights already in the scene"),
 )
 # (kind, where: camera-relative right, front, up; size, power at 3 m, colour); "world": ambient colour and strength
@@ -3239,7 +3245,133 @@ LIGHT_RIGS = {
     "SPACE": {"world": ((0.01, 0.015, 0.03), 0.4), "lights": (
         ("SUN", (-1.0, 0.35, 0.35), 0.5, 7.0, (1.0, 0.98, 0.95)),
         ("AREA", (1.0, -1.0, 0.4), 0.8, 1800, (0.2, 0.85, 0.8)))},
+    "DAYLIGHT": {"world": ((0.45, 0.62, 0.9), 0.9), "lights": (
+        ("SUN", (-0.5, 0.6, 1.2), 1.5, 5.0, (1.0, 0.97, 0.92)),
+        ("AREA", (0.8, 0.9, 0.1), 3.0, 200, (0.75, 0.85, 1.0)))},
+    "OVERCAST": {"world": ((0.62, 0.66, 0.72), 1.2), "lights": (
+        ("AREA", (0.0, 0.4, 1.4), 5.0, 900, (0.95, 0.97, 1.0)),
+        ("AREA", (-1.0, 0.9, 0.3), 4.0, 300, (0.95, 0.97, 1.0)),
+        ("AREA", (1.0, 0.9, 0.3), 4.0, 300, (0.95, 0.97, 1.0)))},
+    "NEON": {"world": ((0.03, 0.01, 0.05), 0.4), "lights": (
+        ("AREA", (-1.2, 0.3, 0.3), 1.2, 1500, (1.0, 0.2, 0.7)),
+        ("AREA", (1.2, 0.3, 0.3), 1.2, 1500, (0.1, 0.85, 1.0)),
+        ("AREA", (0.0, 1.0, 0.6), 1.5, 250, (0.85, 0.75, 1.0)))},
+    "MOONLIGHT": {"world": ((0.03, 0.05, 0.12), 0.5), "lights": (
+        ("SUN", (0.5, -0.8, 1.0), 1.0, 2.5, (0.6, 0.72, 1.0)),
+        ("AREA", (-0.9, 0.8, 0.2), 2.0, 120, (0.4, 0.5, 0.85)))},
+    "CAMPFIRE": {"world": ((0.04, 0.025, 0.02), 0.3), "lights": (
+        ("AREA", (0.2, 0.9, -0.35), 0.8, 1400, (1.0, 0.45, 0.15)),
+        ("AREA", (-0.6, -0.9, 0.7), 0.8, 500, (0.4, 0.55, 1.0)))},
+    "SPOTLIGHT": {"world": ((0.01, 0.01, 0.015), 0.15), "lights": (
+        ("AREA", (0.0, 0.15, 1.6), 0.5, 2600, (1.0, 0.97, 0.92)),)},
 }
+# A shadow on the ground (owner 2026-12-08): a floor under the traveller that only shows the shadows falling on it, so
+# the picture stays see-through. Cycles has a shadow catcher for this; EEVEE gets a material that turns the floor's
+# own darkness into how solid it is.
+GROUND_TAG = "harmonious_ground"
+
+
+def ground_object():
+    return next((o for o in bpy.data.objects if o.get(GROUND_TAG)), None)
+
+
+def _ground_material(cycles):
+    name = "Harmonious ground (%s)" % ("Cycles" if cycles else "EEVEE")
+    mat = bpy.data.materials.get(name)
+    if mat is not None:
+        return mat
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    if cycles:   # the shadow catcher does the work; a plain white floor for its bounce
+        bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        bsdf.inputs["Color"].default_value = (0.8, 0.8, 0.8, 1)
+        nt.links.new(bsdf.outputs[0], out.inputs["Surface"])
+        return mat
+    diffuse = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    diffuse.inputs["Color"].default_value = (1, 1, 1, 1)
+    to_rgb = nt.nodes.new("ShaderNodeShaderToRGB")
+    bw = nt.nodes.new("ShaderNodeRGBToBW")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")   # dark floor = solid shadow, lit floor = clear
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.0, (0.8, 0.8, 0.8, 1)
+    ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.2, (0, 0, 0, 1)
+    clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+    dark = nt.nodes.new("ShaderNodeEmission")
+    dark.inputs["Color"].default_value = (0, 0, 0, 1)
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(diffuse.outputs[0], to_rgb.inputs[0])
+    nt.links.new(to_rgb.outputs["Color"], bw.inputs[0])
+    nt.links.new(bw.outputs[0], ramp.inputs[0])
+    # fade out away from the traveller, so a far, dimmer floor doesn't read as shadow
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    dist = nt.nodes.new("ShaderNodeVectorMath")
+    dist.operation = "LENGTH"
+    fade = nt.nodes.new("ShaderNodeMapRange")
+    fade.inputs["From Min"].default_value, fade.inputs["From Max"].default_value = 0.12, 0.45
+    fade.inputs["To Min"].default_value, fade.inputs["To Max"].default_value = 1.0, 0.0
+    times = nt.nodes.new("ShaderNodeMath")
+    times.operation = "MULTIPLY"
+    times.use_clamp = True
+    nt.links.new(coord.outputs["Object"], dist.inputs[0])
+    nt.links.new(dist.outputs["Value"], fade.inputs["Value"])
+    nt.links.new(ramp.outputs["Color"], times.inputs[0])
+    nt.links.new(fade.outputs["Result"], times.inputs[1])
+    nt.links.new(times.outputs[0], mix.inputs[0])
+    nt.links.new(clear.outputs[0], mix.inputs[1])
+    nt.links.new(dark.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+        try:
+            setattr(mat, attr, val)
+            break
+        except (AttributeError, TypeError):
+            continue
+    return mat
+
+
+def ground_update(scene):
+    """Put the shadow floor under the current traveller (or take it away), with the material for the render engine."""
+    import mathutils
+    o = ground_object()
+    arm = find_traveller()
+    if not scene.harmonious_ground or arm is None:
+        if o is not None:
+            data = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            if data is not None and data.users == 0:
+                bpy.data.meshes.remove(data)
+        return None
+    bpy.context.view_layer.update()
+    centre, height = traveller_box(arm)
+    pts = [p.matrix_world @ mathutils.Vector(c) for p in traveller_meshes(arm) for c in p.bound_box]
+    floor = min((p.z for p in pts), default=arm.matrix_world.translation.z)
+    if o is None:
+        mesh = bpy.data.meshes.new("Ground shadow")
+        mesh.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
+        o = bpy.data.objects.new("Ground shadow", mesh)
+        o[GROUND_TAG] = 1
+        scene.collection.objects.link(o)
+    size = max(height, 0.5) * 6
+    o.location = (centre.x, centre.y, floor)
+    o.scale = (size, size, 1)
+    o.is_shadow_catcher = True
+    if hasattr(o, "visible_shadow"):
+        o.visible_shadow = False
+    cycles = scene.render.engine == "CYCLES"
+    mat = _ground_material(cycles)
+    if o.data.materials:
+        o.data.materials[0] = mat
+    else:
+        o.data.materials.append(mat)
+    return o
+
+
+def ground_changed(self, context):
+    ground_update(self)
+
+
 GLOW_RE = r"lens|screen|scanline|display|visor|glow|light|panning|refiner_on|statbar|ui(dull|misc)|fx"
 
 
@@ -3443,7 +3575,13 @@ class HARMONIOUS_OT_picture(bpy.types.Operator):
             if scene.harmonious_lighting != "KEEP" and scene.get("harmonious_lit") != scene.harmonious_lighting:
                 light_traveller(scene, arm, scene.harmonious_lighting)
             set_glow(arm, scene.harmonious_glow)
-        set_quality(scene, scene.harmonious_quality == "BEST")
+        best = scene.harmonious_quality == "BEST"
+        set_quality(scene, best)
+        quick_shadow = scene.harmonious_ground and not best and arm is not None
+        if quick_shadow:   # EEVEE can't catch shadows on a see-through floor: a short Cycles render does
+            set_quality(scene, True)
+            scene.cycles.samples = 24
+        ground_update(scene)
         r = scene.render
         r.film_transparent = True
         r.image_settings.file_format = "PNG"
@@ -3454,7 +3592,12 @@ class HARMONIOUS_OT_picture(bpy.types.Operator):
         os.makedirs(folder, exist_ok=True)
         out = os.path.join(folder, "%s pose %s.png" % (name, datetime.datetime.now().strftime("%Y-%m-%d %H%M%S")))
         r.filepath = out
-        bpy.ops.render.render(write_still=True)
+        try:
+            bpy.ops.render.render(write_still=True)
+        finally:
+            if quick_shadow:   # back to EEVEE for the view
+                set_quality(scene, False)
+                ground_update(scene)
         set_status("Saved " + out)
         self.report({"INFO"}, "Saved " + out)
         return {"FINISHED"}
@@ -3594,7 +3737,10 @@ class HARMONIOUS_PT_poses(LiveLinkPanel, bpy.types.Panel):
         pieces = traveller_pieces(arm)
         if len(pieces) > 1:
             box = layout.box()
-            box.label(text="Outfit parts (hidden in Blender only)", icon="MOD_CLOTH")
+            open_ = context.scene.harmonious_show_hide_parts
+            box.prop(context.scene, "harmonious_show_hide_parts", text="Hide parts", icon="TRIA_DOWN" if open_ else "TRIA_RIGHT", emboss=False)
+            if not open_:
+                return
             grid = box.grid_flow(columns=2, even_columns=True, align=True)
             for piece, o in pieces:
                 off = piece_hidden(o)
@@ -3971,7 +4117,7 @@ class HARMONIOUS_OT_add_starship(bpy.types.Operator):
 # repaint the ship's layered textures in those colours (only the paint layers change, as in DryDock) and swaps the
 # new pictures into the ship's materials. The save is never touched.
 SHIP_REF, SHIP_COLS, SHIP_COLS0 = "harmonious_ship_ref", "harmonious_ship_colours", "harmonious_ship_colours0"
-PAINT = {"due": 0.0, "ship": None, "busy": False, "result": None, "error": None, "loading": False}
+PAINT = {"due": 0.0, "ship": None, "busy": False, "result": None, "error": None, "loading": False, "note": "", "painted": None}
 
 
 def editor_call(path, body=None, timeout=180):
@@ -4040,9 +4186,11 @@ def paint_timer():
         holder = bpy.data.collections.get(PAINT.get("painted") or "")
         if err:
             set_status("Couldn't repaint it: %s" % err)
+            PAINT["note"] = "Couldn't repaint it: %s" % err
         elif holder is not None:
             n = apply_ship_paint(holder, data)
             set_status("Repainted %s (%d materials)" % (holder.name, n))
+            PAINT["note"] = "Repainted %d materials" % n if n else "Nothing to repaint: none of its pictures matched"
         redraw()
         if PAINT["due"] == 0:
             return None
@@ -4433,6 +4581,7 @@ def lighting_changed(self, context):
     traveller_camera(context)
     light_traveller(self, arm, self.harmonious_lighting)
     set_glow(arm, self.harmonious_glow)
+    ground_update(self)
 
 
 class HARMONIOUS_PT_import(LiveLinkPanel, bpy.types.Panel):
@@ -4508,6 +4657,8 @@ class HARMONIOUS_PT_import(LiveLinkPanel, bpy.types.Panel):
                     head.label(text="Colours (only in Blender)", icon="COLOR")
                     if PAINT["busy"] or (PAINT["due"] and PAINT["ship"] == c.name):
                         head.label(text="Painting…")
+                    elif PAINT.get("note") and PAINT.get("painted") == c.name:
+                        head.label(text=PAINT["note"])
                     cc = cbox.column(align=True)
                     for x in scene.harmonious_ship_colours:
                         r2 = cc.row(align=True)
@@ -4537,6 +4688,7 @@ class HARMONIOUS_PT_light(LiveLinkPanel, bpy.types.Panel):
         row.label(text="", **ic("s_light", "LIGHT"))
         row.prop(scene, "harmonious_lighting", text="")
         layout.prop(scene, "harmonious_glow")
+        layout.prop(scene, "harmonious_ground")
         lights = scene_lights(scene)
         if lights:
             lb = layout.box()
@@ -4700,7 +4852,7 @@ def scene_build_objects(scene, first=False):
         skip.update(c.all_objects)
     out = []
     for o in scene.objects:
-        if o in skip or o.get(PREVIEW_TAG) or o.hide_render or not o.visible_get():
+        if o in skip or o.get(PREVIEW_TAG) or o.get(GROUND_TAG) or o.hide_render or not o.visible_get():
             continue
         if (o.type == "MESH" and o.data is not None and len(o.data.vertices)) or \
                 (o.instance_type == "COLLECTION" and o.instance_collection is not None):
@@ -5184,7 +5336,7 @@ PICTURE_STEPS = (
 class HARMONIOUS_PT_export(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Export"
     bl_idname = "HARMONIOUS_PT_ll_export"
-    bl_order = 1
+    bl_order = 2
     header_icon = ("s_export", "EXPORT")
 
     @classmethod
@@ -5301,7 +5453,7 @@ class HARMONIOUS_PT_print(LiveLinkPanel, bpy.types.Panel):
 class HARMONIOUS_PT_support(LiveLinkPanel, bpy.types.Panel):
     bl_label = "Support the creator"
     bl_idname = "HARMONIOUS_PT_ll_support"
-    bl_order = 2
+    bl_order = 1
     header_icon = "FUND"
     bl_options = {"DEFAULT_CLOSED"}  # one line until opened (owner, 2026-11-06: open was too in-your-face)
 
@@ -5396,6 +5548,10 @@ def register():
         description="How the picture is rendered")
     bpy.types.Scene.harmonious_lighting = bpy.props.EnumProperty(name="Lighting", items=LIGHTINGS, default="STUDIO", update=lighting_changed,
         description="Lights put round your traveller as soon as you pick them")
+    bpy.types.Scene.harmonious_ground = bpy.props.BoolProperty(name="Shadow on the ground", default=False, update=ground_changed,
+        description="A floor under your traveller that shows only the shadows falling on it; the picture stays see-through round them. "
+                    "Rendered with Cycles (a short render in Quick), as EEVEE can't catch shadows on a see-through floor")
+    bpy.types.Scene.harmonious_show_hide_parts = bpy.props.BoolProperty(name="Hide parts", default=False)
     bpy.types.Scene.harmonious_glow = bpy.props.BoolProperty(name="Lenses and screens glow", default=True, update=glow_changed,
         description="The game's lenses, screens and visor give off light (in Cycles they light what's near them)")
     bpy.types.Scene.harmonious_print_target = bpy.props.StringProperty(name="Print", default="",
@@ -5503,6 +5659,8 @@ def unregister():
     del bpy.types.Scene.harmonious_quality
     del bpy.types.Scene.harmonious_lighting
     del bpy.types.Scene.harmonious_glow
+    del bpy.types.Scene.harmonious_ground
+    del bpy.types.Scene.harmonious_show_hide_parts
     del bpy.types.Scene.harmonious_tool
     del bpy.types.Scene.harmonious_ship
     del bpy.types.Scene.harmonious_dock_ship

@@ -254,17 +254,26 @@ func recolour(img *image.NRGBA, col [3]float64, t *ptTex) {
 	if t.override {
 		ar, ag, ab = float64(t.avg[0]), float64(t.avg[1]), float64(t.avg[2])
 	} else {
-		var sum [3]float64
-		var w float64
+		var sum, plain [3]float64
+		var w, n float64
 		for i := 0; i+3 < len(img.Pix); i += 4 * 7 {
+			plain[0] += float64(img.Pix[i]) / 255
+			plain[1] += float64(img.Pix[i+1]) / 255
+			plain[2] += float64(img.Pix[i+2]) / 255
+			n++
 			a := float64(img.Pix[i+3]) / 255
 			sum[0] += float64(img.Pix[i]) / 255 * a
 			sum[1] += float64(img.Pix[i+1]) / 255 * a
 			sum[2] += float64(img.Pix[i+2]) / 255 * a
 			w += a
 		}
-		if w == 0 {
+		if n == 0 {
 			return
+		}
+		if w < n*0.01 {
+			// all but see-through (a ship's paint picture can keep a mask in its alpha, owner 2026-12-08: colours picked in
+			// Blender didn't show): weigh every pixel the same instead of skipping the colour
+			sum, w = plain, n
 		}
 		ar, ag, ab = sum[0]/w, sum[1]/w, sum[2]/w
 	}
