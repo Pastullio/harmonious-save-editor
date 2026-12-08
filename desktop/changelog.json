@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.08.1608",
+  "date": "2026-12-08",
+  "notes": [
+   "Fixed: on the 8th and 9th of a month DryDock could think a newer version was older and say it was up to date. It now also reads the newest version straight from the release, so updates show up sooner."
+  ]
+ },
+ {
   "version": "2026.12.08.1556",
   "date": "2026-12-08",
   "notes": [
