@@ -1,5 +1,15 @@
 [
  {
+  "version": "2026.12.08.1817",
+  "date": "2026-12-08",
+  "notes": [
+   "Starships in Blender come in as separate parts (cockpit, hull, wings, engines, landing gear) hung on one handle: move the handle for the whole ship, or click a part to move it.",
+   "Fixed: starship and corvette backdrops could show twice in Blender.",
+   "Fixed: the haulers' landing gear sat crooked, and small trim pieces floated beside the ship.",
+   "Install the LiveLink add-on again (1.42.0), then take ships out of the backdrop list and add them again."
+  ]
+ },
+ {
   "version": "2026.12.08.1712",
   "date": "2026-12-08",
   "notes": [

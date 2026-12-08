@@ -352,7 +352,7 @@ func sendShipGLB(w http.ResponseWriter, t toolRef) {
 	if len(t.Look) > 0 && string(t.Look) != "null" {
 		look = string(t.Look)
 	}
-	glb, err := modelGLB(sc, t.Seed, string(t.Picks), look, t.Name, nil, "", 1)
+	glb, err := modelGLBParts(sc, t.Seed, string(t.Picks), look, t.Name, nil, "", 1, true)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
@@ -1544,12 +1544,21 @@ func handleModelGLB(w http.ResponseWriter, r *http.Request) {
 }
 
 func modelGLB(scene, seed, picksJSON, look, name string, place *mat4, only string, depth int) ([]byte, error) {
+	return modelGLBParts(scene, seed, picksJSON, look, name, place, only, depth, false)
+}
+
+// modelGLBParts: modelGLB, with byRef giving each referenced part scene its own mesh and node (a starship for
+// Blender); the root's own meshes are the "Hull"
+func modelGLBParts(scene, seed, picksJSON, look, name string, place *mat4, only string, depth int, byRef bool) ([]byte, error) {
 	picks := map[string]string{}
 	if picksJSON != "" {
 		_ = json.Unmarshal([]byte(picksJSON), &picks)
 	}
 	resolvePickGroups(picks)
-	out := &meshOut{only: only, onlyDepth: depth, collect: true}
+	out := &meshOut{only: only, onlyDepth: depth, collect: true, byRef: byRef}
+	if byRef {
+		out.piece = "Hull"
+	}
 	if err := buildMesh(scene, picks, seed, 0, out, identity(), 0); err != nil {
 		return nil, err
 	}

@@ -504,6 +504,9 @@ type meshOut struct {
 	// slots); each collected part is tagged with the outermost one it sits under
 	pieces map[string]string
 	piece  string
+	// byRef: each referenced scene is a piece of its own, named after its node (a starship for Blender: cockpit,
+	// wings, thrusters, landing gear… as separate objects, owner 2026-12-08: "I can't change or move any of the parts")
+	byRef bool
 }
 
 type meshPart struct {
@@ -534,27 +537,35 @@ func (o *meshOut) add(s *meshStream, m mat4) {
 	}
 }
 
-// ridesJoint: is a mesh under a joint rigid, placed by the joints above it like any other node, rather than skinned
-// (its vertices already in the model's space)? A mesh with no run of skin matrices (LASTSKINMAT <= FIRSTSKINMAT)
-// can't be skinned, so the game places it by its nodes: the Iron Vulture's turbines (wingss13: each wing a JOINT,
-// the wing meshes carrying the opposite offset, the turbine discs "Rotate"/"Spin…mesh" on it) landed under the hull
-// and off their rings when the joints were skipped (owner 2026-12-08, checked on his ship files). Without those
-// attributes, the mesh's middle decides: placed by the joint it lands at the joint, as model space somewhere else.
-func ridesJoint(n *sceneNode, s *meshStream, m, bind, joint mat4) bool {
-	firstS, hasFirst := n.Attrs["FIRSTSKINMAT"]
-	lastS, hasLast := n.Attrs["LASTSKINMAT"]
-	if hasFirst && hasLast {
-		first, err1 := strconv.Atoi(firstS)
-		last, err2 := strconv.Atoi(lastS)
-		if err1 == nil && err2 == nil {
-			return last <= first
-		}
-	}
-	if len(s.bones) > 0 {
-		return false
-	}
-	if len(s.pos) < 3 {
-		return false
+var (
+	pieceSuffixRe = regexp.MustCompile(`x[A-Z]+$`)
+	pieceCamelRe  = regexp.MustCompile(`([a-z])([A-Z])`)
+)
+
+// refPieceLabel: "_Wings_S13xNEVER" -> "Wings S13", "LandingGearFront" -> "Landing Gear Front"
+func refPieceLabel(name string) string {
+	n := pieceSuffixRe.ReplaceAllString(strings.Trim(name, "_"), "")
+	n = pieceCamelRe.ReplaceAllString(n, "$1 $2")
+	return strings.Join(strings.Fields(strings.ReplaceAll(n, "_", " ")), " ")
+}
+
+// ridesJoint: does a mesh under a joint hang on it (placed by the joints above it, like any other node) rather
+// than sit where it was modelled (skinned, or rigidly bound, its vertices already in the model's space)? A mesh
+// with a run of skin matrices is skinned. Otherwise its shape decides: a part modelled round its own pivot (the Iron
+// Vulture's turbine discs, wingss13's "Rotate"/"Spin…mesh") has its vertices round its origin and only lands in
+// place through the joints, while a part modelled in place (the haulers' landing gear, whose joint angles don't
+// match the mesh) has them out where it belongs. Checked on the owner's hauler files (2026-12-08): both right.
+func ridesJoint(n *sceneNode, s *meshStream) bool {
+	rides, _ := jointFit(n, s)
+	return rides
+}
+
+// jointFit: ridesJoint, and the part's size (its longest side)
+func jointFit(n *sceneNode, s *meshStream) (bool, float64) {
+	first, _ := strconv.Atoi(n.Attrs["FIRSTSKINMAT"])
+	last, _ := strconv.Atoi(n.Attrs["LASTSKINMAT"])
+	if last > first || len(s.pos) < 3 {
+		return false, 0
 	}
 	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
@@ -564,15 +575,20 @@ func ridesJoint(n *sceneNode, s *meshStream, m, bind, joint mat4) bool {
 			hi[c] = math.Max(hi[c], float64(s.pos[v+c]))
 		}
 	}
-	c := [3]float64{(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2}
-	at := func(t mat4) [3]float64 {
-		return [3]float64{t[0]*c[0] + t[1]*c[1] + t[2]*c[2] + t[3], t[4]*c[0] + t[5]*c[1] + t[6]*c[2] + t[7], t[8]*c[0] + t[9]*c[1] + t[10]*c[2] + t[11]}
+	size := math.Max(hi[0]-lo[0], math.Max(hi[1]-lo[1], hi[2]-lo[2]))
+	off := math.Hypot(math.Hypot((lo[0]+hi[0])/2, (lo[1]+hi[1])/2), (lo[2]+hi[2])/2)
+	return off <= math.Max(0.5, 0.2*size), size
+}
+
+// strayOnJoint: a small piece under a joint that neither hangs on it nor sits where it was modelled: it has a place
+// of its own, but only through the joints, whose angles don't match the mesh (the haulers' gear: four 20 cm trim
+// plates sharing one shape floated beside the ship, owner 2026-12-08). Left out rather than drawn in the wrong place.
+func strayOnJoint(n *sceneNode, s *meshStream) bool {
+	rides, size := jointFit(n, s)
+	if rides || size == 0 || size > 0.5 {
+		return false
 	}
-	j := [3]float64{joint[3], joint[7], joint[11]}
-	dist := func(p [3]float64) float64 { return math.Hypot(math.Hypot(p[0]-j[0], p[1]-j[1]), p[2]-j[2]) }
-	local, model := dist(at(m)), dist(at(bind))
-	// only when it clearly fits better: a joint near the model's middle can't tell them apart (and needn't)
-	return local+0.05 < model*0.5
+	return n.T != [9]float32{0, 0, 0, 1, 1, 1, 0, 0, 0}
 }
 
 func buildMesh(scenePath string, picks map[string]string, seed string, lod int, out *meshOut, parent mat4, depth int) error {
@@ -595,7 +611,6 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 	// A mesh that only rides on a joint (a hauler's turning engine, owner 2026-12-08: the Iron Vulture's
 	// right turbine sat under the hull) is not skinned: its vertices are the joint's own, so it takes the
 	// joint's transform after all (`ridesJoint`).
-	var joint mat4 // the innermost joint's place in the model
 	var walk func(n *sceneNode, m mat4, bind *mat4)
 	walk = func(n *sceneNode, m mat4, bind *mat4) {
 		if n.Type == "JOINT" && bind == nil {
@@ -603,11 +618,6 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 			bind = &b
 		}
 		m = matMul(m, transformOf(n.T))
-		if n.Type == "JOINT" {
-			prev := joint
-			joint = m
-			defer func() { joint = prev }()
-		}
 		switch n.Type {
 		case "MODEL":
 			if g := n.Attrs["GEOMETRY"]; g != "" && geo == nil {
@@ -622,7 +632,10 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 					s = geo.byHash[n.Attrs["HASH"]]
 				}
 				if s != nil && !skipMaterial(n.Attrs["MATERIAL"]) && (out.only == "" || out.inside >= out.onlyDepth) {
-					if bind != nil && ridesJoint(n, s, m, *bind, joint) {
+					if bind != nil && strayOnJoint(n, s) {
+						break
+					}
+					if bind != nil && ridesJoint(n, s) {
 						bind = nil
 					}
 					if bind != nil {
@@ -647,7 +660,14 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 			}
 		case "REFERENCE":
 			if ref := n.Attrs["SCENEGRAPH"]; ref != "" && !skipReference(ref) {
+				prev := out.piece
+				if out.byRef {
+					if l := refPieceLabel(n.Name); l != "" {
+						out.piece = l
+					}
+				}
 				_ = buildMesh(ref, picks, seed, lod, out, m, depth+1)
+				out.piece = prev
 			}
 		}
 		// pick one option per group, and one level of detail per mesh family

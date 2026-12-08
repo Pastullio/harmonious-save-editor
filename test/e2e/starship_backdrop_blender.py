@@ -107,14 +107,25 @@ ok("the Backdrop box lists the save's starships", items == ["Old Hauler", "Senti
 scene.harmonious_ship = "1"
 r = bpy.ops.harmonious.add_starship()
 holder = bpy.data.collections.get("Sentinel Interceptor")
-model = bpy.data.collections.get("Sentinel Interceptor model")
 empty = bpy.data.objects.get("Sentinel Interceptor (move me)")
 ok("Add brings the starship in as a backdrop", r == {"FINISHED"} and holder is not None and holder.get(live.BACKDROP) == "starship:Sentinel Interceptor")
-ok("…its parts in one model, drawn by one empty to move it by", model is not None and len([o for o in model.all_objects if o.type == "MESH"]) == 3
-   and empty is not None and empty.instance_type == "COLLECTION" and empty.instance_collection == model)
-parts_lc = [x for lc in bpy.context.view_layer.layer_collection.children if lc.collection == holder for x in lc.children]
-ok("…the parts themselves left out of the view (only the empty draws them)", parts_lc and all(x.exclude for x in parts_lc))
-ok("…standing on the floor", abs(model.instance_offset[2] - min((o.matrix_world @ __import__("mathutils").Vector(c)).z for o in model.all_objects if o.type == "MESH" for c in o.bound_box)) < 1e-3)
+# add-on 1.42.0 (owner 2026-12-08: each ship showed twice, and "I can't change or move any of the parts"): a starship
+# comes in as its own objects, each part its own, hung on one empty; nothing instanced, so nothing shows twice
+import mathutils
+meshes = [o for o in holder.all_objects if o.type == "MESH"]
+ok("…as its own parts (three here), each one a single object you can click and move",
+   len(meshes) == 3 and len([o for o in bpy.data.objects if o.type == "MESH"]) == 3 and all(o.visible_get() for o in meshes))
+ok("…all hung on one empty to move the whole ship by, with no collection instance",
+   empty is not None and empty.instance_type != "COLLECTION" and all(o in empty.children_recursive for o in meshes)
+   and not any(o.instance_type == "COLLECTION" for o in bpy.data.objects))
+bpy.context.view_layer.update()
+low = min((o.matrix_world @ mathutils.Vector(c)).z for o in meshes for c in o.bound_box)
+ok("…standing on the floor where its empty is", abs(low - empty.matrix_world.translation.z) < 1e-3)
+z0 = meshes[0].matrix_world.translation.copy()
+empty.location.x += 5
+bpy.context.view_layer.update()
+ok("…and moving the empty moves the ship", abs((meshes[0].matrix_world.translation - z0).x - 5) < 1e-4)
+empty.location.x -= 5
 ok("it shows in the backdrop list", holder in live.backdrops())
 
 scene.harmonious_ship = "0"
@@ -126,6 +137,12 @@ ok("a ship DryDock can't make says so and adds nothing", r2 == {"CANCELLED"} and
 
 h2, n2 = live.add_blend(bpy.context, os.path.join(out, "corvette.blend"))
 ok("a corvette .blend still comes in the same way", h2.get(live.BACKDROP).endswith("corvette.blend") and n2 >= 1 and bpy.data.objects.get("corvette (move me)") is not None)
+parts_lc = [x for lc in bpy.context.view_layer.layer_collection.children if lc.collection == h2 for x in lc.children]
+ok("…its parts left out of the view (only its empty draws them)", parts_lc and all(x.exclude for x in parts_lc))
+for x in parts_lc:
+    x.exclude = False   # as in the owner's Blender, where they came out ticked and every ship showed twice
+live.adopt_timer()
+ok("…and left out again when they show (no build drawn twice)", all(x.exclude for x in parts_lc))
 
 # Dock Yard ships (add-on 1.40.0, owner 2026-12-08): a second list with the newest version of each, and one version
 # the Dock Yard's Send to Blender picked, handed over by the check-in

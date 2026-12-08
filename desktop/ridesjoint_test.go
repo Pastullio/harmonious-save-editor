@@ -2,8 +2,8 @@ package main
 
 import "testing"
 
-// A hauler-style turbine on a joint out on the wing: a rigid mesh in the joint's own space must go there,
-// a skinned mesh (vertices already in the model's space) must stay where its vertices are.
+// Under a joint: a part modelled round its own pivot hangs on the joint (the Iron Vulture's turbine discs); a part
+// modelled in place, or skinned, stays where its vertices are (the haulers' landing gear).
 func TestRidesJoint(t *testing.T) {
 	cube := func(cx, cy, cz float32) *meshStream {
 		s := &meshStream{}
@@ -12,30 +12,28 @@ func TestRidesJoint(t *testing.T) {
 		}
 		return s
 	}
-	bind := identity()
-	joint := transformOf([9]float32{0, 0, 0, 1, 1, 1, 6, 0, 0}) // the wing's turbine joint, 6 m out
-	m := joint
-
-	// the Iron Vulture's turbine disc: no skin run, so it follows its joint whatever its vertices look like
-	disc := &sceneNode{Attrs: map[string]string{"FIRSTSKINMAT": "0", "LASTSKINMAT": "0"}}
-	if !ridesJoint(disc, cube(6, 0, 0), m, bind, joint) {
-		t.Error("a mesh with no skin matrices should always follow its joints")
+	rigid := &sceneNode{Attrs: map[string]string{"FIRSTSKINMAT": "0", "LASTSKINMAT": "0"}}
+	if !ridesJoint(rigid, cube(0, 0.1, 0)) {
+		t.Error("a part modelled round its pivot should hang on its joint")
 	}
-	rigid := &sceneNode{Attrs: map[string]string{}}
-	if !ridesJoint(rigid, cube(0, 0, 0), m, bind, joint) {
-		t.Error("a rigid turbine modelled round its joint should ride the joint")
+	if ridesJoint(rigid, cube(6, 0, 0)) {
+		t.Error("a part modelled in place should stay where it is")
 	}
-	if ridesJoint(rigid, cube(6, 0, 0), m, bind, joint) {
-		t.Error("a mesh already modelled out on the wing should stay in model space")
+	plate := &sceneNode{T: [9]float32{0, 0, -90, 0.6, 0.6, 0.6, -0.1, -2.2, -0.6}, Attrs: rigid.Attrs}
+	small := &meshStream{pos: []float32{-3.8, 0.7, 2.9, -3.6, 0.8, 3.0}}
+	if !strayOnJoint(plate, small) || strayOnJoint(rigid, cube(6, 0, 0)) {
+		t.Error("a small piece placed only through the joints is left out; a part modelled in place isn't")
 	}
 	skinned := &sceneNode{Attrs: map[string]string{"FIRSTSKINMAT": "0", "LASTSKINMAT": "2"}}
-	s := cube(0, 0, 0)
-	s.bones = make([]uint8, 8)
-	if ridesJoint(skinned, s, m, bind, joint) {
+	if ridesJoint(skinned, cube(0, 0, 0)) {
 		t.Error("a skinned mesh keeps the model-space rule")
 	}
-	// a joint at the model's middle can't tell them apart: keep the old rule
-	if ridesJoint(rigid, cube(0, 0, 0), identity(), bind, identity()) {
-		t.Error("a joint at the origin should leave the mesh alone")
+}
+
+func TestRefPieceLabel(t *testing.T) {
+	for in, want := range map[string]string{"_Wings_S13xNEVER": "Wings S13", "LandingGearFront": "Landing Gear Front", "_Thrusters_D2": "Thrusters D2", "Thrusters_D2R": "Thrusters D2R"} {
+		if got := refPieceLabel(in); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
 	}
 }

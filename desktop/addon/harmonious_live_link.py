@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 41, 0),
+    "version": (1, 42, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -1696,6 +1696,10 @@ def adopt_timer():
         adopt_dragged()
     except Exception as error:   # never stop the timer
         print("LiveLink: couldn't set up a dragged-in traveller:", error)
+    try:
+        keep_parts_out()
+    except Exception as error:
+        print("LiveLink: couldn't tidy a backdrop:", error)
     return 2.0
 
 
@@ -3781,11 +3785,8 @@ def _make_backdrop(context, holder, name, off):
     context.view_layer.update()
     # placed by what shows in the picture (hidden helpers can lie far off)
     box = _bounds([o for o in objs if not o.hide_get() and not o.hide_viewport and not o.hide_render]) or _bounds(objs)
-    for lc in context.view_layer.layer_collection.children:
-        if lc.collection == holder:
-            for x in lc.children:
-                if x.collection == parts:
-                    x.exclude = True
+    parts[PARTS_TAG] = 1
+    keep_parts_out()
     empty = bpy.data.objects.new(name + " (move me)", None)
     empty.instance_type = "COLLECTION"
     empty.instance_collection = model
@@ -3806,6 +3807,72 @@ def _make_backdrop(context, holder, name, off):
         else:
             spot = mathutils.Vector((0, 0, 0))
         empty.location = (spot.x, spot.y, arm.matrix_world.translation.z if arm is not None else 0.0)
+    context.view_layer.update()
+    return holder, len(objs)
+
+
+PARTS_TAG = "harmonious_parts"   # a backdrop's "<name> parts": always left out of the view (its empty draws them)
+
+
+def _layer_of(lc, coll):
+    if lc.collection == coll:
+        return lc
+    for x in lc.children:
+        found = _layer_of(x, coll)
+        if found is not None:
+            return found
+    return None
+
+
+def keep_parts_out():
+    """Every backdrop's "<name> parts" stays left out of every view layer, or the build shows twice: once itself and
+    once through its empty (owner 2026-12-08: each ship showed twice in his Blender, whose outliner had them ticked).
+    Run when a backdrop is made and every 2 s (adopt_timer), so a file made earlier is put right too."""
+    for holder in backdrops():
+        if holder.get(EDITABLE_TAG):
+            continue
+        parts = [c for c in holder.children if c.get(PARTS_TAG) or c.name == holder.name + " parts"]
+        for sc in bpy.data.scenes:
+            for vl in sc.view_layers:
+                for c in parts:
+                    lc = _layer_of(vl.layer_collection, c)
+                    if lc is not None and not lc.exclude:
+                        lc.exclude = True
+
+
+EDITABLE_TAG = "harmonious_editable"
+
+
+def _make_parts_backdrop(context, holder, name):
+    """A starship as its own objects, one per part (DryDock names them: cockpit, hull, wings, landing gear…), all
+    hung on one empty "<name> (move me)" behind the traveller: move the empty to move the ship, or click a part to
+    move just that (owner 2026-12-08: "I can't change or move any of the parts"). Starships have a handful of parts,
+    so there's no collection instance (that's for corvettes' hundreds) and nothing shows twice."""
+    import mathutils
+    objs = list(holder.all_objects)
+    context.view_layer.update()
+    box = _bounds([o for o in objs if o.type == "MESH"]) or _bounds(objs)
+    empty = bpy.data.objects.new(name + " (move me)", None)
+    empty.empty_display_type = "ARROWS"
+    holder.objects.link(empty)
+    holder[EDITABLE_TAG] = 1
+    arm = find_traveller()
+    offset = mathutils.Vector((0, 0, 0))
+    if box is not None:
+        lo, hi = box
+        centre = (lo + hi) / 2
+        offset = mathutils.Vector((centre.x, centre.y, lo.z))
+        empty.empty_display_size = max(1.0, (hi - lo).length * 0.1)
+        size = max((hi - lo).x, (hi - lo).y)
+        if arm is not None:
+            fwd, left, up = body_frame(arm)
+            c, _h = traveller_box(arm)
+            spot = mathutils.Vector((c.x, c.y, 0)) - fwd * (size * 0.5 + 3.0)
+            empty.location = (spot.x, spot.y, arm.matrix_world.translation.z)
+    for o in objs:
+        if o.parent is None:
+            o.parent = empty
+            o.matrix_parent_inverse = mathutils.Matrix.Translation(-offset)
     context.view_layer.update()
     return holder, len(objs)
 
@@ -3837,9 +3904,9 @@ def add_starship(context, data, name):
     if not holder.all_objects:
         bpy.data.collections.remove(holder)
         raise RuntimeError("The starship came in empty")
-    for o in list(holder.objects):
+    for o in list(holder.all_objects):
         o.select_set(False)
-    return _make_backdrop(context, holder, name, {})
+    return _make_parts_backdrop(context, holder, name)
 
 
 _SHIP_ITEMS = []
@@ -4750,7 +4817,9 @@ def _traveller_bmesh(context, arm):
 
 
 def backdrop_empty(holder):
-    return next((o for o in holder.objects if o.instance_type == "COLLECTION" and o.instance_collection is not None), None)
+    """The empty that moves a backdrop: the one that instances its model, or a starship's handle."""
+    return next((o for o in holder.objects if o.instance_type == "COLLECTION" and o.instance_collection is not None), None) \
+        or next((o for o in holder.objects if o.type == "EMPTY" and o.name.endswith("(move me)")), None)
 
 
 def _np_mesh(data, M=None):
@@ -4836,9 +4905,13 @@ def _ship_arrays(holder):
         if empty is None:
             return None
         coll = empty.instance_collection
-        inner = empty.matrix_world @ mathutils.Matrix.Translation(-coll.instance_offset)
-        for x in list(coll.all_objects):
-            walk(x, inner)
+        if coll is None:   # a starship's own parts, hung on its handle
+            for x in list(holder.all_objects):
+                walk(x, mathutils.Matrix.Identity(4))
+        else:
+            inner = empty.matrix_world @ mathutils.Matrix.Translation(-coll.instance_offset)
+            for x in list(coll.all_objects):
+                walk(x, inner)
     if not parts:
         return None
     return _np_join([_np_mesh(d, M) for d, M in parts])
