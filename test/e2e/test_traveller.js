@@ -472,7 +472,7 @@ h.unregister(); sys.stdout.flush(); os._exit(0)
     if (shipFile !== '-') { const g = fs.readFileSync(path.join(exp, shipFile)), jl = g.readUInt32LE(12), j = JSON.parse(g.slice(20, 20 + jl).toString()); shipMeshes = (j.meshes || []).length; fs.rmSync(path.join(exp, shipFile)); }
     ok('Send the corvette in 3D sends the file\'s meshes (instances too, not the traveller) and tidies up after (' + sh.join(' ') + ', ' + shipMeshes + ' meshes)', sh[0] === 'True' && /^Test Corvette 3D ship .*\.glb$/.test(shipFile) && shipMeshes === 2 && sh[sh.length - 1] === '0');
     const pn = line('PANELS').replace(' |parents:', '|parents:');
-    ok('the add-on\'s sections are panels of their own that draw: ' + pn, ['LiveLink', 'Builds: corvettes and bases', 'Your traveller', 'Poses', 'Body parts', 'Multi-tool', 'Lighting & Rendering', 'Export', '3D print', 'Support the creator'].every((l) => pn.split('|').includes(l)) && !/ERR/.test(pn) && /\|parents:$/.test(pn));
+    ok('the add-on\'s sections are panels of their own that draw: ' + pn, ['LiveLink', 'Export', 'Support the creator', 'Import', 'Pose Mode', 'Pose', 'Body parts', 'Multi-tool', 'Lighting', 'Camera view', '3D print'].every((l) => pn.split('|').includes(l)) && !/ERR/.test(pn) && /\|parents:$/.test(pn));
     const md = line('MODES').split(' ');
     ok('Pose Mode / Object Mode switch between Pose and Object mode (' + md.join(' ') + ')', md[1] !== md[0] && md[2] === md[0] && md[3] === 'POSE' && md[4] === 'POSE' && md[5] === 'OBJECT');
     const cm = line('CAMERA').split(' ');

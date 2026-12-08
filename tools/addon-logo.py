@@ -10,6 +10,8 @@ from PIL import Image, ImageDraw
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 addon = os.path.join(root, "desktop", "addon", "harmonious_live_link.py")
 PINK, BLUE, GREEN = (255, 63, 160), (63, 184, 255), (57, 255, 128)
+# a colour per section of the panel (owner 2026-12-08: make the sections stand out); no yellow
+ORANGE, TEAL, INDIGO, VIOLET, CORAL, MAGENTA, SILVER = (255, 140, 40), (0, 225, 200), (130, 125, 255), (190, 100, 255), (255, 95, 85), (255, 70, 210), (215, 222, 235)
 S = 256   # drawn big, shrunk to 64 for smooth edges
 
 
@@ -122,6 +124,12 @@ def importer(d, c):   # an arrow down into a tray
     line(d, [(44, 214), (212, 214)], c)
 
 
+def camera(d, c):   # a camera body with a lens
+    d.rounded_rectangle((24, 76, 232, 212), 20, outline=c, width=W)
+    d.rounded_rectangle((84, 44, 160, 84), 10, fill=c)
+    d.ellipse((88, 102, 168, 182), outline=c, width=W)
+
+
 def printer(d, c):   # a print head over a model being built up in layers
     d.polygon([(96, 28), (160, 28), (160, 76), (140, 104), (116, 104), (96, 76)], fill=c)
     for k, (x0, x1) in enumerate(((48, 208), (64, 192), (84, 172))):
@@ -158,7 +166,11 @@ ICONS = {"link": (link, PINK), "build": (build, PINK), "corvette": (corvette, PI
          "traveller": (person, BLUE), "pose": (pose, BLUE), "bone": (bone, BLUE), "tool": (tool, BLUE), "picture": (picture, BLUE),
          "light": (light, BLUE), "import": (importer, BLUE), "send3d": (send, BLUE), "move": (mover, BLUE),
          "print": (printer, GREEN), "printeye": (eye, GREEN), "printsize": (ruler, GREEN), "printstand": (stand, GREEN),
-         "printsave": (send, GREEN), "printship": (corvette, GREEN), "printme": (person, GREEN)}
+         "printsave": (send, GREEN), "printship": (corvette, GREEN), "printme": (person, GREEN),
+         # section headers and their main buttons (add-on 2.0.0)
+         "s_export": (send, ORANGE), "s_picture": (picture, ORANGE), "s_import": (importer, TEAL), "s_ship": (corvette, TEAL),
+         "s_person": (person, TEAL), "s_mode": (pose, BLUE), "s_pose": (person, INDIGO), "s_move": (mover, INDIGO),
+         "s_parts": (bone, VIOLET), "s_tool": (tool, CORAL), "s_light": (light, MAGENTA), "s_camera": (camera, SILVER)}
 
 logo = Image.open(os.path.join(root, "src", "assets", "livelink", "logo-round.png")).convert("RGBA")
 logo.thumbnail((256, 256), Image.LANCZOS)

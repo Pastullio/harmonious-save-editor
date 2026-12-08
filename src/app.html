@@ -1079,6 +1079,13 @@ label.find-row { justify-content: flex-start; cursor: pointer; }
 .ll-panel-list .pink .ll-sw { background: #ff3fa0; box-shadow: 0 0 8px #ff3fa0; }
 .ll-panel-list .blue .ll-sw { background: #3fb8ff; box-shadow: 0 0 8px #3fb8ff; }
 .ll-panel-list .green .ll-sw { background: #39ff80; box-shadow: 0 0 8px #39ff80; }
+.ll-panel-list .orange .ll-sw { background: #ff8c28; box-shadow: 0 0 8px #ff8c28; }
+.ll-panel-list .teal .ll-sw { background: #00e1c8; box-shadow: 0 0 8px #00e1c8; }
+.ll-panel-list .indigo .ll-sw { background: #827dff; box-shadow: 0 0 8px #827dff; }
+.ll-panel-list .violet .ll-sw { background: #be64ff; box-shadow: 0 0 8px #be64ff; }
+.ll-panel-list .coral .ll-sw { background: #ff5f55; box-shadow: 0 0 8px #ff5f55; }
+.ll-panel-list .magenta .ll-sw { background: #ff46d2; box-shadow: 0 0 8px #ff46d2; }
+.ll-panel-list .silver .ll-sw { background: #d7dee9; box-shadow: 0 0 8px #d7dee9; }
 .upd-ok { position: fixed; left: 50%; top: 24px; transform: translate(-50%, -12px); opacity: 0; transition: .22s; z-index: 60; display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 16px; border-radius: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--ok); box-shadow: 0 14px 40px rgba(0, 0, 0, .35); max-width: min(420px, calc(100vw - 32px)); }
 .upd-ok.show { opacity: 1; transform: translate(-50%, 0); }
 .upd-ok svg { color: var(--ok); flex: none; }
@@ -8851,13 +8858,15 @@ addEventListener('pagehide', () => { if (LIVE.on && window.NMS_APP) navigator.se
 const LL = { setup: null, status: null, prints: null, pics: null, ships: null, glb: new Map() };
 const LL_PANELS = [
   ['pink', 'LiveLink', 'Shows that DryDock is open and what LiveLink is on for. Your traveller works without turning it on.'],
-  ['pink', 'Builds: corvettes and bases', 'Which corvette this .blend updates, Send on save (Ctrl+S), Send now, and Send the corvette in 3D.'],
-  ['blue', 'Your traveller', 'Import my traveller (from the save open here), Pose Mode / Object Mode, Move hands and feet: drag a hand or foot with G and the limb follows, and Outfit parts: hide the backpack, cape or any piece in Blender only.'],
-  ['blue', 'Poses', 'Ready-made poses that apply as you pick them, your own saved poses, hand shapes.'],
-  ['blue', 'Body parts', 'Pick arms, legs, fingers to turn each at its own joint.'],
-  ['blue', 'Multi-tool', 'Put one of your multi-tools in the traveller\'s hand.'],
-  ['blue', 'Lighting & Rendering', 'A corvette, base or any .blend as a backdrop, lighting setups, the traveller camera, Quick or Best quality.'],
-  ['blue', 'Export', 'Render a picture (a finished image), or send the pose to DryDock in 3D. Make a picture, step by step, shows the whole way.'],
+  ['orange', 'Export', 'Render a picture (Quick or Best quality), or send the pose to DryDock in 3D. Make a picture, step by step, shows the whole way.'],
+  ['pink', 'Support the creator', 'Links to support the work, and more free tools.'],
+  ['teal', 'Import', 'Your traveller and shared ones; Your build: which corvette or base this .blend sends to your save (Send on save, Send now); Backdrops: starships, Dock Yard ships and corvette .blends as scenery, with their colours.'],
+  ['blue', 'Pose Mode', 'Pose Mode and Object Mode (hover for what each does), and who to work on when there are several travellers.'],
+  ['indigo', 'Pose', 'Ready-made and saved poses, Keep the body\'s proportions, Natural joints, Move hands and feet, and Outfit parts: hide a piece in Blender only.'],
+  ['violet', 'Body parts', 'Pick arms, legs, fingers to turn each at its own joint; hands open to fist.'],
+  ['coral', 'Multi-tool', 'Put one of your multi-tools in the traveller\'s hand.'],
+  ['magenta', 'Lighting', 'Lighting setups, glowing lenses and screens, each light\'s power and colour.'],
+  ['silver', 'Camera view', 'The traveller camera, seeing what it sees, and a clean view without lines and boxes.'],
   ['green', '3D print', 'Your traveller, this file\'s corvette or base, or a backdrop as one solid STL, with a preview first.'],
 ];
 const llKb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(n >= 104857600 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
