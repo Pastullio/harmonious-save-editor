@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.08.2156",
+  "date": "2026-12-08",
+  "notes": [
+   "LiveLink add-on 1.42.2: switching Move hands and feet off no longer makes the traveller jump. The pose stays exactly as you left it (a joint you bent past its usual range keeps that until your next pose or Reset pose). Install the new add-on in Blender (LiveLink page > Install it in Blender for me)."
+  ]
+ },
+ {
   "version": "2026.12.08.2132",
   "date": "2026-12-08",
   "notes": [

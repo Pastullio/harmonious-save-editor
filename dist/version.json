@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.08.2132",
+  "version": "2026.12.08.2156",
   "date": "2026-12-08",
-  "size": 15539712,
-  "sha256": "5a7bc66eec658f289958c90d1464d451b18ab11ef709eb3d4a482b0490af2029",
-  "notes": "LiveLink add-on 1.42.1: a body part's bones are drawn from joint to joint. Before, some bones were drawn sideways, so Right leg looked as if it picked the other leg's ankle and toe. Install the new add-on in Blender (LiveLink page or About > Get the LiveLink add-on).",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.2132/HarmoniousSaveEditor.exe",
+  "size": 15541760,
+  "sha256": "bd5a3b5fea6429a54bc930ebf3d8dc0d4159e77a22c70f7b25db5da02488a5a7",
+  "notes": "LiveLink add-on 1.42.2: switching Move hands and feet off no longer makes the traveller jump. The pose stays exactly as you left it (a joint you bent past its usual range keeps that until your next pose or Reset pose). Install the new add-on in Blender (LiveLink page > Install it in Blender for me).",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.08.2156/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
