@@ -131,6 +131,8 @@ func main() {
 	mux.HandleFunc("/api/live/pose", handleLivePose)
 	mux.HandleFunc("/api/live/tool", handleLiveTool)
 	mux.HandleFunc("/api/live/starship", handleLiveStarship)
+	mux.HandleFunc("/api/live/dock", handleLiveDock)
+	mux.HandleFunc("/api/live/starship/send", handleLiveDock)
 	mux.HandleFunc("/api/live/ship", handleLiveShip)
 	mux.HandleFunc("/api/exports/ships", handleExportShips)
 	mux.HandleFunc("/api/exports/prints", handleExportPrints)

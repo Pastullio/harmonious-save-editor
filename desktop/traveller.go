@@ -158,6 +158,11 @@ var trav struct {
 	look   string // the save's colours and texture choices (travLook as JSON)
 	tools  []toolRef
 	ships  []toolRef // the save's starships (not corvettes), for the add-on's "Add a starship" backdrop
+	dock   []toolRef // the Dock Yard's starships, newest version of each, not in the open save (owner 2026-12-08)
+	// one ship version the Dock Yard sent to Blender ("Send to Blender"), handed to the add-on's next check-in
+	sendShip   toolRef
+	sendShipID int
+	sendShipAt time.Time
 	// travellers other people shared as codes (the page sends its list), for the add-on's "Import a shared traveller"
 	// list, and one the page asked Blender to bring in now ("Add to Blender"; who: 0 the save's own, n shared[n-1])
 	shared []sharedTrav
@@ -249,24 +254,81 @@ func toolNames() []string {
 	return out
 }
 
-func shipNames() []string {
+func shipNames() []string { return refNames(trav.ships) }
+func dockNames() []string { return refNames(trav.dock) }
+
+func refNames(l []toolRef) []string {
 	out := []string{}
-	for _, t := range trav.ships {
+	for _, t := range l {
 		out = append(out, t.Name)
 	}
 	return out
+}
+
+// wantedShip: the ship version the Dock Yard sent, once, for a minute (like wantedImport for travellers)
+func wantedShip() map[string]any {
+	if trav.sendShipID == 0 || trav.sendShipAt.IsZero() {
+		return nil
+	}
+	at := trav.sendShipAt
+	trav.sendShipAt = time.Time{}
+	if time.Since(at) > time.Minute {
+		return nil
+	}
+	return map[string]any{"id": trav.sendShipID, "name": trav.sendShip.Name}
+}
+
+// POST /api/live/dock {ships} from the page: the Dock Yard's starships for the add-on's second list
+// POST /api/live/starship/send {ship} from the page: Blender should bring this one ship version in now
+func handleLiveDock(w http.ResponseWriter, r *http.Request) {
+	var v struct {
+		Ships []toolRef `json:"ships"`
+		Ship  *toolRef  `json:"ship"`
+	}
+	if r.Method != http.MethodPost || json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&v) != nil {
+		http.Error(w, "Send a list of ships.", http.StatusBadRequest)
+		return
+	}
+	trav.Lock()
+	if v.Ship != nil {
+		trav.sendShip, trav.sendShipAt = *v.Ship, time.Now()
+		trav.sendShipID++
+	} else {
+		trav.dock = v.Ships
+	}
+	trav.Unlock()
+	live.Lock()
+	linked, addon := !live.blender.IsZero() && time.Since(live.blender) < 12*time.Second, live.addon
+	live.Unlock()
+	if !addonAtLeast(addon, 1, 40) { // Dock Yard ships came with add-on 1.40.0
+		addon = "older"
+	}
+	writeJSON(w, map[string]any{"ok": true, "linked": linked, "addon": addon})
 }
 
 // GET /api/live/starship?i=N (the add-on, with the live token) -> that starship as a textured .glb in its own colours
 // (owner 2026-12-08, a player: "can I also import ships? … interceptors or exotic ships"). Its parts are the save's
 // for a ship built at the fabricator, else the picks made in Choose parts, else DryDock's guess from the seed.
 func handleLiveStarship(w http.ResponseWriter, r *http.Request) {
-	i, err := strconv.Atoi(r.URL.Query().Get("i"))
+	q := r.URL.Query()
+	i, err := strconv.Atoi(q.Get("i"))
 	trav.Lock()
 	var t toolRef
-	ok := err == nil && i >= 0 && i < len(trav.ships)
-	if ok {
-		t = trav.ships[i]
+	var ok bool
+	switch q.Get("from") {
+	case "dock":
+		ok = err == nil && i >= 0 && i < len(trav.dock)
+		if ok {
+			t = trav.dock[i]
+		}
+	case "send":
+		ok = err == nil && i == trav.sendShipID && trav.sendShip.Scene != ""
+		t = trav.sendShip
+	default:
+		ok = err == nil && i >= 0 && i < len(trav.ships)
+		if ok {
+			t = trav.ships[i]
+		}
 	}
 	trav.Unlock()
 	if !ok {

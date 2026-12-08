@@ -68,6 +68,7 @@ Every ship you own, build or download, in one place, kept in `Documents\Harmonio
 - **Linked folders**: point the Dock Yard at folders where you already keep ship files. They show up here without being moved or changed. In **Manage folders**, paste a folder's path and press **Add path**, or use **Browse…** (pressing **Add path** with an empty box opens Browse too).
 - **Ship cards** with tags, notes and a link to where you found the ship. **Get art from the link** pulls the artwork, author and description from a listing.
 - **Load ship into game…** drops a ship or corvette into an empty slot or replaces one. Corvettes bring their build. A build on its own goes onto one of your corvettes, and a `.so` gives a corvette its tech and class while it keeps its build.
+- **Send to Blender** on a starship's card brings that version into Blender as a backdrop behind your traveller. Blender's Backdrop box also lists the newest version of each Dock Yard starship that isn't in your save.
 - **Export** as `.nmsship` (the whole corvette) or `.so` (the ship entry, as TAZ's tools write it).
 - **Search** names, tags and notes; filter by type and tag.
 - **Delete** moves files to a Deleted folder, so they can always be brought back.

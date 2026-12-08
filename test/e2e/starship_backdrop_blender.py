@@ -49,8 +49,10 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.headers.get("X-Live-Token") != "tok":
             self.send_response(403); self.end_headers(); return
         if self.path.startswith("/api/live/starship"):
-            i = int(self.path.split("i=")[1])
-            if i != 1:
+            q = dict(x.split("=") for x in self.path.split("?")[1].split("&"))
+            SEEN.append(q.get("from"))
+            i = int(q["i"])
+            if (q.get("from"), i) not in (("save", 1), ("dock", 0), ("send", 7)):
                 self.send_response(404); self.end_headers(); self.wfile.write(b"no such ship"); return
             self.send_response(200); self.send_header("Content-Type", "model/gltf-binary"); self.end_headers(); self.wfile.write(data)
             return
@@ -58,10 +60,12 @@ class H(http.server.BaseHTTPRequestHandler):
         self.wfile.write(json.dumps({"armed": False, "ships": ["Old Hauler", "Sentinel Interceptor"]}).encode())
 
 
+SEEN = []
 srv = http.server.HTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 live.editor_address = lambda: ("http://127.0.0.1:%d/api/live/build" % srv.server_port, "tok")
 live.LINK["ships"] = ["Old Hauler", "Sentinel Interceptor"]
+live.LINK["dock"] = ["Stored Explorer (Explorer)"]
 
 scene = bpy.context.scene
 items = [x[1] for x in live.ship_items(scene, bpy.context)]
@@ -88,6 +92,19 @@ ok("a ship DryDock can't make says so and adds nothing", r2 == {"CANCELLED"} and
 
 h2, n2 = live.add_blend(bpy.context, os.path.join(out, "corvette.blend"))
 ok("a corvette .blend still comes in the same way", h2.get(live.BACKDROP).endswith("corvette.blend") and n2 >= 1 and bpy.data.objects.get("corvette (move me)") is not None)
+
+# Dock Yard ships (add-on 1.40.0, owner 2026-12-08): a second list with the newest version of each, and one version
+# the Dock Yard's Send to Blender picked, handed over by the check-in
+ok("the Dock Yard list shows its starships", [x[1] for x in live.dock_items(scene, bpy.context)] == ["Stored Explorer (Explorer)"])
+scene.harmonious_dock_ship = "0"
+r3 = bpy.ops.harmonious.add_starship(source="DOCK")
+ok("Add from the Dock Yard asks DryDock for that list's ship", r3 == {"FINISHED"} and SEEN[-1] == "dock" and bpy.data.collections.get("Stored Explorer (Explorer)") is not None)
+live.LINK["sent_name"] = "Old Explorer"
+r4 = bpy.ops.harmonious.add_starship(source="SEND", send_id=7)
+ok("a version sent from the Dock Yard comes in under its name", r4 == {"FINISHED"} and SEEN[-1] == "send" and bpy.data.objects.get("Old Explorer (move me)") is not None)
+live.LINK["ship_want"] = {"id": 7, "name": "Old Explorer"}
+live.link_timer()
+ok("the check-in's hand-off brings that version in once", live.LINK["ship_want"] is None and len([o for o in bpy.data.objects if o.name.startswith("Old Explorer (move me)")]) == 2)
 
 print("ALL PASS" if not fails else "FAILED: " + "; ".join(fails), flush=True)
 os._exit(1 if fails else 0)   # the add-on's link thread would keep Python running

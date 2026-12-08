@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 39, 0),
+    "version": (1, 40, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -64,7 +64,7 @@ def editor_address():
 # ---------------------------------------------------------------- is the editor linked?
 # Every few seconds the add-on asks the editor whether LiveLink is on and for which corvette; the panel shows it,
 # and the editor sees Blender check in.
-LINK = {"state": "none", "target": "", "slot": -1, "corvettes": [], "kind": "corvette", "base": None, "traveller": "", "exports": "", "addon": "", "tools": [], "ships": [], "blends": [], "shared": [], "want": None}
+LINK = {"state": "none", "target": "", "slot": -1, "corvettes": [], "kind": "corvette", "base": None, "traveller": "", "exports": "", "addon": "", "tools": [], "ships": [], "dock": [], "ship_want": None, "blends": [], "shared": [], "want": None}
 
 
 def newer_addon():
@@ -92,10 +92,12 @@ def check_link_now():
                     slot=int(info.get("slot", -1)), corvettes=info.get("corvettes") or LINK["corvettes"],
                     kind=info.get("kind") or "corvette", base=info.get("base"),
                     traveller=info.get("traveller") or "", exports=info.get("exports") or "", addon=info.get("addon") or "",
-                    tools=list(info.get("tools") or []), ships=list(info.get("ships") or []), blends=list(info.get("blends") or []),
+                    tools=list(info.get("tools") or []), ships=list(info.get("ships") or []), dock=list(info.get("dock") or []), blends=list(info.get("blends") or []),
                     shared=[str(x) for x in info.get("travellers") or []])
         if isinstance(info.get("import"), dict):   # DryDock's "Add to Blender": link_timer brings it in on the main thread
             LINK["want"] = info["import"]
+        if isinstance(info.get("ship_import"), dict):   # the Dock Yard's "Send to Blender"
+            LINK["ship_want"] = info["ship_import"]
     except (urllib.error.URLError, OSError, ValueError):
         LINK.update(state="none", target="")
 
@@ -107,6 +109,14 @@ def link_timer():
             import_from_editor(int(want.get("who", 0)))
         except Exception as error:  # noqa: BLE001 - a failed import mustn't stop the check-ins
             set_status("Couldn't bring in the traveller DryDock sent: %s" % error)
+    ship, LINK["ship_want"] = LINK.get("ship_want"), None
+    if ship:
+        LINK["sent_name"] = str(ship.get("name") or "Starship")
+        try:
+            run_in_view(lambda: bpy.ops.harmonious.add_starship(source="SEND", send_id=int(ship.get("id", 0))),
+                        "DryDock sent a starship, but this Blender has no 3D view open to put it in.")
+        except Exception as error:  # noqa: BLE001
+            set_status("Couldn't bring in the starship DryDock sent: %s" % error)
     threading.Thread(target=check_link_now, daemon=True).start()
     redraw()   # shows what the last check found
     return 3.0
@@ -1597,6 +1607,20 @@ def reach_changed(self, context):
             set_reach(self, self.harmonious_reach)
         except Exception as error:
             print("LiveLink: move hands and feet:", error)
+
+
+def run_in_view(fn, missing):
+    """Run an operator from outside a click (a timer): operators that import need a 3D view to run in."""
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type != "VIEW_3D":
+                continue
+            region = next((r for r in area.regions if r.type == "WINDOW"), None)
+            with bpy.context.temp_override(window=window, area=area, region=region):
+                fn()
+            return True
+    set_status(missing)
+    return False
 
 
 def import_from_editor(who):
@@ -3832,26 +3856,30 @@ class HARMONIOUS_OT_add_starship(bpy.types.Operator):
     bl_description = ("Bring one of your save's starships into this scene behind your traveller, textured in its own "
                       "colours, with an empty to move it by. Its parts are the ones DryDock shows for it (Choose parts sets them)")
     bl_options = {"REGISTER", "UNDO"}
-
-    @classmethod
-    def poll(cls, context):
-        return bool(LINK.get("ships"))
+    # SAVE: the open save's starships; DOCK: the Dock Yard's (newest version of each, add-on 1.40.0); SEND: the one
+    # version the Dock Yard's Send to Blender picked (send_id from the check-in)
+    source: bpy.props.EnumProperty(items=(("SAVE", "Save", ""), ("DOCK", "Dock Yard", ""), ("SEND", "Sent", "")), default="SAVE", options={"SKIP_SAVE"})
+    send_id: bpy.props.IntProperty(default=0, options={"SKIP_SAVE", "HIDDEN"})
 
     def execute(self, context):
         addr = editor_address()
         if addr is None:
             self.report({"ERROR"}, "Harmonious DryDock isn't running")
             return {"CANCELLED"}
-        try:
-            i = int(context.scene.harmonious_ship)
-        except (TypeError, ValueError):
-            i = -1
-        names = LINK.get("ships") or []
-        if not 0 <= i < len(names):
-            return {"CANCELLED"}
+        if self.source == "SEND":
+            i, names, frm = self.send_id, None, "send"
+        else:
+            prop, key, frm = ("harmonious_dock_ship", "dock", "dock") if self.source == "DOCK" else ("harmonious_ship", "ships", "save")
+            try:
+                i = int(getattr(context.scene, prop))
+            except (TypeError, ValueError):
+                i = -1
+            names = LINK.get(key) or []
+            if not 0 <= i < len(names):
+                return {"CANCELLED"}
         url, token = addr
         try:
-            req = urllib.request.Request(url.replace("/api/live/build", "/api/live/starship") + "?i=%d" % i, headers={"X-Live-Token": token})
+            req = urllib.request.Request(url.replace("/api/live/build", "/api/live/starship") + "?i=%d&from=%s" % (i, frm), headers={"X-Live-Token": token})
             with urllib.request.urlopen(req, timeout=180) as res:
                 data = res.read()
         except urllib.error.HTTPError as error:
@@ -3861,13 +3889,23 @@ class HARMONIOUS_OT_add_starship(bpy.types.Operator):
             self.report({"ERROR"}, "Couldn't reach Harmonious DryDock: %s" % error)
             return {"CANCELLED"}
         try:
-            holder, n = add_starship(context, data, names[i] or "Starship")
+            name = names[i] if names else (LINK.get("sent_name") or "Starship")
+            holder, n = add_starship(context, data, name or "Starship")
         except RuntimeError as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
         set_status("%s is in the scene (move it by its empty)" % holder.name)
         redraw()
         return {"FINISHED"}
+
+
+_DOCK_ITEMS = []
+
+
+def dock_items(self, context):
+    global _DOCK_ITEMS
+    _DOCK_ITEMS = [(str(i), n or "Ship %d" % (i + 1), "Bring %s in from the Dock Yard" % (n or "this ship")) for i, n in enumerate(LINK.get("dock") or [])] or [("-1", "No Dock Yard starships (or all are in your save)", "")]
+    return _DOCK_ITEMS
 
 
 def backdrops():
@@ -4109,7 +4147,14 @@ class HARMONIOUS_PT_share(LiveLinkPanel, bpy.types.Panel):
         box.operator(HARMONIOUS_OT_add_blend.bl_idname, text="Choose a .blend file…", icon="FILE_FOLDER").browse = True
         row = box.row(align=True)
         row.prop(scene, "harmonious_ship", text="")
-        row.operator(HARMONIOUS_OT_add_starship.bl_idname, text="Add", icon="ADD")
+        add = row.row(align=True)
+        add.enabled = bool(LINK.get("ships"))
+        add.operator(HARMONIOUS_OT_add_starship.bl_idname, text="Add", icon="ADD").source = "SAVE"
+        if LINK.get("dock"):
+            box.label(text="From the Dock Yard (newest version of each):")
+            row = box.row(align=True)
+            row.prop(scene, "harmonious_dock_ship", text="")
+            row.operator(HARMONIOUS_OT_add_starship.bl_idname, text="Add", icon="ADD").source = "DOCK"
         for c in backdrops():
             row = box.row(align=True)
             sel = row.operator(HARMONIOUS_OT_backdrop.bl_idname, text=c.name, icon="RESTRICT_SELECT_OFF")
@@ -4932,6 +4977,8 @@ def register():
         description="One of the multi-tools in the save open in the editor")
     bpy.types.Scene.harmonious_ship = bpy.props.EnumProperty(name="Starship", items=ship_items,
         description="One of the starships in the save open in DryDock")
+    bpy.types.Scene.harmonious_dock_ship = bpy.props.EnumProperty(name="Dock Yard starship", items=dock_items,
+        description="A starship kept in DryDock's Dock Yard (its newest version). For an older version, open the ship in the Dock Yard and press Send to Blender")
     bpy.types.Scene.harmonious_quality = bpy.props.EnumProperty(name="Quality", default="QUICK", items=(
         ("QUICK", "Quick", "EEVEE: a picture in seconds"),
         ("BEST", "Best (Cycles)", "Cycles: real bouncing light, soft shadows and reflections; slower")),
@@ -5045,6 +5092,7 @@ def unregister():
     del bpy.types.Scene.harmonious_glow
     del bpy.types.Scene.harmonious_tool
     del bpy.types.Scene.harmonious_ship
+    del bpy.types.Scene.harmonious_dock_ship
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
 
