@@ -1,5 +1,12 @@
 [
  {
+  "version": "2026.12.08.1645",
+  "date": "2026-12-08",
+  "notes": [
+   "Fixed: a hauler's turbine (seen on the Iron Vulture) was drawn under the ship instead of on its wing, in DryDock and in Blender."
+  ]
+ },
+ {
   "version": "2026.12.08.1637",
   "date": "2026-12-08",
   "notes": [
