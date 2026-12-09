@@ -1,5 +1,17 @@
 [
  {
+  "version": "2026.12.09.1743",
+  "date": "2026-12-09",
+  "notes": [
+   "LiveLink add-on 1.43.0 (install it again in Blender: LiveLink page › Get LiveLink › Install it in Blender for me): the panels are tidied into Export, Import, Lighting, Your scene, Pose Mode, Pose, Body parts, Multi-tool, Camera view and 3D print, each with its own icon colour.",
+   "LiveLink: Import only brings things in (your traveller, shared travellers, starships and .blend backdrops); Your scene lists what is in the file, with select, colours and remove.",
+   "LiveLink: starship colours use the game's own swatches for that ship, and Send colours to DryDock (for the game) puts them on the ship in your save (then Save to game).",
+   "Ship builder: the colours are the game's swatches for the chosen finish, so a built ship looks the same in the game.",
+   "LiveLink: six more lightings (Daylight, Overcast, Neon, Moonlight, Campfire, Spotlight) and Shadow on the ground, a see-through floor that catches the shadow.",
+   "LiveLink: Hide parts (the outfit) folds away in the Pose panel; the guide follows the new panels."
+  ]
+ },
+ {
   "version": "2026.12.09.1632",
   "date": "2026-12-09",
   "notes": [

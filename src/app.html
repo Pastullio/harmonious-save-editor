@@ -1079,6 +1079,15 @@ label.find-row { justify-content: flex-start; cursor: pointer; }
 .ll-panel-list .pink .ll-sw { background: #ff3fa0; box-shadow: 0 0 8px #ff3fa0; }
 .ll-panel-list .blue .ll-sw { background: #3fb8ff; box-shadow: 0 0 8px #3fb8ff; }
 .ll-panel-list .green .ll-sw { background: #39ff80; box-shadow: 0 0 8px #39ff80; }
+.ll-panel-list .orange .ll-sw { background: #ff8c28; box-shadow: 0 0 8px #ff8c28; }
+.ll-panel-list .teal .ll-sw { background: #00e1c8; box-shadow: 0 0 8px #00e1c8; }
+.ll-panel-list .indigo .ll-sw { background: #827dff; box-shadow: 0 0 8px #827dff; }
+.ll-panel-list .violet .ll-sw { background: #be64ff; box-shadow: 0 0 8px #be64ff; }
+.ll-panel-list .coral .ll-sw { background: #ff5f55; box-shadow: 0 0 8px #ff5f55; }
+.ll-panel-list .magenta .ll-sw { background: #ff46d2; box-shadow: 0 0 8px #ff46d2; }
+.sc-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.sc-sw { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line-2); }
+.ll-panel-list .silver .ll-sw { background: #d7dee9; box-shadow: 0 0 8px #d7dee9; }
 .upd-ok { position: fixed; left: 50%; top: 24px; transform: translate(-50%, -12px); opacity: 0; transition: .22s; z-index: 60; display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 16px; border-radius: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--ok); box-shadow: 0 14px 40px rgba(0, 0, 0, .35); max-width: min(420px, calc(100vw - 32px)); }
 .upd-ok.show { opacity: 1; transform: translate(-50%, 0); }
 .upd-ok svg { color: var(--ok); flex: none; }
@@ -2266,7 +2275,9 @@ function travellerGroups() {
 // the save's colours and texture choices, for painting the model (owner, 2026-11-10): {c: [{p, a, c}], t: [[group, option]]}
 function travellerLook() { const cc = g(ps(), 'CharacterCustomisationData'); return lookOf(Array.isArray(cc) ? cc[0] : null); }
 // a ship's own colours, when it was painted in the game (its CharacterCustomisationData entry)
-function shipLook(i) { const cc = g(ps(), 'CharacterCustomisationData'); return Array.isArray(cc) ? lookOf(cc[shipCcdIndex(i)]) : null; }
+function shipLook(i) { const cc = g(ps(), 'CharacterCustomisationData'); return Array.isArray(cc) ? shipLookOf(cc[shipCcdIndex(i)]) : null; }
+// a ship's look also says which colour set its swatches come from (its PaletteID: ^ is the game's SHIP set)
+function shipLookOf(e) { const l = lookOf(e), cd = e && g(e, 'CustomData'), pal = cd ? str(g(cd, 'PaletteID')).replace(/^\^/, '') : ''; return l && pal ? { ...l, pal } : l; }
 function lookOf(e) {
   const cd = e && g(e, 'CustomData');
   if (!cd) return null;
@@ -3201,7 +3212,7 @@ PAGES.traveller = (el) => {
     const travIn = `${TC.pics.length ? `<select id="tcPose">${TC.pics.map((q) => `<option value="${esc(q.name)}"${q.name === st.pose && !TC.imp.trav ? ' selected' : ''}>${esc(q.name.replace(/\.(png|glb)$/i, ''))}${/\.glb$/i.test(q.name) ? ' (3D)' : ''}</option>`).join('')}${TC.imp.trav ? '<option value="@imp" selected>Your image</option>' : ''}<option value=""${!st.pose && !TC.imp.trav ? ' selected' : ''}>No traveller</option></select>` : `${TC.imp.trav ? '<p class="small-print" data-keep>Your image</p>' : ''}<p class="dim small-print" data-keep>No poses yet. Pose your traveller in Blender, then in LiveLink press Send the pose to DryDock (3D) (3D, to turn here) or Render a picture; it shows here by itself.</p>`}
       ${tcIs3d('trav') ? turnHtml('trav') : ''}${placeHtml('trav')}${cutHtml('trav')}${objActs('trav', { imp: true, has: !!(TC.imp.trav || TC.m3d || TC.img.trav) })}${APP ? '<button class="link addon-btn" type="button">Get LiveLink</button>' : ''}`;
     const shipIn = `<select id="tcShip"><option value="">No ship</option>${TC.imp.ship ? '<option value="@imp" selected>Your image</option>' : ''}${ships.map((x) => `<option value="${esc(x.key)}"${x.key === st.ship && !TC.imp.ship ? ' selected' : ''}>${esc(x.name)} (${esc(x.type.toLowerCase())})</option>`).join('')}</select>
-      ${!st.ship && !TC.imp.ship ? '<p class="dim small-print" data-keep>Not a ship, like a prop or a base? Import image takes any picture. For one rendered with your traveller, put it behind them in Blender (Lighting &amp; Rendering, Backdrop) and Render a picture.</p>' : ''}
+      ${!st.ship && !TC.imp.ship ? '<p class="dim small-print" data-keep>Not a ship, like a prop or a base? Import image takes any picture. For one rendered with your traveller, put it behind them in Blender (Import, Backdrops) and Render a picture.</p>' : ''}
       ${st.ship && !TC.imp.ship && tcShipModes().length > 1 ? `<div class="seg tc-show">${tcShipModes().map((m) => `<button type="button" data-show="${m}" aria-pressed="${tcShipMode() === m}">${{ '3d': '3D model', renders: 'Renders', pic: 'Your picture' }[m]}</button>`).join('')}</div>` : ''}
       ${tcIs3d('ship') ? turnHtml('ship') : ''}
       ${APP && isCorv && !TC.imp.ship && TC.shipGlb && tcShipMode() === '3d' ? `<div class="tc-renderangle"><button class="btn small primary" type="button" id="tcRenderAngle"${TC.angleBusy ? ' disabled' : ''} title="Blender renders the corvette from this angle with all its textures and colours">Render this angle</button><p class="tc-note" id="tcAngleNote" data-keep>${TC.angleBusy ? hseSpinner() + 'Blender is rendering it with its textures. It can take a minute or two; it takes this spot on the picture when it is done.' : 'Turn it to the angle you want, then render it with all its textures and colours.'}</p></div>` : ''}
@@ -6792,7 +6803,7 @@ async function dockShipRef(p, sum, key) {
   if (!scene || sum.type === 'Corvette') return null;
   const cd = p.ccd && g(p.ccd, 'CustomData');
   const built = shipKindOf(scene) && cd ? (g(cd, 'DescriptorGroups') || []).map((x) => str(x).replace(/^\^/, '').toUpperCase()).filter((x) => SHIP_GROUP.test(x)) : [];
-  return { name: sum.name, scene, seed: str((seedOf(p.ship) || [])[1]), picks: { ...(built.length ? { _groups: built.join(',') } : {}), ...(await partsOf(key)) }, look: p.ccd ? lookOf(p.ccd) : null };
+  return { name: sum.name, scene, seed: str((seedOf(p.ship) || [])[1]), picks: { ...(built.length ? { _groups: built.join(',') } : {}), ...(await partsOf(key)) }, look: p.ccd ? shipLookOf(p.ccd) : null };
 }
 // one ship ({name, scene, seed, picks, look}) into the open Blender scene as a backdrop: the Dock Yard's Send to
 // Blender and the ship builder's (add-on 1.40.0, which takes it at its next check-in)
@@ -8128,6 +8139,75 @@ function applyShipLook(slot, kind, st) {
   const legacy = g(P, 'ShipUsesLegacyColours'); if (Array.isArray(legacy) && slot < legacy.length) legacy[slot] = false;
   markDirty(); return '';
 }
+// colours picked in Blender written into a ship in the save (owner 2026-12-08): the slot's customisation entry gets
+// the full colour list (shape as applyShipLook), those colours changed, and "use old colours" off, or the game colours
+// the ship from its seed and ignores the list (as with staffs). cols: [[palette, alt, [r, g, b]]].
+// The game's colour sets (customisationcolourpalettes.mbin, read by the app): a ship's colour picker in the game offers
+// only its set's swatches (SHIP, or SHIP_METALLIC by its PaletteID) and shows any other colour as the nearest one
+// (owner 2026-12-08: Blender's blue and red came out navy and orange), so ship colours are snapped to them.
+const PALS = { p: null, at: 0 };
+async function gamePalettes() {
+  if (!APP) return null;
+  if (PALS.p || Date.now() - PALS.at < 20000) return PALS.p;
+  PALS.at = Date.now();
+  try { const r = await api('/api/model/palettes'); if (r.ok) PALS.p = (await r.json()).palettes || null; } catch (_) {}
+  return PALS.p;
+}
+function swatchesFor(pals, id) { if (!pals) return []; const k = String(id || '').replace(/^\^/, '').toUpperCase() || 'SHIP'; return (pals[k] && pals[k].length ? pals[k] : pals.SHIP) || []; }
+function nearestSwatch(rgb, sw) { let best = null, bd = Infinity; for (const x of sw || []) { const d = x.rgb.reduce((t, v, i) => t + (v - (+rgb[i] || 0)) ** 2, 0); if (d < bd) { bd = d; best = x; } } return best; }
+const slotPaletteID = (slot) => { const cc = g(ps(), 'CharacterCustomisationData'), e = Array.isArray(cc) ? cc[shipCcdIndex(slot)] : null; return e instanceof Map ? str(g(e, 'CustomData', 'PaletteID')) : ''; };
+function applyShipColours(slot, cols, sw) {
+  if (sw && sw.length) cols = cols.map(([p, a, c]) => [p, a, (nearestSwatch(c, sw) || { rgb: c }).rgb]);
+  const P = ps(), cc = g(P, 'CharacterCustomisationData'), e = Array.isArray(cc) ? cc[shipCcdIndex(slot)] : null, cd = e instanceof Map ? g(e, 'CustomData') : null;
+  if (!(cd instanceof Map) || kOf(cd, 'Colours') == null) return 'This save has no customisation entry for that ship slot. Open a save made by a recent version of the game.';
+  const full = (l) => Array.isArray(l) && l.length >= 300;
+  let like = full(g(cd, 'Colours')) ? g(cd, 'Colours') : null;
+  if (!like) for (const x of cc) { const l = x instanceof Map && g(x, 'CustomData') instanceof Map ? g(x, 'CustomData', 'Colours') : null; if (full(l)) { like = l; break; } }
+  const now = new Map(staffStandardColours());
+  for (const x of [...(like || []), ...(full(g(cd, 'Colours')) ? [] : g(cd, 'Colours') || [])]) { const p = str(g(x, 'Palette', 'Palette')).replace(/^\^/, ''), a = str(g(x, 'Palette', 'ColourAlt')), c = (g(x, 'Colour') || []).map(num); if (p && a && c.length >= 3) now.set(staffKey(p, a), c.slice(0, 3)); }
+  let n = 0;
+  for (const [p, a, c] of cols) { const k = [...now.keys()].find((x) => x.toLowerCase() === staffKey(p, a).toLowerCase()); if (k && Array.isArray(c) && c.length >= 3) { now.set(k, c.slice(0, 3).map((v) => Math.min(1, Math.max(0, +v)))); n++; } }
+  if (!n) return 'None of these colours are ones a ship keeps in the save.';
+  set(cd, 'Colours', staffColourList(now, like));
+  const legacy = g(P, 'ShipUsesLegacyColours'); if (Array.isArray(legacy) && slot < legacy.length) legacy[slot] = false;
+  markDirty(); return '';
+}
+// colours sent from Blender's Your scene (add-on: Send colours to DryDock), picked up while a save is open
+async function shipColoursCheck() {
+  if (!APP || !S.save || SHIP_COLS_BUSY.on) return;
+  let r; try { r = await (await api('/api/live/starship/colours')).json(); } catch (_) { return; }
+  if (!r || !r.sent) return;
+  SHIP_COLS_BUSY.on = true;
+  try { await shipColoursDialog(r.sent); } finally { SHIP_COLS_BUSY.on = false; }
+}
+const SHIP_COLS_BUSY = { on: false };
+async function shipColoursDialog(sent) {
+  const ref = sent.ref || {}, cols = (sent.colours || []).map((x) => [String(x.p || ''), String(x.a || ''), (x.rgb || []).map(Number)]).filter((x) => x[0] && x[1] && x[2].length >= 3);
+  const name = ref.name || 'this ship', scene = String(ref.scene || '').toUpperCase(), seed = String(ref.seed || '').toLowerCase();
+  const list = g(ps(), 'ShipOwnership') || [];
+  const matches = list.map((s, i) => ({ s, i })).filter(({ s }) => s instanceof Map && !isCorvetteEntry(s) && str(g(s, 'Resource', 'Filename')).toUpperCase() === scene)
+    .sort((a, b) => (str((seedOf(b.s) || [])[1]).toLowerCase() === seed) - (str((seedOf(a.s) || [])[1]).toLowerCase() === seed));
+  const swatches = cols.map(([p, a, c]) => `<span class="sc-sw" title="${esc(p + ' ' + a)}" style="background:rgb(${c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)).join(',')})"></span>`).join('');
+  if (!matches.length) {
+    await dialog('Colours from Blender', `<p>Blender sent colours for <b>${esc(name)}</b>.</p><div class="sc-row">${swatches}</div><p>That ship isn't in this save. Load it in first (Dock Yard › Load ship into game…), then press <b>Send colours to DryDock</b> in Blender again.</p>`, [['OK', null, 'primary']]);
+    return;
+  }
+  const same = (m) => str((seedOf(m.s) || [])[1]).toLowerCase() === seed;
+  // shown as the swatches the game will use (the ship's own colour set)
+  const pals = await gamePalettes(), sw = swatchesFor(pals, slotPaletteID(matches[0].i) || (ref.look && ref.look.pal));
+  const shown = sw.length ? cols.map(([p, a, c]) => { const n = nearestSwatch(c, sw); return [p, a, n.rgb, n.name]; }) : cols;
+  const swatchRow = shown.map(([p, a, c, nm]) => `<span class="sc-sw" title="${esc(p + ' ' + a + (nm ? ': ' + nm : ''))}" style="background:rgb(${c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)).join(',')})"></span>`).join('');
+  const opts = matches.map((m) => `<option value="${m.i}">Slot ${m.i + 1}: ${esc(entityName(m.s, m.i, 'ship'))}${same(m) ? '' : ' (same model, another ship)'}</option>`).join('');
+  const go = await dialog('Colours from Blender', `<p>Blender sent ${plural(cols.length, 'colour')} for <b>${esc(name)}</b>.</p><div class="sc-row">${swatchRow}</div>${sw.length ? '<p class="dim small-print">Each is one of the game\'s own ship swatches (the game can\'t show others).</p>' : ''}
+    <label class="field"><span>Put them on</span><select class="input" id="scSlot">${opts}</select></label>
+    <p class="dim" style="margin-top:10px">They go into the ship's colours in your save, and its "use old colours" is switched off, which the game needs to show them (as with staffs). Nothing reaches the game until you press Save to game.</p>`,
+    [['Not now', false, 'ghost'], ['Use these colours', true, 'primary']]);
+  if (!go) return;
+  const slot = +$('#scSlot').value, err = applyShipColours(slot, cols, swatchesFor(pals, slotPaletteID(slot)));
+  if (err) { toast(err, true); return; }
+  toast(`Colours put on slot ${slot + 1}. Press Save to game to keep them.`);
+  if (S.section === 'ships') render();
+}
 // a new built ship in a free slot, as a copy of one of the owner's ships (its technology, cargo and size)
 function addBuiltShip(slot, kind, st, donorIdx) {
   const P = ps(), list = g(P, 'ShipOwnership') || [], src = list[donorIdx];
@@ -8161,7 +8241,7 @@ function shipBuilder(host, start) {
   const part = (k) => (slots[k] ? slots[k].parts.find((p) => p.group === st.groups[k]) : null) || { name: st.groups[k] || '', names: [] };
   const namesWith = (k, p) => slots.flatMap((s, n) => (n === k ? p : part(n)).names || []).join('|');
   const tint = [150, 205, 235];
-  const look = () => ({ c: used.map((u) => ({ p: u.p, a: u.a, c: [...(st.cols.get(staffKey(u.p, u.a)) || u.avg), 1].map((x) => +(+x).toFixed(4)) })), t: kind.tex && st.finish ? [[kind.tex, st.finish]] : [] });
+  const look = () => ({ c: used.map((u) => ({ p: u.p, a: u.a, c: [...(st.cols.get(staffKey(u.p, u.a)) || u.avg), 1].map((x) => +(+x).toFixed(4)) })), t: kind.tex && st.finish ? [[kind.tex, st.finish]] : [], ...(SHIP_METALLIC.has(st.finish) ? { pal: 'SHIP_METALLIC' } : {}) });
   const lookQ = () => { const lk = look(); return lk.c.length || lk.t.length ? '&look=' + encodeURIComponent(JSON.stringify(lk)) : ''; };
   // each part's picture is the whole ship with that part on it, as a plain shape, drawn when its tile scrolls into view
   const drawThumb = async (c) => {
@@ -8191,12 +8271,28 @@ function shipBuilder(host, start) {
     if (!kind.finishes.length) { box.innerHTML = ''; return; }
     if (!kind.finishes.some(([f]) => f === st.finish)) st.finish = kind.finishes[0][0];
     box.innerHTML = `<h4 class="sb-h">Finish</h4><div class="seg shb-finish">${kind.finishes.map(([f, t]) => `<button type="button" data-finish="${f}" aria-pressed="${f === st.finish}">${t}</button>`).join('')}</div>`;
-    box.querySelectorAll('[data-finish]').forEach((b) => b.onclick = () => { st.finish = b.dataset.finish; box.querySelectorAll('[data-finish]').forEach((x) => x.setAttribute('aria-pressed', x === b)); paintSoon(); });
+    box.querySelectorAll('[data-finish]').forEach((b) => b.onclick = () => { const was = shipSw(); st.finish = b.dataset.finish; box.querySelectorAll('[data-finish]').forEach((x) => x.setAttribute('aria-pressed', x === b)); if (shipSw() !== was) drawCols(); paintSoon(); });
   };
   const setCol = (u, rgb) => { st.cols.set(staffKey(u.p, u.a), rgb); paintSoon(); };
+  // the game's own swatches for this ship (SHIP, or SHIP_METALLIC for the metallic finishes): the game shows any other
+  // colour as the nearest swatch, so with the game's files only these are offered (owner 2026-12-08)
+  let pals = null;
+  const shipSw = () => swatchesFor(pals, SHIP_METALLIC.has(st.finish) ? 'SHIP_METALLIC' : 'SHIP');
+  gamePalettes().then((p) => { if (p && alive) { pals = p; drawCols(); paintSoon(); } });
   const drawCols = () => {
     const box = $s('cols');
     if (!used.length) { box.innerHTML = `<p class="dim" data-keep>${ready ? 'These parts take no colours DryDock can read from the game files. The ship keeps its standard colours.' : 'Reading this ship\'s colours…'}</p>`; return; }
+    const sw = shipSw();
+    if (sw.length) {
+      for (const u of used) { const k = staffKey(u.p, u.a), n = nearestSwatch(st.cols.get(k) || u.avg || [.5, .5, .5], sw); if (n) st.cols.set(k, n.rgb); }
+      box.innerHTML = used.map((u, n) => { const cur = rgbHex(st.cols.get(staffKey(u.p, u.a))), on = sw.find((x) => rgbHex(x.rgb) === cur);
+        return `<div class="sb-crow" data-n="${n}"><span class="sb-cname">${esc(shipColourName(u))}</span><div class="sb-sw">${sw.map((x, k) => `<button type="button" class="sb-dot${x === on ? ' on' : ''}" data-k="${k}" style="--c:${rgbHex(x.rgb)}" title="${esc(x.name)}"></button>`).join('')}</div><span class="small-print sb-hex">${esc(on ? on.name : '')}</span></div>`; }).join('');
+      box.querySelectorAll('.sb-crow').forEach((row) => {
+        const u = used[+row.dataset.n];
+        row.querySelectorAll('.sb-dot').forEach((d) => d.onclick = () => { const x = sw[+d.dataset.k]; row.querySelectorAll('.sb-dot').forEach((e) => e.classList.toggle('on', e === d)); row.querySelector('.sb-hex').textContent = x.name; setCol(u, x.rgb); });
+      });
+      return;
+    }
     box.innerHTML = used.map((u, n) => { const cur = rgbHex(st.cols.get(staffKey(u.p, u.a)) || u.avg || [.5, .5, .5]);
       return `<div class="sb-crow" data-n="${n}"><span class="sb-cname">${esc(shipColourName(u))}</span><div class="sb-sw">${STAFF_SWATCHES.map((h) => `<button type="button" class="sb-dot${h === cur ? ' on' : ''}" data-hex="${h}" style="--c:${h}" title="${h}"></button>`).join('')}<label class="sb-plus${STAFF_SWATCHES.includes(cur) ? '' : ' on'}" style="--c:${cur}" title="Any colour"><input type="color" value="${cur}"><span>+</span></label></div><span class="mono small-print sb-hex">${cur}</span></div>`; }).join('');
     box.querySelectorAll('.sb-crow').forEach((row) => {
@@ -8242,7 +8338,7 @@ function shipBuilder(host, start) {
   // the ship as built here, exact parts and colours, into the open Blender scene (owner 2026-12-08: "build a ship using
   // existing parts … similar to how you can in DryDock"); nothing is added to the save
   const sb = $s('blender'); if (sb) sb.onclick = () => { if (!slots.length) return; sendShipToBlender({ name: `${kind.label}: ${part(0).name}`, scene: kind.scene, seed: '', picks: { _names: slots.flatMap((s, k) => part(k).names || []).join('|') }, look: look() }).catch((e) => toast('Couldn\'t send it: ' + e.message, true)); };
-  $s('randcol').onclick = () => { if (!used.length) { toast('These parts take no colours DryDock can read.', true); return; } for (const u of used) st.cols.set(staffKey(u.p, u.a), hexRgb(pickRandom(STAFF_SWATCHES))); drawCols(); paint(); };
+  $s('randcol').onclick = () => { if (!used.length) { toast('These parts take no colours DryDock can read.', true); return; } const sw = shipSw(); for (const u of used) st.cols.set(staffKey(u.p, u.a), sw.length ? pickRandom(sw).rgb : hexRgb(pickRandom(STAFF_SWATCHES))); drawCols(); paint(); };
   $s('slots').innerHTML = '<p class="dim" data-keep>Reading the parts…</p>'; drawCols(); refresh();
   return { state: () => (slots.length && st.groups.length === slots.length ? { groups: [...st.groups], cols: new Map(st.cols), used: used.map((u) => [u.p, u.a]), finish: st.finish } : null), kind: () => kind, names: () => slots.map((s, k) => part(k).name),
     stop: () => { alive = false; clearTimeout(timer); if (io) io.disconnect(); if (view) { view.stop(); if (view.model) GLTEX.free(view.model); } } };
@@ -8851,13 +8947,16 @@ addEventListener('pagehide', () => { if (LIVE.on && window.NMS_APP) navigator.se
 const LL = { setup: null, status: null, prints: null, pics: null, ships: null, glb: new Map() };
 const LL_PANELS = [
   ['pink', 'LiveLink', 'Shows that DryDock is open and what LiveLink is on for. Your traveller works without turning it on.'],
-  ['pink', 'Builds: corvettes and bases', 'Which corvette this .blend updates, Send on save (Ctrl+S), Send now, and Send the corvette in 3D.'],
-  ['blue', 'Your traveller', 'Import my traveller (from the save open here), Pose Mode / Object Mode, Move hands and feet: drag a hand or foot with G and the limb follows, and Outfit parts: hide the backpack, cape or any piece in Blender only.'],
-  ['blue', 'Poses', 'Ready-made poses that apply as you pick them, your own saved poses, hand shapes.'],
-  ['blue', 'Body parts', 'Pick arms, legs, fingers to turn each at its own joint.'],
-  ['blue', 'Multi-tool', 'Put one of your multi-tools in the traveller\'s hand.'],
-  ['blue', 'Lighting & Rendering', 'A corvette, base or any .blend as a backdrop, lighting setups, the traveller camera, Quick or Best quality.'],
-  ['blue', 'Export', 'Render a picture (a finished image), or send the pose to DryDock in 3D. Make a picture, step by step, shows the whole way.'],
+  ['pink', 'Support the creator', 'Links to support the work, and more free tools.'],
+  ['orange', 'Export', 'Render a picture (Quick or Best quality), or send the pose to DryDock in 3D. Make a picture, step by step, shows the whole way.'],
+  ['teal', 'Import', 'Bring things in: your traveller and shared ones; Your build: which corvette or base this .blend sends to your save (Send on save, Send now); Backdrops: starships, Dock Yard ships and corvette .blends as scenery.'],
+  ['magenta', 'Lighting', 'Eleven lighting setups, glowing lenses and screens, a shadow on the ground, each light\'s power and colour.'],
+  ['teal', 'Your scene', 'Shows once something is in: the travellers (pick who the tools work on) and the ships and backdrops, each with select, colours and remove.'],
+  ['blue', 'Pose Mode', 'Pose Mode and Object Mode (hover for what each does).'],
+  ['indigo', 'Pose', 'Ready-made and saved poses, Keep the body\'s proportions, Natural joints, Move hands and feet, and Hide parts: hide a piece of the outfit in Blender only.'],
+  ['violet', 'Body parts', 'Pick arms, legs, fingers to turn each at its own joint; hands open to fist.'],
+  ['coral', 'Multi-tool', 'Put one of your multi-tools in the traveller\'s hand.'],
+  ['silver', 'Camera view', 'The traveller camera, seeing what it sees, and a clean view without lines and boxes.'],
   ['green', '3D print', 'Your traveller, this file\'s corvette or base, or a backdrop as one solid STL, with a preview first.'],
 ];
 const llKb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(n >= 104857600 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
@@ -11226,6 +11325,7 @@ async function diskCheck() {
   try {
     let files; try { files = await (await api('/api/list?dir=' + encodeURIComponent(S.appAcct.path))).json(); } catch (_) { return; }
     await acctCheck(files).catch(() => {});
+    shipColoursCheck().catch(() => {});
     const saves = files.filter((f) => SAVE_RE.test(f.name));
     const sig = files.map((f) => f.name + ':' + f.mtime + ':' + f.size).sort().join('|');
     if (!S.save) {   // the save list: show what's there now

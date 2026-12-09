@@ -237,7 +237,9 @@ func TestShipSampleWants(t *testing.T) {
 		"models/common/spacecraft/biggs/hull/hull_a.scene.mbin":                  false,
 		"models/common/spacecraft/industrial/freighter_proc.scene.mbin":          false,
 		"textures/common/spacecraft/fighters/shared/fighter.texture.mbin":        true,
-		"textures/common/spacecraft/fighters/shared/fighter.dds":                 false,
+		"textures/common/spacecraft/fighters/shared/fighter.dds":                 true, // paint pictures, 2026-12-08
+		"textures/common/spacecraft/fighters/shared/fighter.normal.dds":          false,
+		"textures/common/spacecraft/fighters/nose/cockpita/cockpita.dds":         false,
 		"metadata/gamestate/playerdata/modularcustomisationdatatable.mbin":       true,
 		"models/common/weapons/multitool/multitool.scene.mbin":                   false,
 		"models/common/spacecraft/dropships/dropship_proc.geometry.data.mbin.pc": true,

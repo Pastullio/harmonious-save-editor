@@ -389,7 +389,12 @@ func handleLiveShipRef(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
-	writeJSON(w, map[string]any{"ref": t, "colours": cols})
+	var look *travLook
+	if len(t.Look) > 0 {
+		look = parseLook(string(t.Look))
+	}
+	pal, sw := shipSwatches(look)
+	writeJSON(w, map[string]any{"ref": t, "colours": cols, "palette": pal, "swatches": sw})
 }
 
 // POST /api/live/starship/paint {ref} -> the ship as a .glb painted in ref.look's colours (the add-on takes the textures)
@@ -402,6 +407,43 @@ func handleLiveShipPaint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sendShipGLB(w, body.Ref)
+}
+
+// Colours picked in Blender, for DryDock to write into the ship in the save (owner 2026-12-08: "if I added this to
+// DryDock, would it show in game?"). POST (the add-on, live token) {ref, colours: [{p, a, rgb}]} keeps them; GET (the
+// page) hands them over once, within ten minutes.
+var shipColoursSent struct {
+	sync.Mutex
+	id   int
+	at   time.Time
+	body json.RawMessage
+}
+
+func handleLiveShipColours(w http.ResponseWriter, r *http.Request) {
+	shipColoursSent.Lock()
+	defer shipColoursSent.Unlock()
+	if r.Method == http.MethodPost {
+		var body struct {
+			Ref     toolRef           `json:"ref"`
+			Colours []json.RawMessage `json:"colours"`
+		}
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		if err != nil || json.Unmarshal(raw, &body) != nil || body.Ref.Scene == "" || len(body.Colours) == 0 {
+			http.Error(w, "no ship or no colours", http.StatusBadRequest)
+			return
+		}
+		shipColoursSent.id++
+		shipColoursSent.at, shipColoursSent.body = time.Now(), raw
+		writeJSON(w, map[string]any{"ok": true, "id": shipColoursSent.id})
+		return
+	}
+	if shipColoursSent.body == nil || time.Since(shipColoursSent.at) > 10*time.Minute {
+		writeJSON(w, map[string]any{})
+		return
+	}
+	out := map[string]any{"id": shipColoursSent.id, "sent": json.RawMessage(shipColoursSent.body)}
+	shipColoursSent.body = nil
+	writeJSON(w, out)
 }
 
 type shipColour struct {
@@ -448,7 +490,11 @@ func shipColours(t toolRef) ([]shipColour, error) {
 		look = parseLook(string(t.Look))
 	}
 	cols := []shipColour{}
-	for _, u := range modelPalettes(out.parts) {
+	pick := look
+	if pick == nil {
+		pick = &travLook{} // no look: still measure each layer's own colour
+	}
+	for _, u := range modelPalettesLook(out.parts, pick) {
 		c := shipColour{Palette: u.Palette, Alt: u.Alt, Name: colourName(u.Palette, u.Alt),
 			RGB: [3]float64{float64(u.Avg[0]), float64(u.Avg[1]), float64(u.Avg[2])}}
 		if look != nil {

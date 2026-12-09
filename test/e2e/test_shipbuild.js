@@ -102,6 +102,23 @@ const SLOTS = { fighter: [{ id: 'FIGHTER_COCKPIT', label: 'UI_SHIP_BUILDER_INPUT
     ok('the other tab keeps the new corvette and the copy, and the developer zip button', (await q.$$eval('#addWhat option', (l) => l.length)) > 1 && !!(await q.$('#shipSample')) && !(await q.$eval('[data-pane="copy"]', (x) => x.hidden)));
     await q.selectOption('#addWhat', '0'); await q.click('#dlgActs .btn.primary'); await q.waitForTimeout(300);
     ok('a copy still works from there', await q.evaluate(() => /copy$/.test(str(g(g(ps(), 'ShipOwnership')[7], 'Name')))));
+    // with the game's colour sets (owner 2026-12-08: the game shows only its own ship swatches) the builder offers only those
+    await q.evaluate(() => { const list = g(ps(), 'ShipOwnership'); list[7] = blankEntity(list[0]); render(); });
+    await q.evaluate(() => { PALS.p = { SHIP: [{ name: 'Red', rgb: [0.87, 0.404, 0.404] }, { name: 'Green', rgb: [0.439216, 0.666667, 0.454902] }, { name: 'Dark blue', rgb: [0.233, 0.291, 0.403] }],
+      SHIP_METALLIC: [{ name: 'Red', rgb: [0.717, 0.539, 0.539] }, { name: 'Black', rgb: [0.457, 0.457, 0.457] }] }; });
+    await q.click('#addShip'); await q.waitForSelector('#dlg[open] [data-tab="build"]'); await q.click('[data-tab="build"]'); await q.waitForSelector('#shHost .sb-crow'); await q.click('#shHost [data-kind="fighter"]'); await q.waitForSelector('#shHost .sb-crow .sb-dot'); await q.waitForTimeout(900);
+    await q.click('#shHost [data-finish="COATING"]'); await q.waitForTimeout(300);
+    const sw1 = await q.$$eval('#shHost .sb-crow:first-child .sb-dot', (l) => l.map((x) => x.title).join('|'));
+    ok('the builder offers the game\'s ship swatches by name, with no free colour picker', sw1 === 'Red|Green|Dark blue' && !(await q.$('#shHost .sb-plus')));
+    const startNames = await q.$$eval('#shHost .sb-crow .sb-hex', (l) => l.map((x) => x.textContent).join('|')); console.log('     start', startNames);
+    ok('…and starts each colour on its nearest swatch', /^(Red|Green|Dark blue)\|(Red|Green|Dark blue)$/.test(startNames));
+    n0 = whole().length;
+    await q.click('#shHost .sb-crow:first-child .sb-dot[data-k="1"]'); await q.waitForTimeout(700);
+    ok('a swatch paints the game\'s exact colour', Math.abs(JSON.parse(whole()[whole().length - 1].get('look')).c[0].c[1] - 0.6667) < 1e-3 && (await q.textContent('#shHost .sb-crow:first-child .sb-hex')) === 'Green');
+    await q.click('#shHost [data-finish="METALBOLT"]'); await q.waitForTimeout(700);
+    ok('a metallic finish switches to the metallic swatches', (await q.$$eval('#shHost .sb-crow:first-child .sb-dot', (l) => l.map((x) => x.title).join('|'))) === 'Red|Black'
+      && JSON.parse(whole()[whole().length - 1].get('look')).pal === 'SHIP_METALLIC');
+    await q.click('#dlgX'); await q.waitForTimeout(200);
     ok('no page errors', errs.length === 0); if (errs.length) console.log(errs);
   } finally { proc.kill(); await b.close(); }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS'); process.exit(fails.length ? 1 : 0);

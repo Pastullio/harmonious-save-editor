@@ -15,6 +15,7 @@ import (
 	"image"
 	"image/color"
 	"io"
+	"math"
 	"os"
 	"strings"
 	"sync"
@@ -370,6 +371,13 @@ func (m *mbin) i32(p int) int32 {
 		return 0
 	}
 	return int32(binary.LittleEndian.Uint32(m.d[p:]))
+}
+
+func (m *mbin) f32(p int) float32 {
+	if !m.ok(p, 4) {
+		return 0
+	}
+	return math.Float32frombits(binary.LittleEndian.Uint32(m.d[p:]))
 }
 
 func (m *mbin) u8(p int) byte {
