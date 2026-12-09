@@ -18,9 +18,10 @@ def ok(name, cond):
         fails.append(name)
 
 
-def build(arms=1.0, legs=1.0, leg_parent="ROOT"):
+def build(arms=1.0, legs=1.0, leg_parent="ROOT", x_along=False):
     """A stand-in laid out like the real traveller (seen in the owner's own model, 2026-11-25): Trajectory > ROOT, the
-    spine and both hips hanging from ROOT, facing -Y with the "l_" side at -X. Arms and legs can be longer or shorter."""
+    spine and both hips hanging from ROOT, facing -Y with the "l_" side at -X. Arms and legs can be longer or shorter.
+    x_along: the legs' bones lie along their own X to the next joint, as the game's do (the joint ranges' twist is X)."""
     hip = 0.95 * legs + 0.0
     up0 = hip + 0.05
     J = {"Trajectory": (None, (0, 0, 0)), "ROOT": ("Trajectory", (0, 0, 0.02)), "spine_01": ("ROOT", (0, 0, up0)), "spine_02": ("spine_01", (0, 0, up0 + 0.15)), "spine_Top": ("spine_02", (0, 0, up0 + 0.32)),
@@ -51,6 +52,14 @@ def build(arms=1.0, legs=1.0, leg_parent="ROOT"):
     for n, (p, h) in J.items():
         if p:
             data.edit_bones[n].parent = data.edit_bones[p]
+    if x_along:
+        for n in ("leg_Hip", "leg_Knee", "leg_Ankle"):
+            for side in "lr":
+                b = data.edit_bones[side + "_" + n]
+                d = (b.children[0].head - b.head).normalized()
+                y = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((0, 1, 0))).normalized()
+                b.tail = b.head + y * 0.05
+                b.align_roll(d.cross(y))   # Z = X × Y, so X lies along the limb
     bpy.ops.object.mode_set(mode="OBJECT")
     arm["harmonious_traveller"] = "Stand-in"
     for pb in arm.pose.bones:
@@ -184,7 +193,56 @@ for s in "lr":
     ok("%s toes bend 65 up, 40 down" % s, widest(s + "_leg_Ball", up) == 65 and widest(s + "_leg_Ball", -up) == 40)
     ok("%s clavicle shrugs 45 up, 30 down" % s, widest(s + "_arm_Clavicle", up) == 45 and widest(s + "_arm_Clavicle", -up) == 30)
 ok("the neck tips 60 back", any(r and round(math.degrees(r[0])) == -60 and round(math.degrees(r[1])) == 60
-                                 for r in lims["neck_01_01"][1:]))
+                                 for r in lims["neck_01_01"][1:3]))
+
+# 1.42.3 (a player, 2026-12-08: "trying to make him sit cross legged … I don't think the hips bend like that"): a joint's
+# turn is read twist first, then the side swing, then the bend, so a thigh lifted forward and opened out reads the same
+# on both legs and the ranges don't throw it about
+ok("the hip's turn is read twist, side, then bend (XZY)", lims["l_leg_Hip"][3] == "XZY" and lims["r_leg_Hip"][3] == "XZY")
+ok("the thigh turns 100 on its own axis", [round(math.degrees(a)) for a in lims["l_leg_Hip"][0]] == [-100, 100])
+
+
+def add_cape(arm):
+    """Three chains of six joints from the upper back down to the floor behind the heels, like the game's cape."""
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    top = eb["spine_Top"].head.copy()
+    for side, x in (("C", 0), ("L", -0.12), ("R", 0.12)):
+        parent = eb["spine_Top"]
+        for i in range(6):
+            b = eb.new("cape_%s0_%d_jnt" % (side, i))
+            b.head = (x * (1 + i * 0.5), 0.15 + 0.09 * i, top.z - 0.29 * i)
+            b.tail = (b.head[0], b.head[1] + 0.09, b.head[2] - 0.29)
+            b.parent = parent
+            parent = b
+    bpy.ops.object.mode_set(mode="POSE")
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+
+
+arm, J = build(x_along=True)
+ok("the x_along stand-in's thigh lies along its own X", (arm.data.bones["l_leg_Hip"].matrix_local.to_3x3().col[0].normalized()
+   - (arm.data.bones["l_leg_Knee"].head_local - arm.data.bones["l_leg_Hip"].head_local).normalized()).length < 1e-3)
+add_cape(arm)
+fwd, left, up = live.body_frame(arm)
+bpy.context.view_layer.objects.active = arm
+live.pose_traveller(bpy.context, "ready:Sitting on the ground")
+bpy.context.view_layer.update()
+cape = [pb for pb in arm.pose.bones if pb.name.startswith("cape_")]
+ok("a cape lies on the floor in Sitting on the ground (it went through it and held the traveller up)",
+   min(at(pb.name).z for pb in cape) > -0.005 and at("l_leg_Hip").z < 0.35)
+ok("…the cape lies behind the traveller", all((at(pb.name) - at("ROOT")).dot(fwd) < 0.05 for pb in cape))
+
+ok("Sitting cross-legged is in the list", "Sitting cross-legged" in [p[0] for p in live.POSES])
+live.pose_traveller(bpy.context, "ready:Sitting cross-legged")
+bpy.context.view_layer.update()
+hw = (at("l_leg_Hip") - at("r_leg_Hip")).length
+ok("…with the joint ranges on, the knees stay out wide and the ankles tucked in front, between the hips",
+   all(abs((at(s + "_leg_Knee") - at("ROOT")).dot(left)) > 2.5 * hw / 2 for s in "lr")
+   and all(abs((at(s + "_leg_Ankle") - at("ROOT")).dot(left)) < hw for s in "lr")
+   and all((at(s + "_leg_Ankle") - at("ROOT")).dot(fwd) > 0.15 for s in "lr"))
+ok("…sitting on the floor, the cape too", at("l_leg_Hip").z < 0.3 and min(at(pb.name).z for pb in cape) > -0.005)
 
 print("ALL PASS" if not fails else "FAILED: " + "; ".join(fails))
 sys.exit(1 if fails else 0)
