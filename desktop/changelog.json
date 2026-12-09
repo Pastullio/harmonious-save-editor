@@ -1,5 +1,14 @@
 [
  {
+  "version": "2026.12.09.1632",
+  "date": "2026-12-09",
+  "notes": [
+   "LiveLink add-on 1.42.3 (install it again in Blender): a new ready pose, Sitting cross-legged.",
+   "LiveLink: the hips bend the way a body does, so legs can be crossed and the joint ranges no longer pull a lifted, opened leg out of place.",
+   "LiveLink: a traveller with a cape sits, kneels and crouches on the floor (the cape used to go through the floor and hold them up); the cape now lies on the floor behind them."
+  ]
+ },
+ {
   "version": "2026.12.08.2156",
   "date": "2026-12-08",
   "notes": [

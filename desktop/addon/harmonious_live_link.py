@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 42, 2),
+    "version": (1, 42, 3),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -1046,15 +1046,16 @@ JOINT_LIMITS = (
     (r"[lr]_arm_Shoulder", None, None, (-110, 110), None),
     (r"[lr]_arm_Elbow", (0, 155), (-8, 8), (-95, 95), "fwd"),
     (r"[lr]_arm_Wrist", (-85, 85), (-40, 40), (-20, 20), None),
-    (r"[lr]_leg_Hip", (-30, 135), (-30, 70), (-55, 55), "fwd", "out"),   # 1.37: 70 out (wide stances, kicks), 30 in
+    # 1.37: 70 out (wide stances, kicks), 30 in; 1.42.3: the thigh turns 100 on its own axis (sitting cross-legged)
+    (r"[lr]_leg_Hip", (-30, 135), (-30, 70), (-100, 100), "fwd", "out"),
     (r"[lr]_leg_Knee", (0, 150), (-10, 10), (-25, 25), "back"),
-    (r"[lr]_leg_Ankle", (-45, 45), (-30, 30), (-20, 20), None),
+    (r"[lr]_leg_Ankle", (-45, 45), (-30, 30), (-30, 30), None),
     (r"[lr]_leg_Ball", (-40, 65), (-5, 5), (-5, 5), "up"),   # 1.37: toes bend 65 up (kneeling, crouching, running)
 )
 
 
 def joint_limits(arm):
-    """{bone: ((lo, hi) per local axis X, Y, Z in radians or None)} for the joints in JOINT_LIMITS."""
+    """{bone: [(lo, hi) per local axis X, Y, Z in radians or None, Euler order]} for the joints in JOINT_LIMITS."""
     import math
     import re
     import mathutils
@@ -1107,7 +1108,12 @@ def joint_limits(arm):
                 turned = mathutils.Matrix.Rotation(0.5, 3, axes[si]) @ line
                 if (turned - line).dot(out_dir) < 0:
                     side = (-side[1], -side[0])
-        lim = [None, None, None]
+        # the order the turn is read in: the twist along the bone first, then the side swing, then the bend (Blender's
+        # "XZY" for the hip). Read X, Y, Z instead, a thigh lifted forward and opened out came out as flex 146 and side
+        # -105 on one leg and twist 157 on the other (the same turn, mirrored), so the ranges threw the legs about and
+        # sitting cross-legged couldn't be posed (a player, 2026-12-08)
+        order = "X" + "XYZ"[si] + "XYZ"[fi] if flex is not None else "XYZ"
+        lim = [None, None, None, order]
         for i, r in ((0, twist), (fi, flex), (si, side)):
             if r is not None:
                 lim[i] = (math.radians(r[0]), math.radians(r[1]))
@@ -1148,18 +1154,19 @@ def apply_natural(arm):
                 c.name = NATURAL
             c.owner_space = "LOCAL"
             c.mute = pb.name in reach_bones or bool(pb.get(FREE_JOINT))
+            order = lim[3] if len(lim) > 3 else "XYZ"
             if hasattr(c, "euler_order"):
-                c.euler_order = "XYZ"
+                c.euler_order = order
             if hasattr(c, "use_legacy_behavior"):
                 c.use_legacy_behavior = False
             c.use_transform_limit = True
-            for k, r in zip("xyz", lim):
+            for k, r in zip("xyz", lim[:3]):
                 setattr(c, "use_limit_" + k, r is not None)
                 if r is not None:
                     setattr(c, "min_" + k, r[0])
                     setattr(c, "max_" + k, r[1])
-            if pb.rotation_mode != "XYZ":
-                pb.rotation_mode = "XYZ"   # converts the rotation; R then stops at the limits too
+            if pb.rotation_mode != order:
+                pb.rotation_mode = order   # converts the rotation; R then stops at the limits too
         a = hinges.get(pb.name)
         if a is None:
             if "harmonious_hinge" in pb:
@@ -1604,7 +1611,7 @@ def set_reach(arm, on):
         # the IK keeps to a person's range too, so turning the handles off (back to the limits) doesn't move the pose
         for n in (up, mid):
             pb = arm.pose.bones[n]
-            for k, r in zip("xyz", limits.get(n) or (None, None, None)):
+            for k, r in zip("xyz", (limits.get(n) or (None, None, None))[:3]):
                 setattr(pb, "use_ik_limit_" + k, r is not None)
                 if r is not None:
                     setattr(pb, "ik_min_" + k, max(-math.pi, r[0]))
@@ -2396,6 +2403,14 @@ POSES = [
         "spine_01": (0.25, 0, 1), "spine_02": (0.2, 0, 1), "neck_01_02": (-0.05, 0, 1),
         "X_arm_Shoulder": (0.85, 0.3, -0.55), "X_arm_Elbow": (1, -0.05, -0.05), "X_arm_Wrist": ((0.6, 0, -1), (-0.3, -1, 0)),
         "X_leg_Hip": (1, 0.25, 0.55), "X_leg_Knee": (0.35, 0, -1), "X_leg_Ankle": (1, 0, -0.4)}, {"l_leg_Hip": 0.12, "r_leg_Hip": 0.12}),
+    # a player 2026-12-08 (Zapper) tried to pose this with Move hands and feet: thighs out and forward, the shins
+    # crossed in front (the right one in front), feet under the other knee, hands resting on the knees
+    ("Sitting cross-legged", "On the ground, legs crossed, hands on the knees", {
+        "spine_01": (0.12, 0, 1), "spine_02": (0.06, 0, 1), "neck_01_02": (0.08, 0, 1),
+        "X_arm_Shoulder": (0.3, 0.32, -1), "X_arm_Elbow": (0.75, 0.28, -0.6), "X_arm_Wrist": ((0.7, 0.3, -0.65), (0, 0, -1)),
+        "X_leg_Hip": (0.6, 0.78, -0.08), "X_leg_Ankle": (0.5, -0.6, -0.35),
+        "r_leg_Knee": (0.3, -1, -0.12), "l_leg_Knee": (0.1, -1, -0.02)},
+        {"l_leg_Hip": 0.11, "r_leg_Hip": 0.11}, {"X": "relaxed"}),
     ("Kneeling", "On one knee", {
         "spine_01": (0.08, 0, 1), "X_arm_Shoulder": (0.05, 0.18, -1), "X_arm_Elbow": (0.2, 0.06, -1),
         "l_arm_Shoulder": (0.55, 0.15, -1), "l_arm_Elbow": (1, -0.15, -0.1),
@@ -2731,6 +2746,52 @@ def touch_down(arm, contacts):
         bpy.context.view_layer.update()
 
 
+def _is_cape(pb):
+    return pb.name.lower().startswith("cape_")
+
+
+def drape_capes(arm, margin=0.04):
+    """A cape hangs from the upper back (three chains of six joints, ~1.45 m on the owner's Korvax): in a low pose its
+    joints keep hanging and go through the floor, and lift_clear then stood the whole traveller on its cape (Sitting on
+    the ground floated 0.85 m up, 2026-12-09). Each joint that would go under the floor is bent so the rest of the
+    chain lies along it, going the way the cape already went (else away from the body)."""
+    import mathutils
+    W, Wi, bones = arm.matrix_world, arm.matrix_world.inverted(), arm.pose.bones
+    tops = [pb for pb in bones if _is_cape(pb) and not (pb.parent and _is_cape(pb.parent))]
+    if not tops:
+        return 0
+    bpy.context.view_layer.update()
+    root = bones.get("ROOT")
+    mid = W @ (root.head if root is not None else mathutils.Vector())
+    floor = W.translation.z
+    n = 0
+    for pb in tops:
+        while pb is not None:
+            kids = [c for c in pb.children if _is_cape(c)]
+            if not kids:
+                break
+            kid = kids[0]
+            h, c = W @ pb.head, W @ kid.head
+            if c.z < floor + margin:
+                d = c - h
+                length = d.length
+                flat = mathutils.Vector((d.x, d.y, 0))
+                if flat.length < 1e-3:
+                    flat = mathutils.Vector((h.x - mid.x, h.y - mid.y, 0))
+                if flat.length > 1e-3 and length > 1e-4:
+                    flat.normalize()
+                    dz = max(-length, min(0.0, floor + margin - h.z))
+                    want = flat * (length * length - dz * dz) ** 0.5 + mathutils.Vector((0, 0, dz))
+                    q = d.normalized().rotation_difference(want.normalized())
+                    turn = (mathutils.Matrix.Translation(h) @ q.to_matrix().to_4x4()
+                            @ mathutils.Matrix.Translation(-h))
+                    pb.matrix = Wi @ (turn @ (W @ pb.matrix))
+                    bpy.context.view_layer.update()
+                    n += 1
+            pb = kid
+    return n
+
+
 def lift_clear(arm):
     """Raise the traveller until no part of the body is under the floor: joints sit inside the body, so a knee or a
     boot's sole can be a few centimetres below a joint that touches (seen on the owner's traveller, 2026-11-25)."""
@@ -2799,6 +2860,7 @@ def pose_traveller(context, key):
             spec = next((p for p in POSES if "ready:" + p[0] == key), None)
             if spec is not None and spec[3]:
                 touch_down(arm, spec[3])
+                drape_capes(arm)
                 lift_clear(arm)
             if reach:
                 set_reach(arm, True)
