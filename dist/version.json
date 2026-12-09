@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.09.1632",
+  "version": "2026.12.09.1743",
   "date": "2026-12-09",
-  "size": 15545856,
-  "sha256": "cda699cbdffa5ce1811db7e063dd370ec3815e6d94cc4354e1358e8fc7e22ac6",
-  "notes": "LiveLink add-on 1.42.3 (install it again in Blender): a new ready pose, Sitting cross-legged.\nLiveLink: the hips bend the way a body does, so legs can be crossed and the joint ranges no longer pull a lifted, opened leg out of place.\nLiveLink: a traveller with a cape sits, kneels and crouches on the floor (the cape used to go through the floor and hold them up); the cape now lies on the floor behind them.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.09.1632/HarmoniousSaveEditor.exe",
+  "size": 15636992,
+  "sha256": "8c1dbd3ad130cb4fa807584c31d6d0d962c20bf4af3755e2ab4058ce0492803d",
+  "notes": "LiveLink add-on 1.43.0 (install it again in Blender: LiveLink page › Get LiveLink › Install it in Blender for me): the panels are tidied into Export, Import, Lighting, Your scene, Pose Mode, Pose, Body parts, Multi-tool, Camera view and 3D print, each with its own icon colour.\nLiveLink: Import only brings things in (your traveller, shared travellers, starships and .blend backdrops); Your scene lists what is in the file, with select, colours and remove.\nLiveLink: starship colours use the game's own swatches for that ship, and Send colours to DryDock (for the game) puts them on the ship in your save (then Save to game).\nShip builder: the colours are the game's swatches for the chosen finish, so a built ship looks the same in the game.\nLiveLink: six more lightings (Daylight, Overcast, Neon, Moonlight, Campfire, Spotlight) and Shadow on the ground, a see-through floor that catches the shadow.\nLiveLink: Hide parts (the outfit) folds away in the Pose panel; the guide follows the new panels.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.09.1743/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
