@@ -132,6 +132,7 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 .slot-row .s { color: var(--dim); font-size: 12.5px; }
 .slot-card { display: grid; gap: 4px; }
 .slot-acts { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 16px 0 84px; font-size: 12.5px; }
+.slot-twin { padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); font-size: 13px; line-height: 1.4; }
 .slot-acts .link, .link { background: none; border: 0; padding: 2px 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .slot-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; }
 .err { color: var(--danger); font-size: 13.5px; white-space: pre-line; }
@@ -1675,7 +1676,8 @@ async function showSlots(pool, makeSrc) {
   const slots = new Map();
   for (const r of rows) { const k = slotLabel(r.name).slot; if (!slots.has(k)) slots.set(k, []); slots.get(k).push(r); }
   const canCopy = !!(window.NMS_APP && S.appAcct);
-  const ago = (sec) => sec < 90 ? Math.round(sec) + ' seconds' : sec < 5400 ? Math.round(sec / 60) + ' minutes' : sec < 172800 ? Math.round(sec / 3600) + ' hours' : Math.round(sec / 86400) + ' days';
+  const shared = sharedSaveIds(slots);
+  const ago =(sec) => sec < 90 ? Math.round(sec) + ' seconds' : sec < 5400 ? Math.round(sec / 60) + ' minutes' : sec < 172800 ? Math.round(sec / 3600) + ' hours' : Math.round(sec / 86400) + ' days';
   const kindName = (r) => slotLabel(r.name).kind === 'auto' ? 'auto save' : 'manual save';
   list.innerHTML = '<h3>Choose a save</h3><p class="dim" style="font-size:14px">Newest first. Each slot opens its most recent save; the other one is underneath.</p>' + [...slots.values()].map((grp) => {
     const r = grp[0], i = rows.indexOf(r), other = grp[1], sl = slotLabel(r.name);
@@ -1683,12 +1685,73 @@ async function showSlots(pool, makeSrc) {
     const sub = [(r.info && r.info.saveSummary) || '', kindName(r).replace(/^./, (c) => c.toUpperCase()), new Date(when(r) * 1000).toLocaleString(), r.info ? fmtPlay(r.info.totalPlayTime) : ''].filter(Boolean).join(', ');
     const acts = [other ? `<button class="link" data-open="${rows.indexOf(other)}">Open the ${kindName(other)} instead <span class="dim">(${other.err ? esc(other.err) : ago(Math.max(0, when(r) - when(other))) + ' older'})</span></button>` : '',
       canCopy && r.m ? `<button class="link" data-copy="${i}">Copy to a new slot</button>` : ''].filter(Boolean).join('');
-    return `<div class="slot-card"><button class="slot-row" data-open="${i}"><span class="n">${sl.slot}</span><span><span class="t">${esc(title)}</span><br><span class="s">${esc(sub)}</span>${r.err ? `<br><span class="err">${esc(r.err)}</span>` : ''}</span><span class="mono dim">${esc(r.name)}</span></button>${acts ? `<div class="slot-acts">${acts}</div>` : ''}</div>`;
+    const twins = shared.get(sl.slot), copyOfOlder = twins && twins.some((s) => s < sl.slot);
+    const twinNote = twins ? `<div class="slot-twin" data-keep><b>Same save as slot ${twins.join(', ')}</b>: ${copyOfOlder
+      ? 'this looks like a copy that kept the original\'s identity, so with cross-save on the game shows SAVE CONFLICT.'
+      : 'a copy in another slot kept this save\'s identity. Fix the copy, not this one.'}${copyOfOlder && canCopy ? ` <button class="link" data-own="${sl.slot}">Make it a separate save</button>` : ''}</div>` : '';
+    return `<div class="slot-card">${twinNote}<button class="slot-row" data-open="${i}"><span class="n">${sl.slot}</span><span><span class="t">${esc(title)}</span><br><span class="s">${esc(sub)}</span>${r.err ? `<br><span class="err">${esc(r.err)}</span>` : ''}</span><span class="mono dim">${esc(r.name)}</span></button>${acts ? `<div class="slot-acts">${acts}</div>` : ''}</div>`;
   }).join('') + (canCopy ? `<div class="slot-foot"><button class="btn small" id="backupAll">Back up all saves</button><span class="dim">Zips every slot into Documents\\Harmonious Save Editor backups, so you always have a copy.</span></div>` : '');
   list.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => open(rows[+b.dataset.open]));
   list.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copyToNewSlot(rows[+b.dataset.copy], pool));
+  list.querySelectorAll('[data-own]').forEach((b) => b.onclick = () => { const s = +b.dataset.own; ownIdentity(slots.get(s), shared.get(s), s); });
   const ba = list.querySelector('#backupAll'); if (ba) ba.onclick = () => backupAll(S.appAcct.path);
   list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// A save's identity (owner 2026-12-09: copies made into new slots showed as SAVE CONFLICT in the game's load menu,
+// "Your local storage contains multiple versions of this save", with Keep local / Keep uploaded): cross-save matches
+// versions of one save by CommonStateData.SaveUniversalId ("0x" + 16 hex digits), which the meta file repeats as words
+// 87-88. A copy gets a new one, so the game sees a separate save. Checked on the owner's saves: his original's two files
+// and both copies shared one ID, his other save had its own.
+function newSaveId() {
+  const v = new Uint32Array(2); crypto.getRandomValues(v); v[0] = (v[0] | 0x10000000) >>> 0;
+  return '0x' + [...v].map((x) => x.toString(16).toUpperCase().padStart(8, '0')).join('');
+}
+function giveOwnSaveId(save, id) {
+  const cm = g(save.json, 'CommonStateData'), k = cm ? kOf(cm, 'SaveUniversalId') : null;
+  if (k == null) return false;
+  const old = String(cm.get(k));
+  cm.set(k, id);
+  if (save.meta) C.setMetaSaveId(save.meta.words, old, id);
+  return true;
+}
+// Slots whose newest save shares its ID with another slot's (copies made before this fix): slot -> the other slots
+function sharedSaveIds(slots) {
+  const byId = new Map();
+  for (const [slot, grp] of slots) for (const r of grp) { const id = r.info && r.info.saveId; if (id) { if (!byId.has(id)) byId.set(id, new Set()); byId.get(id).add(slot); } }
+  const out = new Map();
+  for (const set of byId.values()) if (set.size > 1) for (const s of set) out.set(s, [...set].filter((x) => x !== s).sort((a, b) => a - b));
+  return out;
+}
+// Give every file of one slot a new ID of its own (both files: they are versions of the same save), each pair backed
+// up first by /api/write; the game must be closed, as it would write the old files back
+async function ownIdentity(grp, others, slot) {
+  let running = false;
+  try { running = (await (await api('/api/game-running')).json()).running; } catch (_) { /* unknown */ }
+  if (running) { toast("Quit No Man's Sky to the desktop first: it would write the old files back.", true); return; }
+  const title = (grp[0].info && grp[0].info.saveName) || 'Slot ' + slot;
+  const ok = await dialog('Make it a separate save', `<p><b>${esc(title)}</b> (slot ${slot}) has the same identity as slot ${others.join(', ')}, so the game sees them as two versions of one save. With cross-save on, the load menu shows <b>SAVE CONFLICT</b> and asks which one to keep.</p>
+    <p>This gives slot ${slot} an identity of its own, so it becomes a separate save. Nothing else in it changes, and each file is copied to the backups folder first.</p>
+    <p class="dim">If the game asked about a conflict already, don't pick Keep local save on the copy.</p>`, [['Cancel', false, 'ghost'], ['Make it separate', true, 'primary']]);
+  if (!ok) return;
+  busy('Making it a separate save…'); await tick();
+  try {
+    const id = newSaveId();
+    for (const r of grp) {
+      if (!r.m) continue;
+      const save = C.readSave(await r.d.read(), await r.m.read(), r.name);
+      if (!giveOwnSaveId(save, id)) throw new Error(r.name + ' has no save identity to change');
+      const out = C.writeSave(save, { timestamp: save.meta.info.timestamp });   // keeps which of the two is newer
+      if (C.readSave(out.data, out.meta, r.name).meta.info.saveId !== id) throw new Error(r.name + ' did not take the new identity');
+      const fd = new FormData();
+      fd.append('dir', S.appAcct.path); fd.append('dataName', r.name); fd.append('metaName', 'mf_' + r.name);
+      fd.append('data', new Blob([out.data]), r.name); fd.append('meta', new Blob([out.meta]), 'mf_' + r.name);
+      const res = await api('/api/write', { method: 'POST', body: fd });
+      if (!res.ok) throw new Error((await res.text()).trim() || res.statusText);
+    }
+    toast(`Slot ${slot} is a separate save now.`);
+    await appListAccount(S.appAcct);
+  } catch (e) { toast('Nothing more was changed: ' + e.message, true); } finally { busy(); }
 }
 
 // Copy a save into the first empty slot (the game has 15). Nothing existing is ever overwritten:
@@ -1708,6 +1771,7 @@ async function copyToNewSlot(r, pool) {
     const save = C.readSave(await r.d.read(), await r.m.read(), r.name);
     const json = save.json, cm = g(json, 'CommonStateData'), bc = g(json, 'BaseContext'), psd = g(bc, 'PlayerStateData') || g(json, 'PlayerStateData');
     for (const o of [cm, psd]) { const k = kOf(o, 'SaveName'); if (k != null) o.set(k, newName); }
+    giveOwnSaveId(save, newSaveId());   // a separate save, not a second version of the same cloud save
     save.meta.slot = C.slotFromName(dataName);
     const out = C.writeSave(save, { saveName: newName });
     C.readSave(out.data, out.meta, dataName); // must decode back before anything is written

@@ -574,7 +574,24 @@ footer, footer a { color: var(--dim) !important; }
       m.difficultyPreset = b[344];
     }
     if (len >= META_LEN.WORLDS1) m.timestamp = words[89];
+    // the save's own identity, which cross-save matches versions of one save by: CommonStateData.SaveUniversalId,
+    // repeated here as words 87 (low) and 88 (high); a copy that keeps it is a second version of the same cloud save
+    if (len >= META_LEN.WORLDS2 && (words[87] || words[88])) m.saveId = saveIdHex(words[88], words[87]);
     return m;
+  }
+
+  function saveIdHex(hi, lo) {
+    return '0x' + (hi >>> 0).toString(16).toUpperCase().padStart(8, '0') + (lo >>> 0).toString(16).toUpperCase().padStart(8, '0');
+  }
+
+  /** Put a new SaveUniversalId in a decrypted meta, only where it holds the old one (words 87-88); true when done. */
+  function setMetaSaveId(words, oldId, newId) {
+    const m = /^0x([0-9a-f]{16})$/i, a = m.exec(String(oldId)), b = m.exec(String(newId));
+    if (!a || !b || words.length < 108) return false;
+    const hi = parseInt(a[1].slice(0, 8), 16), lo = parseInt(a[1].slice(8), 16);
+    if ((words[88] >>> 0) !== hi || (words[87] >>> 0) !== lo) return false;
+    words[88] = parseInt(b[1].slice(0, 8), 16); words[87] = parseInt(b[1].slice(8), 16);
+    return true;
   }
 
   function writeCString(bytes, off, max, str) {
@@ -793,7 +810,7 @@ footer, footer a { color: var(--dim) !important; }
   }
 
   const api = { lz4Decode, lz4Encode, lz4Bound, decompressData, compressData, isChunked,
-    metaKey, xxteaDecrypt, xxteaEncrypt, decryptMeta, encryptMeta, parseMeta, patchMeta, slotFromName, META_LEN,
+    metaKey, xxteaDecrypt, xxteaEncrypt, decryptMeta, encryptMeta, parseMeta, patchMeta, slotFromName, META_LEN, setMetaSaveId,
     decodeText, encodeText, parseJSON, stringifyJSON, escapeStr, Num, Str, readSave, writeSave };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NMSCodec = api;
 })(typeof self !== 'undefined' ? self : this);
