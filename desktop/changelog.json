@@ -1,5 +1,13 @@
 [
  {
+  "version": "2026.12.10.0300",
+  "date": "2026-12-10",
+  "notes": [
+   "Fighters built at the fabricator or in DryDock no longer show a tail fin they don't have (thanks Zapper)",
+   "Anyone stuck on an older version that said it was up to date can now update from inside DryDock"
+  ]
+ },
+ {
   "version": "2026.12.09.1743",
   "date": "2026-12-09",
   "notes": [

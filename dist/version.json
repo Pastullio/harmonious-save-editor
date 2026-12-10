@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.09.1743",
-  "date": "2026-12-09",
-  "size": 15636992,
-  "sha256": "8c1dbd3ad130cb4fa807584c31d6d0d962c20bf4af3755e2ab4058ce0492803d",
-  "notes": "LiveLink add-on 1.43.0 (install it again in Blender: LiveLink page › Get LiveLink › Install it in Blender for me): the panels are tidied into Export, Import, Lighting, Your scene, Pose Mode, Pose, Body parts, Multi-tool, Camera view and 3D print, each with its own icon colour.\nLiveLink: Import only brings things in (your traveller, shared travellers, starships and .blend backdrops); Your scene lists what is in the file, with select, colours and remove.\nLiveLink: starship colours use the game's own swatches for that ship, and Send colours to DryDock (for the game) puts them on the ship in your save (then Save to game).\nShip builder: the colours are the game's swatches for the chosen finish, so a built ship looks the same in the game.\nLiveLink: six more lightings (Daylight, Overcast, Neon, Moonlight, Campfire, Spotlight) and Shadow on the ground, a see-through floor that catches the shadow.\nLiveLink: Hide parts (the outfit) folds away in the Pose panel; the guide follows the new panels.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.09.1743/HarmoniousSaveEditor.exe",
+  "version": "2026.12.10.0300",
+  "date": "2026-12-10",
+  "size": 15646208,
+  "sha256": "24135d6e9be16a959e092a61982116cd4c5e3afa2199b7c7f92d4ba3905dff55",
+  "notes": "Fighters built at the fabricator or in DryDock no longer show a tail fin they don't have (thanks Zapper)\nAnyone stuck on an older version that said it was up to date can now update from inside DryDock",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.10.0300/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
