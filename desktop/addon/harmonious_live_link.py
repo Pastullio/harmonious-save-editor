@@ -407,7 +407,7 @@ class HARMONIOUS_OT_target(bpy.types.Operator):
 SUPPORT = (
     ("Patreon", "https://www.patreon.com/pastullio", "FUND"),
     ("Buy me a coffee", "https://buymeacoffee.com/pastullio", "HEART"),
-    ("Discord", "https://discord.gg/3PfZfPYDn", "COMMUNITY"),
+    ("Discord", "https://discord.gg/GxZHG6CYra", "COMMUNITY"),
     ("YouTube", "https://www.youtube.com/@PastullioTheHarmonious", "PLAY"),
     ("Harmonious DryDock", "https://github.com/Pastullio/harmonious-save-editor", "URL"),
 )

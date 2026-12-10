@@ -2,7 +2,7 @@ Harmonious DryDock for Mac: TEST BUILD @VERSION@
 =================================================
 
 This is an early test build. It has not been run on a Mac by its developer, so please
-report what works and what doesn't (Discord: https://discord.gg/NzTHwmQpy).
+report what works and what doesn't (Discord: https://discord.gg/GxZHG6CYra).
 
 BACK UP YOUR SAVES FIRST. In Finder: Go > Go to Folder, paste
     ~/Library/Application Support/HelloGames/NMS
