@@ -15,6 +15,11 @@ Pose your traveller in Blender, make pictures and 3D prints. Formerly Harmonious
 </tr>
 </table>
 
+<p align="center">
+<a href="https://github.com/Pastullio/harmonious-save-editor/releases"><img alt="Downloads across the Atlas" src="https://img.shields.io/github/downloads/Pastullio/harmonious-save-editor/total?label=downloads%20across%20the%20Atlas&style=for-the-badge&color=38c4e2&labelColor=0d1b26"></a>
+<a href="https://discord.gg/NzTHwmQpy"><img alt="Questions or problems? Ask on Discord" src="https://img.shields.io/badge/questions%20or%20problems%3F-ask%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=0d1b26"></a>
+</p>
+
 <p align="center"><a href="https://discord.gg/3PfZfPYDn">Join the Discord</a> · <a href="https://harmonious-travellers.netlify.app/">Get your traveller's share code (no download)</a> · <a href="https://harmonious-travellers.netlify.app/gallery.html">Traveller gallery</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/Harmonious-Save-Editor-Guide.html">User guide</a> · <a href="docs/FEATURES.md">Every feature</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases">All releases</a> · <a href="https://www.patreon.com/pastullio">Patreon</a></p>
 
 > [!IMPORTANT]
