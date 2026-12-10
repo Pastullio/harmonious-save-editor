@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
 )
 
 // ------------------------------------------------------------------ the game's archives, opened once
@@ -509,6 +510,7 @@ type meshOut struct {
 	byRef   bool
 	inJoint bool                  // byRef: already inside a piece that starts at a joint
 	pivots  map[string][3]float64 // byRef: where each piece turns (its joint, or where its part is placed)
+	chose   []string              // tests: the option nodes walked
 }
 
 type meshPart struct {
@@ -618,6 +620,15 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 			names[strings.ToUpper(x)] = true
 		}
 	}
+	// a name can choose "nothing": a fighter's wings without a fin are FIGHT_WINGB = _WINGS_B, _ACC_NONE1, and the scene
+	// has no _Acc_None1 node, only _Acc_A1 (the fin), so without this the guess always picked the fin (a player,
+	// 2026-12-09: DryDock showed a fin his ship doesn't have)
+	nameGroups := map[string]bool{} // groups named only by a "NONE" option
+	for x := range names {
+		if g, o := optionOf(x); g != "" && strings.HasPrefix(o, "NONE") {
+			nameGroups[g] = true
+		}
+	}
 	// Meshes under a JOINT are skinned: their vertices are already in the model's space (their
 	// AABB attributes say so), so they take the transform from above the skeleton, not the joints'.
 	// A mesh that only rides on a joint (a hauler's turning engine, owner 2026-12-08: the Iron Vulture's
@@ -719,6 +730,11 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 		}
 		// a creature's Descriptors name the exact option nodes it has (_TAIL_1, _TAIL_2… at each depth), in capitals
 		if len(names) > 0 {
+			for g := range opts {
+				if nameGroups[strings.ToUpper(g)] {
+					chosen[g] = "\x00none" // named, but by an option with no node: nothing is drawn unless a node matches below
+				}
+			}
 			for _, k := range n.Kids {
 				if g, o := optionOf(k.Name); strings.HasPrefix(k.Name, "_") && g != "" && names[strings.ToUpper(k.Name)] {
 					chosen[g] = o
@@ -750,6 +766,9 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 						continue
 					}
 				}
+			}
+			if g, _ := optionOf(k.Name); strings.HasPrefix(k.Name, "_") && g != "" && testing.Testing() {
+				out.chose = append(out.chose, k.Name)
 			}
 			in := out.only != "" && strings.HasPrefix(k.Name, "_") && strings.EqualFold(optionGroup(k.Name), out.only)
 			if in {
