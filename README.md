@@ -15,7 +15,12 @@ Pose your traveller in Blender, make pictures and 3D prints. Formerly Harmonious
 </tr>
 </table>
 
-<p align="center"><a href="https://discord.gg/3PfZfPYDn">Join the Discord</a> · <a href="https://harmonious-travellers.netlify.app/">Get your traveller's share code (no download)</a> · <a href="https://harmonious-travellers.netlify.app/gallery.html">Traveller gallery</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/Harmonious-Save-Editor-Guide.html">User guide</a> · <a href="docs/FEATURES.md">Every feature</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases">All releases</a> · <a href="https://www.patreon.com/pastullio">Patreon</a></p>
+<p align="center">
+<a href="https://github.com/Pastullio/harmonious-save-editor/releases"><img alt="Signals from the Harmonious Path" src="https://img.shields.io/github/downloads/Pastullio/harmonious-save-editor/total?label=signals%20from%20the%20Harmonious%20Path&style=for-the-badge&color=38c4e2&labelColor=0d1b26"></a>
+<a href="https://discord.gg/GxZHG6CYra"><img alt="Questions or problems? Ask on Discord" src="https://img.shields.io/badge/questions%20or%20problems%3F-ask%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=0d1b26"></a>
+</p>
+
+<p align="center"><a href="https://discord.gg/GxZHG6CYra">Join the Discord</a> · <a href="https://harmonious-travellers.netlify.app/">Get your traveller's share code (no download)</a> · <a href="https://harmonious-travellers.netlify.app/gallery.html">Traveller gallery</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases/latest/download/Harmonious-Save-Editor-Guide.html">User guide</a> · <a href="docs/FEATURES.md">Every feature</a> · <a href="https://github.com/Pastullio/harmonious-save-editor/releases">All releases</a> · <a href="https://www.patreon.com/pastullio">Patreon</a></p>
 
 > [!IMPORTANT]
 > Every save is backed up before it's replaced, and nothing is uploaded anywhere. Item names, icons and 3D models come from your own copy of the game. Close No Man's Sky before you save.
@@ -357,7 +362,7 @@ For the Blender features: [Blender](https://www.blender.org) 4.2 or newer. Corve
 
 ## Feedback
 
-Most features have been tried in the game, but not all of them. If something looks wrong, tell us which page and what you did in [Issues](https://github.com/Pastullio/harmonious-save-editor/issues) or on [Discord](https://discord.gg/3PfZfPYDn). **Report** on the save list makes a file that says what DryDock found on your computer (no save contents), which helps a lot.
+Most features have been tried in the game, but not all of them. If something looks wrong, tell us which page and what you did in [Issues](https://github.com/Pastullio/harmonious-save-editor/issues) or on [Discord](https://discord.gg/GxZHG6CYra). **Report** on the save list makes a file that says what DryDock found on your computer (no save contents), which helps a lot.
 
 Support the project on [Patreon](https://www.patreon.com/pastullio) or [Buy me a coffee](https://buymeacoffee.com/pastullio), and see it in action on [YouTube](https://www.youtube.com/@PastullioTheHarmonious).
 

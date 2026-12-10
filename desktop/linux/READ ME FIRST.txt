@@ -2,7 +2,7 @@ Harmonious DryDock for Linux and Steam Deck: TEST BUILD @VERSION@
 ==================================================================
 
 This is an early test build. Please report what works and what doesn't
-(Discord: https://discord.gg/NzTHwmQpy).
+(Discord: https://discord.gg/GxZHG6CYra).
 
 BACK UP YOUR SAVES FIRST. With Steam (Proton) they are in
     ~/.local/share/Steam/steamapps/compatdata/275850/pfx/drive_c/users/steamuser/AppData/Roaming/HelloGames/NMS
