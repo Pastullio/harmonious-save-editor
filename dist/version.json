@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.15.2010",
+  "version": "2026.12.15.2016",
   "date": "2026-12-15",
   "size": 15647232,
-  "sha256": "ef99bbfca2bc01e5d66d06ad7837c7d03a32f3966f1a79e61e2ec1c322960c9a",
-  "notes": "Blender's starship and multi-tool lists fill in even when the save has no traveller look stored (thanks Starborn Phenix)\nDiscord links use the permanent invite",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.15.2010/HarmoniousSaveEditor.exe",
+  "sha256": "36616c9ac6a7f18c70a1c0675fcc4ab64d88db591029076490112c2a98958972",
+  "notes": "Discord button on the save list, for questions or problems",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.15.2016/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
