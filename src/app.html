@@ -2291,7 +2291,9 @@ function travellerName() {
 }
 async function travellerShare() {
   if (!APP) return;
-  const groups = travellerGroups(); if (!groups.length) return;
+  // a save whose traveller has no part groups still sends its starships and multi-tools (a player 2026-12-15: 11 ships in
+  // DryDock, "No starships" in Blender); the traveller itself is only offered when there is one to build
+  const groups = travellerGroups();
   // the shared travellers too (owner 2026-11-23), for the add-on's "Import a shared traveller" list, in the list's order
   const shared = [];
   for (const x of sharedTravs()) { try { const t = await travCodeRead(x.code); shared.push({ name: t.name, groups: t.groups, look: t.look }); } catch (_) { shared.push({ name: x.name || 'Traveller', groups: [], look: null }); } }
@@ -2301,10 +2303,10 @@ async function travellerShare() {
   // and its starships (not corvettes: those come from their .blend), for the add-on's "Add a starship" backdrop
   const shipsOut = [];
   try { for (const it of coverItems().filter((x) => x.kind === 'ship' && x.scene)) shipsOut.push({ name: it.name, scene: it.scene, seed: it.seed || '', picks: { ...(it.picks || {}), ...(await partsOf(it.key)) }, look: shipLook(it.i) }); } catch (_) {}
-  api('/api/live/traveller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name: travellerName(), look: travellerLook(), tools, ships: shipsOut, shared }) }).catch(() => {});
+  api('/api/live/traveller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name: groups.length ? travellerName() : '', look: groups.length ? travellerLook() : null, tools, ships: shipsOut, shared }) }).catch(() => {});
   setTimeout(() => dockShare().catch(() => {}), 1500);   // and the Dock Yard's, a moment later (it reads the library)
   // build (or find) the textured traveller in the background now, so the Exosuit card doesn't wait for it later
-  setTimeout(() => { if (S.save && !document.hidden) api(travGlbUrl(groups, travellerName(), travellerLook())).then((r) => r.arrayBuffer()).catch(() => {}); }, 4000);
+  if (groups.length) setTimeout(() => { if (S.save && !document.hidden) api(travGlbUrl(groups, travellerName(), travellerLook())).then((r) => r.arrayBuffer()).catch(() => {}); }, 4000);
 }
 // dragged straight into Blender, the glTF importer draws a sphere on every bone (owner 2026-12-06, a player's
 // screenshot); the LiveLink add-on (1.35.0 on) sets a dragged-in traveller up, Import my traveller does it anyway
