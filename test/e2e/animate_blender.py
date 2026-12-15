@@ -39,6 +39,16 @@ ok("is running is a run, not the still pose", read("he is running to the ship")[
 ok("a saved pose by its name", read("he does my cool pose", saved=["My cool pose"])[0] == [("him", "pose", "My cool pose")])
 ok("what isn't understood is said", read("he juggles bananas then waves")[1]["unread"] == ["he juggles bananas"])
 ok("into space isn't a place", read("the ship flies off into space")[1]["place"] is None)
+# 1.44.1 (owner 2026-12-15: "why does it break things into sections?"; his own words, with Bond and the gun)
+got, r = read("Have Pastulio start walking, stop, turn towards camera, fire his gun as if he is james bond")
+ok("the owner's James Bond sentence is read whole", got == [("him", "walk", None), ("him", "wait", None), ("him", "face", "camera"), ("him", "fire", None)] and not r["unread"]
+   and all(s.get("style") == "cool" for s in r["steps"]) and r["steps"][0].get("rest"), (got, r))
+got, r = read("he sneaks to the ship, aims his gun, fires three times at the ship and runs away")
+ok("sneaking, aiming, three shots at the ship", got == [("him", "walk", "ship"), ("him", "aim", None), ("him", "fire", "ship"), ("him", "run", "away")] and r["steps"][0]["style"] == "sneaky" and r["steps"][2]["shots"] == 3, (got, r))
+ok("shoots off, fires up the engines and points at the camera aren't shots", [x[1] for t_ in ("the ship shoots off into space", "he points at the camera") for x in read(t_)[0]] == ["fly", "pose"])
+got, r = read("he walks confidently to the camera then slumps like a wet sock")
+ok("a style by its adverb; one that isn't known is said", r["steps"][0]["style"] == "proud" and any("wet sock" in u for u in r["unread"]), r)
+ok("like a hero still lands like a hero", read("he lands like a hero")[0] == [("him", "drop", None)])
 for e in live.FILM_EXAMPLES:
     ok("example reads whole: " + e, read(e)[0] and not read(e)[1]["unread"])
 
@@ -63,6 +73,7 @@ def traveller():
     for s, x in (("l", -1), ("r", 1)):
         J.update({s + "_arm_Clavicle": ("spine_Top", (0.04 * x, 0, 1.45)), s + "_arm_Shoulder": (s + "_arm_Clavicle", (0.2 * x, 0, 1.45)), s + "_arm_Elbow": (s + "_arm_Shoulder", (0.48 * x, 0, 1.45)),
                   s + "_arm_Wrist": (s + "_arm_Elbow", (0.74 * x, 0, 1.45)), s + "_hand_03_01": (s + "_arm_Wrist", (0.83 * x, 0, 1.45)),
+                  **({"r_hand_socket_Aux": ("r_arm_Wrist", (0.80, -0.01, 1.44))} if s == "r" else {}),
                   s + "_leg_Hip": ("ROOT", (0.1 * x, 0, 0.95)), s + "_leg_Knee": (s + "_leg_Hip", (0.1 * x, -0.01, 0.52)), s + "_leg_Ankle": (s + "_leg_Knee", (0.1 * x, 0, 0.09)),
                   s + "_leg_Ball": (s + "_leg_Ankle", (0.1 * x, -0.13, 0.02)), s + "_leg_Toe": (s + "_leg_Ball", (0.1 * x, -0.2, 0.02))})
     data = bpy.data.armatures.new("Stand-in")
@@ -82,6 +93,9 @@ def traveller():
         y = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((0, 1, 0))).normalized()
         b.tail = b.head + y * 0.05
         b.align_roll(d.cross(y))
+        if n == "r_hand_socket_Aux":      # the game's: the arm along its -X, the fingers curl to +Y, the thumb at +Z
+            b.tail = b.head + Vector((0, 0, -0.05))
+            b.align_roll(Vector((0, -1, 0)))
     for n, (p, _h) in J.items():
         if p:
             data.edit_bones[n].parent = data.edit_bones[p]
@@ -313,6 +327,83 @@ if "--video" not in sys.argv:
     made = os.listdir(folder)
     ok("Render the video writes one MP4 with a plain name", len(made) == 1 and made[0].startswith("Animation ") and made[0].endswith(".mp4") and "-0003" not in made[0] and os.path.getsize(os.path.join(folder, made[0])) > 1000, made)
     ok("…and puts the picture settings back", before == (scene.render.filepath, scene.render.resolution_x, scene.render.resolution_y, scene.render.image_settings.file_format, scene.render.film_transparent))
+
+    # ---- the owner's James Bond: one shot, no stops between, a level barrel at the camera, a flash and a kick
+    import bmesh
+    bpy.ops.harmonious.film_clear()
+
+    def gun():
+        """A pistol in the socket's own axes, as hold_tool leaves one: barrel along the arm, grip down from the hand."""
+        me, bm = bpy.data.meshes.new("Test pistol"), bmesh.new()
+        for at_, size in (((0.12, -0.06, 0), (0.30, 0.05, 0.035)), ((0.0, 0.01, 0), (0.05, 0.13, 0.03))):
+            for v in bmesh.ops.create_cube(bm, size=1)["verts"]:
+                v.co = Vector(at_) + Vector([a * b for a, b in zip(v.co, size)])
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(mat("gun", (0.05, 0.05, 0.06)))
+        o = bpy.data.objects.new("Test pistol", me)
+        scene.collection.objects.link(o)
+        o.parent, o.parent_type, o.parent_bone = arm, "BONE", "r_hand_socket_Aux"
+        o["harmonious_tool"] = "Test pistol"
+        pb = arm.pose.bones["r_hand_socket_Aux"]
+        # the arm at rest goes out along +X with the thumb forward (-Y): the barrel +X on the thumb's side, the grip out of the fist
+        bpy.context.view_layer.update()
+        o.matrix_world = arm.matrix_world @ pb.matrix @ pb.bone.matrix_local.inverted() @ Matrix.Translation(pb.bone.head_local)
+        return o
+    pistol = gun()
+    info = make("Have Pastulio start walking from the left, stop, turn towards camera, fire his gun twice as if he is james bond", place="DESERT")
+    F = walk_through(info, ("l_leg_Ball", "r_leg_Ball", "r_arm_Wrist", "r_arm_Shoulder"))
+    ok("all of it understood", not info["notes"] and [s["say"] for s in info["steps"]] == ["Traveller: walks ahead", "Traveller: waits (cool)", "Traveller: turns to the camera (cool)", "Traveller: fires 2 times (cool)"] or
+       [s["say"].replace(" (cool)", "") for s in info["steps"]] == ["Traveller: walks ahead", "Traveller: waits", "Traveller: turns to the camera", "Traveller: fires 2 times"], (info["notes"], info["steps"]))
+    ok("one shot, not a cut per move", info["cuts"] == [1], info["cuts"])
+    jumps = [(q["cam"].translation - p["cam"].translation).length for p, q in zip(F, F[1:])]
+    ok("…the camera never jumps", max(jumps) < 0.2, max(jumps))
+    w, stop, turn, fire = info["steps"]
+    go = F[w["a"] + 30]
+    right = go["cam"].to_3x3().col[0]
+    ok("from the left: he crosses the picture to the right", (F[w["a"] + 31]["pos"] - go["pos"]).normalized().dot(right) > 0.8)
+    G = F[fire["a"] + 3]         # aimed, before the first shot
+    to = G["cam"].translation - G["pos"]
+    to.z = 0
+    ok("he faces the camera when he fires", G["fwd"].dot(to.normalized()) > 0.97, G["fwd"].dot(to.normalized()))
+    scene.frame_set(G["f"])
+    T = live.FilmTraveller.__new__(live.FilmTraveller)
+    T.arm, T.size = arm, 1.0
+    tip, way = T.barrel()
+    ok("…his arm out, the barrel level and at the camera", way.dot(G["fwd"]) > 0.95 and abs(way.z) < 0.12 and (G["r_arm_Wrist"] - G["r_arm_Shoulder"]).normalized().dot(G["fwd"]) > 0.93, (way, way.dot(G["fwd"])))
+    ok("…and held upright", (arm.matrix_world @ arm.pose.bones["r_hand_socket_Aux"].matrix).to_3x3().col[2].normalized().z > 0.9, (arm.matrix_world @ arm.pose.bones["r_hand_socket_Aux"].matrix).to_3x3().col[2].normalized())
+    flash = bpy.data.objects["Film flash"]
+    lit, off = [], []
+    for p in F:
+        scene.frame_set(p["f"])
+        if not flash.hide_render:
+            lit.append(p["f"])
+            off.append((flash.matrix_world.translation - T.barrel()[0]).length)
+    ok("two flashes, at the muzzle", len([f for f in lit if f - 1 not in lit]) == 2 and off[0] < 0.25 and fire["a"] < lit[0] and lit[-1] < fire["b"], (lit, off))
+    hand = [p["r_arm_Wrist"].z for p in F]
+    ok("…and the arm kicks up after each", max(hand[lit[0]:lit[0] + 4]) > hand[lit[0] - 2] + 0.08, (hand[lit[0] - 2], max(hand[lit[0]:lit[0] + 4])))
+    still, longest = 0, 0
+    for p, q in zip(F[w["a"]:turn["b"]], F[w["a"] + 1:turn["b"]]):
+        still = still + 1 if max((q[n] - p[n]).length for n in ("head_Top", "r_arm_Wrist", "l_leg_Ball", "r_leg_Ball")) < 0.004 else 0
+        longest = max(longest, still)
+    ok("no standing about between moves (the stop itself is a third of a second)", longest < 14, longest)
+    info = make("he walks ahead, waves, then salutes", place="NONE")
+    ok("walk, wave, salute: one shot too", info["cuts"] == [1], info["cuts"])
+    speeds = {}
+    for st_ in ("as if he is tired", "confidently", "like a thief", ""):
+        info = make("he walks 6 meters " + st_)
+        F = walk_through(info)
+        W = F[info["steps"][0]["a"] - 1:info["steps"][0]["b"]]
+        low = [min(p["l_leg_Ball"].z, p["r_leg_Ball"].z) for p in W]
+        mid_ = W[len(W) // 2]
+        speeds[st_] = (max((b["pos"] - a["pos"]).length for a, b in zip(W, W[1:])) * 24, sum(p["head_Top"].z for p in W[20:-20]) / len(W[20:-20]))
+        ok("walking %s: feet on the ground, none under it" % (st_ or "as anyone"), -0.03 < min(low) and max(low) < 0.075, (min(low), max(low)))
+    ok("tired is slower, confident faster, a thief lower", speeds["as if he is tired"][0] < speeds[""][0] < speeds["confidently"][0] and speeds["like a thief"][1] < speeds[""][1] - 0.1, speeds)
+    bpy.data.objects.remove(pistol, do_unlink=True)
+    info = make("he fires his gun")
+    ok("without a multi-tool he still does it, and it's said", any("no multi-tool" in n for n in info["notes"]))
+    bpy.ops.harmonious.film_clear()
+    ok("Clear takes the flash, the bolt and their light away", not any(o.name.startswith("Film") for o in bpy.data.objects) and not any(l.name.startswith("Film") for l in bpy.data.lights))
 
     # ---- what can't be done is said
     info = make("he gets in, then he waves")

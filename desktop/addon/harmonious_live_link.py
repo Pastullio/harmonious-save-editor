@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 44, 0),
+    "version": (1, 44, 1),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -5819,8 +5819,29 @@ _SHIP_WORDS = r"(?:star\s?ship|space\s?ship|ship|corvette|fighter|hauler|shuttle
 _NUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
         "fifteen": 15, "twenty": 20, "thirty": 30, "half": 0.5}
 # (what it does, who does it, the words). The earliest match wins, then the first in this list. "any": whoever is meant.
+# How someone carries themselves: words said about them, verbs that say it by themselves, then the walk (seconds per two
+# steps, share on the ground, reach, heel, knee, hips' drop and bob), lean, arm swing, elbow bend, arms forward, head
+# forward, knees bent when standing, feet apart
+FILM_STYLES = {
+    "cool": (r"james bond|bond|007|(?:a |an )?(?:secret agent|spy|agent|movie star|cool(?: guy)?|badass|gunslinger|cowboy)", r"swagger(?:s|ing)?|saunter(?:s|ing)?", "coolly|smoothly|casually",
+             (1.12, 0.60, 0.84, 0.58, 0.055, 0.026, -0.010), -0.03, 0.75, 0.24, 0.0, -0.03, 0.0, 0.10),
+    "sneaky": (r"(?:a |an )?(?:thief|burglar|ninja|sneak(?:y|ing)?|cat)", r"sneak(?:s|ing)?|creep(?:s|ing)?|tip-?toe(?:s|ing)?", "sneakily|quietly|stealthily",
+               (1.55, 0.66, 0.58, 0.55, 0.15, 0.15, 0.0), 0.36, 0.35, 1.15, 0.45, 0.10, 0.42, 0.10),
+    "tired": (r"(?:exhausted|tired|hurt|injured|wounded|old|(?:a )?zombie|sad|drunk)", r"trudge(?:s|ing)?|limp(?:s|ing)?|stagger(?:s|ing)?|shuffle(?:s|ing)?", "tiredly|wearily|sadly",
+              (1.50, 0.68, 0.50, 0.50, 0.03, 0.060, -0.018), 0.27, 0.45, 0.10, 0.16, 0.50, 0.14, 0.05),
+    "proud": (r"(?:proud|confident|important|a king|the king|a boss|the boss|a soldier|he owns the place|(?:a |the )?captain)", r"strut(?:s|ting)?|march(?:es|ing)?", "confidently|proudly",
+              (0.98, 0.58, 0.92, 0.62, 0.10, 0.020, -0.018), -0.08, 1.5, 0.32, 0.0, -0.10, 0.0, 0.12),
+    "happy": (r"(?:happy|excited|joyful|a kid|a child|in love)", r"skip(?:s|ping)?|bounce(?:s|ing)?", "happily|excitedly|cheerfully",
+              (0.86, 0.56, 0.82, 0.60, 0.15, 0.030, -0.045), 0.0, 1.7, 0.70, 0.0, -0.08, 0.0, 0.06),
+}
+_FILM_GAITS = "|".join(v[1] for v in FILM_STYLES.values())
+_GUN = r"(?:guns?|pistol|weapon|blaster|rifle|multi[- ]?tool|staff)\b"
+FILM_FIRST = ("drop", "fire", "aim", "holster")      # looked for before the poses' names ("points his gun" isn't Pointing)
 FILM_VERBS = (
     ("drop", "him", r"(?:super\s?hero|hero)(?:'?s)? landing|land(?:s|ing)? like a (?:super\s?)?hero|(?:drop|fall|crash|slam)(?:s|ping|ing|ming)? (?:down|from|out of the sky|in from)"),
+    ("fire", "him", r"(?:fire|fires|firing|shoot|shoots|shooting)\b(?! (?:up|off|away|past|by|over|into|(?:the |his |her |its )?(?:engines?|thrusters?))\b)|pulls? the trigger"),
+    ("holster", "him", r"holster(?:s|ing)?|(?:lower|lowers|lowering|puts? away|puts? down) (?:his |her |their |my |the )?" + _GUN),
+    ("aim", "him", r"(?:aim|aims|aiming)\b|(?:draw|draws|drawing|pull|pulls|pulling|raise|raises|raising|whip|whips|point|points|pointing|take|takes)(?: out| up)? (?:his |her |their |my |the |a )?" + _GUN + r"(?: out| up)?"),
     ("board", "him", r"(?:get|got|gets|getting|climb|climbs|climbing|hop|hops|hopping|jump|jumps|jumping|step|steps|stepping) (?:back )?(?:in(?:to|side)?|aboard|on ?board|on(?:to)?)\b(?! (?:the )?(?:air|place|spot|ground|one))(?! (?:his|her|their|my|the|one) (?:knees?|feet|spot))|board(?:s|ing)?\b(?! the)|board(?:s|ing)? the|enter(?:s|ing)?\b"),
     ("exit", "him", r"(?:get|gets|getting|climb|climbs|climbing|hop|hops|hopping|jump|jumps|jumping|step|steps|stepping|walk|walks|run|runs|come|comes) (?:back )?(?:out|off|down from)\b|exit(?:s|ing)?\b|disembark(?:s|ing)?|leave(?:s)? (?:his|her|their|my|the) " + _SHIP_WORDS),
     ("takeoff", "ship", r"(?:take|takes|taking|took|lift|lifts|lifting|blast|blasts|blasting)[ -]?off|launch(?:es|ing)?"),
@@ -5830,7 +5851,7 @@ FILM_VERBS = (
     ("land", "any", r"(?:come|comes|coming) in (?:to land|for a landing)|touch(?:es|ing)? down|land(?:s|ing)?\b"),
     ("hover", "any", r"hover(?:s|ing)?|float(?:s|ing)?"),
     ("run", "him", r"(?:run|runs|running|ran|sprint|sprints|sprinting|jog|jogs|jogging|dash|dashes|race|races|racing|rush|rushes)\b"),
-    ("walk", "him", r"(?:walk|walks|walking|stroll|strolls|strolling|approach|approaches|approaching|stride|strides|go|goes|going|head|heads|heading|move|moves|moving|wander|wanders)\b(?! from)"),
+    ("walk", "him", r"(?:walk|walks|walking|stroll|strolls|strolling|approach|approaches|approaching|stride|strides|(?:go|goes|going)(?! from)|head|heads|heading|move|moves|moving|wander|wanders|" + _FILM_GAITS + r")\b"),
     ("jump", "him", r"(?:jump|jumps|jumping|leap|leaps|leaping|hop|hops|hopping)\b"),
     ("spin", "any", r"(?:spin|spins|spinning|twirl|twirls|rotate|rotates|rotating)\b|turn(?:s|ing)? (?:all the way )?(?:a?round and round|in a circle)"),
     ("face", "him", r"(?:turn|turns|turning|look|looks|looking|face|faces|facing|glance|glances)\b"),
@@ -5863,6 +5884,7 @@ FILM_EXAMPLES = (
     "He drops from the sky in a superhero landing, then stands with fists on hips",
     "On a frozen planet he walks to the ship, turns to the camera, salutes, gets in and the ship flies away",
     "The ship flies past while he waves",
+    "He walks in from the left, stops, turns to the camera and fires, like James Bond",
     "Hovering to Ground strike in 1 second",
 )
 
@@ -5890,6 +5912,16 @@ def film_read(text, saved=(), ships=()):
             place = key
             src = src[:m.start()] + " , " + " " * max(0, m.end() - m.start() - 3) + src[m.end():]
             break
+    # "as if he is James Bond", "like a thief", "confidently": how, not what (looked for before "as" is taken for "while")
+    styles, strange = [], []
+    for key, v in FILM_STYLES.items():
+        for m in re.finditer(r"(?:\b(?:just )?(?:as if|as though|like|in the style of|pretending to be|acting like)(?: (?:he|she|they|it)(?:'s|'re)?)?(?: (?:is|are|was|were))? )(?:" + v[0] + r")\b|\b(?:" + v[2] + r")\b", src):
+            styles.append((m.start(), key, " like " in " " + m.group(0) + " " or " " in m.group(0).strip()))
+            src = src[:m.start()] + " " * (m.end() - m.start()) + src[m.end():]
+    for m in re.finditer(r"\b(?:as if|as though|(?<!would )like)\b (?!(?:a |an |the )?(?:super ?)?hero)[^,.;:!?]*?(?= (?:and|then|while|before)\b|[,.;:!?]|\s*$)", src):
+        strange.append(m.group(0).strip())
+        src = src[:m.start()] + " " * (m.end() - m.start()) + src[m.end():]
+    styles.sort()
     sep = re.compile(r"[,.;:!?\n]|\b(?:and then|then|and|after that|afterwards|before|finally|next|while|whilst|meanwhile|at the same time|as)\b")
     found = []
     posed = [("ready:" + p, r) for p, r in FILM_POSES]
@@ -5898,8 +5930,8 @@ def film_read(text, saved=(), ships=()):
     i = 1
     while i < len(src):
         best = None
-        options = [(d, w, r, None) for d, w, r in FILM_VERBS if d == "drop"] + [("pose", "him", r, k) for k, r in names] \
-            + [("pose", "him", r, k) for k, r in posed] + [(d, w, r, None) for d, w, r in FILM_VERBS if d != "drop"]
+        options = [(d, w, r, None) for d, w, r in FILM_VERBS if d in FILM_FIRST] + [("pose", "him", r, k) for k, r in names] \
+            + [("pose", "him", r, k) for k, r in posed] + [(d, w, r, None) for d, w, r in FILM_VERBS if d not in FILM_FIRST]
         for rank, (do, who, rx, key) in enumerate(options):
             m = re.compile(r"\b(?:" + rx + r")(?![a-z])").search(src, i)
             if m and (best is None or (m.start(), rank) < best[0]):
@@ -5955,7 +5987,7 @@ def film_read(text, saved=(), ships=()):
             aboard = False
         elif f["do"] in ("run", "walk", "face", "jump") and re.search(r"\b(?:away|off)\b", near):
             st["to"] = "away"
-        if f["do"] in ("run", "walk", "face", "jump") and "to" not in st:
+        if f["do"] in ("run", "walk", "face", "jump", "fire", "aim") and "to" not in st:
             if re.search(r"\b(?:camera|viewer|audience|us|me|screen)\b", near):
                 st["to"] = "camera"
             elif re.search(r"\b" + _SHIP_WORDS + r"\b", near) or (re.search(r"\bit\b", near) and re.search(r"\b" + _SHIP_WORDS + r"\b", src[:f["a"]])):
@@ -5965,6 +5997,24 @@ def film_read(text, saved=(), ships=()):
             elif f["do"] == "face" and re.search(r"\b(left|right|up)\b", near):
                 st["to"] = re.search(r"\b(left|right|up)\b", near).group(1)
         st["who"] = who
+        if f["do"] in ("run", "walk"):
+            if re.search(r"\b(?:start|starts|starting|begin|begins)\b", seg):
+                st["rest"] = 1         # from standing; else the film opens on them already moving
+            m = re.search(r"from (?:the |his |her |my )?(left|right)\b|(left|right) to (?:the )?(?:left|right)\b", seg)
+            if m:
+                st["cross"] = m.group(1) or m.group(2)
+        if f["do"] == "wait" and re.search(r"\b(?:stops?|pauses?)\b", src[f["a"]:f["b"]]):
+            st["brief"] = 1
+        if f["do"] == "fire":
+            n = _film_number(seg, r"times?|shots?|rounds?")
+            st["shots"] = int(max(1, min(12, 2 if "twice" in seg else n or 1)))
+        for k2, v in FILM_STYLES.items():
+            if f["do"] == "walk" and re.fullmatch(v[1], src[f["a"]:f["b"]].strip()):
+                st["style"] = k2
+        # a style belongs to its own words and what follows; "as if he is…" alone is about the whole film
+        for at_, k2, whole in reversed(styles):
+            if "style" not in st and (at_ < f["e"] or (whole and len(styles) == 1)):
+                st["style"] = k2
         secs = _film_number(seg, r"seconds?|secs?|s")
         if secs:
             st["secs"] = max(0.1, min(secs, 120.0))
@@ -5986,9 +6036,7 @@ def film_read(text, saved=(), ships=()):
         steps.append(st)
         last = who
     # words nothing was found for
-    unread, known = [], []
-    for f in found:
-        known.append((f["s"], f["e"]))
+    unread = strange
     a = 0
     for s, e, _w in cuts + [(len(src), len(src), "")]:
         part = src[a:s]
@@ -6019,7 +6067,12 @@ def film_say(step):
         what = step["pose"].partition(":")[2]
     else:
         what = {"board": "gets in the ship", "exit": "gets out", "takeoff": "takes off", "flyby": "flies past", "circle": "flies a circle", "fly": "flies away",
-                "land": "lands", "hover": "hovers", "jump": "jumps", "spin": "spins round", "wave": "waves", "wait": "waits", "drop": "superhero landing"}[do]
+                "land": "lands", "hover": "hovers", "jump": "jumps", "spin": "spins round", "wave": "waves", "wait": "waits", "drop": "superhero landing",
+                "aim": "raises their multi-tool", "holster": "lowers their multi-tool", "fire": "fires" + (" %d times" % step.get("shots", 1) if step.get("shots", 1) > 1 else "")}[do]
+    if do in ("fire", "aim") and to:
+        what += " at " + to
+    if step.get("style") and do in ("walk", "wait", "face", "fire", "aim"):
+        what += " (%s)" % step["style"]
     return "%s: %s" % (who, what)
 
 
@@ -6063,7 +6116,24 @@ class FilmTraveller:
         self.ball = at("l_leg_Ball").z - self.floor
         self.size = (self.thigh + self.shin) / 0.86     # against a person's legs
         self.tall = max(1.0, (at("head_Top").z - self.floor) if "head_Top" in b else 1.8)
-        self.body = self.ready("ready:Standing")
+        self.style, self.shots = None, []
+        self.body = self.stand()
+
+    def stand(self):
+        """How they stand: as anyone, or the way they carry themselves."""
+        if self.style is None:
+            return self.ready("ready:Standing")
+        _w, _v, _a, _walk, lean, _swing, elbow, arm, head, crouch, wide = FILM_STYLES[self.style]
+        hip = self.hip - 0.34 * self.size * crouch
+        th, sh, ft = self.leg(self.foot[0], self.ball, 0.15 * crouch, hip)
+        aims = {"X_leg_Hip": (th[0], wide, th[1]), "X_leg_Knee": (sh[0], wide * 0.6, sh[1]), "X_leg_Ankle": (ft[0], wide * 0.3, ft[1]),
+                "X_arm_Shoulder": (math.sin(arm), 0.16, -math.cos(arm)), "X_arm_Elbow": (math.sin(arm + elbow), 0.04, -math.cos(arm + elbow)),
+                "X_arm_Wrist": ((math.sin(arm + elbow), 0.02, -math.cos(arm + elbow)), (0, -1, 0)), **self.carried(lean, head)}
+        return self.aimed("stand " + self.style, aims, ground=True)
+
+    @staticmethod
+    def carried(lean, head):
+        return {"spine_01": (lean, 0, 1), "spine_02": (lean * 0.7, 0, 1), "spine_Top": (lean * 0.6, 0, 1), "neck_01_01": (max(lean * 0.4, head * 0.7), 0, 1), "neck_01_02": (head, 0, 1)}
 
     # ---- bodies
     def _read(self):
@@ -6088,8 +6158,9 @@ class FilmTraveller:
         M = self.home.to_3x3() @ (pb.bone.matrix_local.to_3x3() if pb is not None else mathutils.Matrix.Identity(3))
         return M.inverted() @ mathutils.Vector((0, 0, dz))
 
-    def aimed(self, name, aims, dz=0.0, hands="ready:Standing", cape=0.0):
-        """A body from directions (as POSES has them), lifted by dz, with the fingers of a ready-made pose."""
+    def aimed(self, name, aims, dz=0.0, hands="ready:Standing", cape=0.0, ground=False, then=None):
+        """A body from directions (as POSES has them), lifted by dz (or ground: stood on its feet), with the fingers of a
+        ready-made pose. then: a last touch before it is read."""
         if name in self.cache:
             return self.cache[name]
         arm = self.arm
@@ -6110,6 +6181,10 @@ class FilmTraveller:
                         _turn(arm, pb, side, cape)     # out behind
             natural_mute(arm, not bool(getattr(arm, "harmonious_natural", True)))
             bpy.context.view_layer.update()
+            if then is not None:
+                then()
+            if ground:
+                touch_down(arm, "feet")
             q, root = self._read()
         finally:
             for m in skins:
@@ -6117,7 +6192,7 @@ class FilmTraveller:
         for n in [n for n in q if "_hand_" in n]:
             del q[n]
         q.update({n: v for n, v in fingers.items() if "_hand_" in n})
-        self.cache[name] = (q, self.rise(dz))
+        self.cache[name] = (q, root if ground else self.rise(dz))
         return self.cache[name]
 
     def leg(self, ball_x, ball_z, pitch, hip):
@@ -6142,24 +6217,28 @@ class FilmTraveller:
     }
     SAMPLES = 16
 
+    def gait(self, gait):
+        return FILM_STYLES[self.style][3] if gait == "walk" and self.style else self.GAITS[gait]
+
     def pace(self, gait):
         """(metres per second, metres per two steps) of a gait for these legs: a foot on the ground doesn't slide."""
-        T, on, far = self.GAITS[gait][:3]
+        T, on, far = self.gait(gait)[:3]
         v = far * self.size / (T * on)
         return v, v * T
 
     def stride(self, gait, phase):
-        T, on, far, off, lift, drop, bob = self.GAITS[gait]
         n = self.SAMPLES
         x = (phase % 1.0) * n
         i = int(x) % n
         return _film_blend(self._stride(gait, i), self._stride(gait, (i + 1) % n), x - int(x))
 
     def _stride(self, gait, i):
-        name = "%s %d" % (gait, i)
+        style = self.style if gait == "walk" else None
+        name = "%s %s %d" % (gait, style or "", i)
         if name in self.cache:
             return self.cache[name]
-        T, on, far, off, lift, drop, bob = self.GAITS[gait]
+        T, on, far, off, lift, drop, bob = self.gait(gait)
+        lean, swing, elbow, arm, head = FILM_STYLES[style][4:9] if style else (0.17 if gait == "run" else 0.04, 1.0, 0.30, 0.0, -0.04)
         k, run = self.size, gait == "run"
         ph = i / self.SAMPLES
         hip = self.hip - drop * k - bob * k * math.cos(4 * math.pi * (ph - on / 2))
@@ -6181,13 +6260,12 @@ class FilmTraveller:
             aims[side + "_leg_Knee"] = (sh[0], -0.01, sh[1])
             aims[side + "_leg_Ankle"] = (ft[0], 0.0, ft[1])
             sw = -math.cos(2 * math.pi * (p - 0.06))          # the arm goes the other way
-            a = (0.72 if run else 0.36) * sw - (0.12 if run else 0.0)
-            e = a + ((1.45 + 0.25 * sw) if run else (0.30 + 0.16 * sw))
+            a = (0.72 * sw - 0.12) if run else 0.36 * swing * sw + arm
+            e = a + ((1.45 + 0.25 * sw) if run else (elbow + 0.16 * min(1.2, swing) * sw))
             aims[side + "_arm_Shoulder"] = (math.sin(a), 0.16, -math.cos(a))
             aims[side + "_arm_Elbow"] = (math.sin(e), -0.12 if run else 0.04, -math.cos(e))
             aims[side + "_arm_Wrist"] = ((math.sin(e), -0.12 if run else 0.02, -math.cos(e)), (0, -1, 0))
-        lean = 0.17 if run else 0.04
-        aims.update({"spine_01": (lean, 0, 1), "spine_02": (lean * 0.7, 0, 1), "spine_Top": (lean * 0.6, 0, 1), "neck_01_01": (lean * 0.4, 0, 1), "neck_01_02": (-0.04, 0, 1)})
+        aims.update(self.carried(lean, head))
         return self.aimed(name, aims, hip - self.hip, "ready:Running" if run else "ready:Standing",
                           (0.75 + 0.1 * math.sin(4 * math.pi * ph)) if run else 0.22)
 
@@ -6210,6 +6288,82 @@ class FilmTraveller:
         for side, (th, sh, ft) in (("r", a), ("l", b)):
             aims.update({side + "_leg_Hip": (th[0], 0.05, th[1]), side + "_leg_Knee": (sh[0], 0, sh[1]), side + "_leg_Ankle": (ft[0], 0, ft[1])})
         return self.aimed("leap", aims)
+
+    # ---- the multi-tool
+    def barrel(self):
+        """Where the muzzle is and which way it points, as the skeleton stands now. The tool rides on the hand's socket,
+        its barrel along the arm (hold_tool); without a tool, the pointing finger."""
+        import mathutils
+        arm, W = self.arm, self.arm.matrix_world
+        at = lambda n: W @ arm.pose.bones[n].head
+        along = (at("r_arm_Wrist") - at("r_arm_Elbow")).normalized()
+        tools = held_tools(arm)
+        pb = arm.pose.bones.get(tools[0].parent_bone) if tools else None
+        if pb is None:
+            return at("r_arm_Wrist") + along * 0.2 * self.size, along
+        M = W @ pb.matrix
+        # the socket's axis that runs along the forearm at rest (-X on the game's skeleton) is the barrel's
+        rest = pb.bone.matrix_local.to_3x3()
+        b = arm.data.bones
+        fore = (b["r_arm_Wrist"].head_local - b["r_arm_Elbow"].head_local).normalized()
+        i = max(range(3), key=lambda i: abs(rest.col[i].normalized().dot(fore)))
+        way = M.to_3x3().col[i].normalized() * (1 if rest.col[i].dot(fore) > 0 else -1)
+        base = M.to_translation()
+        import numpy as np
+        pts = []
+        for o in tools:          # the real points: a box round the whole tool would put the muzzle down by its handle
+            co = np.empty(len(o.data.vertices) * 3, dtype=np.float32)
+            o.data.vertices.foreach_get("co", co)
+            R = np.array(o.matrix_world)
+            pts.append(co.reshape(-1, 3) @ R[:3, :3].T + R[:3, 3])
+        pts = np.concatenate(pts) - np.array(base)
+        along_ = pts @ np.array(way)
+        tip = pts[along_ > along_.max() - 0.03]
+        mid = mathutils.Vector((tip.min(axis=0) + tip.max(axis=0)) / 2)
+        return base + way * float(along_.max()) + (mid - way * mid.dot(way)), way
+
+    def aiming(self, kick=0.0):
+        """One arm out straight, the barrel level and ahead, feet apart and knees soft; kick: thrown up by a shot."""
+        u, e = 0.02 + 0.22 * kick, 0.03 + 0.34 * kick
+        aims = {"r_arm_Shoulder": (1, -0.10, u), "r_arm_Elbow": (1, -0.12, e), "r_arm_Wrist": ((1, -0.08, e), (0, -1, 0)),
+                "l_arm_Shoulder": (-0.05, 0.42, -1), "l_arm_Elbow": (0.55, 0.12, -0.85), "l_arm_Wrist": ((0.6, 0.0, -0.8), (0, -1, 0)),
+                "spine_01": (0.06 - 0.10 * kick, 0, 1), "spine_02": (0.04 - 0.14 * kick, 0, 1), "spine_Top": (0.02 - 0.14 * kick, 0, 1), "neck_01_02": (0.02, 0, 1),
+                "X_leg_Hip": (0.16, 0.24, -1), "X_leg_Knee": (-0.16, 0.16, -1), "X_leg_Ankle": (1, 0.14, -0.6)}
+
+        def upright():
+            """The thumb's side of the tool up (the socket's +Z), by turning the forearm."""
+            pb = self.arm.pose.bones.get("r_hand_socket_Aux")
+            if pb is None or not held_tools(self.arm):
+                return
+            _p, way = self.barrel()
+            a = _signed_angle((self.arm.matrix_world @ pb.matrix).to_3x3().col[2].normalized(), self.up, way)
+            if abs(a) > 0.1:
+                _turn(self.arm, self.arm.pose.bones["r_arm_Elbow"], way, a)
+
+        def level():
+            upright()
+            # the hand turns until the barrel does what the arm does; what the wrist can't reach, the shoulder takes
+            for joint in ("r_arm_Wrist", "r_arm_Wrist", "r_arm_Shoulder", "r_arm_Wrist", "r_arm_Shoulder"):
+                _p, way = self.barrel()
+                want = (self.fwd + self.up * math.tan(0.30 * kick)).normalized()
+                q = way.rotation_difference(want)
+                if q.angle < 0.01:
+                    return
+                _turn(self.arm, self.arm.pose.bones[joint], q.axis, q.angle)
+        return self.aimed("aim %.2f %d" % (kick, bool(held_tools(self.arm))), aims, 0.0, "ready:Arms crossed" if held_tools(self.arm) else "ready:Pointing", ground=True, then=level)
+
+    def fire(self, shots, last):
+        aim, kicked = self.aiming(), self.aiming(1.0)
+        if self.body is not aim:
+            self.change(aim, 0.30 if self.style == "cool" else 0.40)
+        self.hold(0.30)
+        for i in range(shots):
+            self.shots.append(self.now)
+            self.change(kicked, 0.07)
+            self.change(aim, 0.24)
+            if i < shots - 1:
+                self.hold(0.10)
+        self.hold(1.2 if last else 0.4)
 
     # ---- frames
     @property
@@ -6244,6 +6398,8 @@ class FilmTraveller:
         self.body = body
 
     def change(self, body, secs):
+        if self.body is body:
+            return
         a, count = self.body, self.n(secs)
         for i in range(count):
             self.emit(_film_blend(a, body, _ease((i + 1) / count)))
@@ -6257,22 +6413,30 @@ class FilmTraveller:
         a = math.atan2(way.y, way.x) - math.atan2(self.fwd.y, self.fwd.x)
         return self.yaw + (a - self.yaw + math.pi) % (2 * math.pi) - math.pi
 
-    def turn(self, yaw, secs=None):
-        """Turns on the spot with small steps."""
+    def turn(self, yaw, secs=None, into=None, rolling=False):
+        """Turns on the spot with small steps, ending in a body (standing, or what comes next). rolling: the turn was
+        begun while they still walked, so it doesn't start from nothing."""
         a, b = self.yaw, yaw
+        end = into or self.stand()
         if abs(b - a) < 0.08:
+            if into is not None:
+                self.change(into, 0.35)
             return
-        start, stand = self.body, self.ready("ready:Standing")
-        count = self.n(secs or (0.25 + 0.35 * abs(b - a)))
+        start, stand = self.body, self.stand()
+        quick = {"cool": 0.62, "tired": 1.5, "sneaky": 1.3}.get(self.style, 1.0)
+        count = self.n(secs or (0.25 + 0.35 * abs(b - a)) * quick)
         for i in range(count):
             t = (i + 1) / count
-            self.yaw = a + (b - a) * _ease(t)
-            step = _film_blend(stand, self.stride("walk", 0.55 + t * max(1, round(abs(b - a) / 1.6))), 0.45 * math.sin(math.pi * t))
-            self.emit(_film_blend(start, step, _ease(t * 3)))
-        self.body = stand
+            self.yaw = a + (b - a) * ((1 - (1 - t) ** 2.4) if rolling else _ease(t))
+            base = _film_blend(stand, end, _ease((t - 0.25) / 0.75))
+            step = _film_blend(base, self.stride("walk", 0.55 + t * max(1, round(abs(b - a) / 1.6))), 0.45 * math.sin(math.pi * t))
+            self.emit(_film_blend(start, step, _ease(t * 2.5)))
+        self.body = end
 
-    def goto(self, points, gait, k=1.0):
-        """Runs or walks through points, rounding the corners, and stops at the last one."""
+    def goto(self, points, gait, k=1.0, into=None, lead=None, moving=False):
+        """Runs or walks through points, rounding the corners, and stops at the last one. into: the body they come to
+        rest in, so the next move grows out of the last step; lead: a heading the last step already turns towards;
+        moving: already at full pace in the first picture."""
         pts = [self.pos.copy()] + [p.copy() for p in points]
         for p in pts:
             p.z = self.floor
@@ -6295,7 +6459,9 @@ class FilmTraveller:
         top, per = self.pace(gait)
         top *= k
         speed, gone, phase = 0.0, 0.0, 0.0
-        start, stand, dt = self.body, self.ready("ready:Standing"), 1.0 / self.fps
+        start, stand, dt = self.body, into or self.stand(), 1.0 / self.fps
+        if moving and not self.frames:
+            speed, start = top, self.stride(gait, 0.0)
         up, down = (6.5, 7.0) if gait == "run" else (3.0, 2.6)
         i = 0
         while total - gone > 0.02 and i < self.fps * 240:
@@ -6312,12 +6478,16 @@ class FilmTraveller:
             if way is not None:
                 w = self.yaw_to(way) - self.yaw
                 self.yaw += max(-5.0 * dt, min(5.0 * dt, w))
+                if lead is not None and total - gone < 0.45:
+                    to = self.yaw_to(way)
+                    self.yaw = to + (lead - to) * 0.35 * _ease(1 - (total - gone) / 0.45)
             self.pos = here.copy()
             body = _film_blend(stand, self.stride(gait, phase), _ease(speed / top * 1.25))
             self.emit(_film_blend(start, body, _ease(i / max(1, self.n(0.18)))))
-        self.change(stand, 0.28)
+        if lead is None:             # the turn that follows carries on from here
+            self.change(stand, 0.22)
 
-    def wave(self, secs):
+    def wave(self, secs, into=None, keep=False):
         base = dict(next(p for p in POSES if p[0] == "Waving")[2])
         ends = []
         for s in (-0.30, 0.62):
@@ -6330,7 +6500,8 @@ class FilmTraveller:
         for i in range(count):
             t = i / self.fps
             self.emit(_film_blend(ends[0], ends[1], 0.5 + 0.5 * math.sin(2 * math.pi * 1.7 * t) * min(1.0, t * 4)))
-        self.change(self.ready("ready:Standing"), 0.5)
+        if not keep:                 # else the next step starts with the arm still coming down
+            self.change(into or self.stand(), 0.5)
 
     def arc(self, to, high, body=None, vanish=False, appear=False, secs=None):
         """Through the air to a place, over a top `high` metres above the higher end."""
@@ -6357,7 +6528,7 @@ class FilmTraveller:
 
     def settle(self):
         self.change(self.crouched(0.75, 0.3), 0.10)
-        self.change(self.ready("ready:Standing"), 0.42)
+        self.change(self.stand(), 0.42)
 
 
 class FilmShip:
@@ -6608,7 +6779,7 @@ def film_path(him, ship):
     return pts, side * s, tall
 
 
-def film_act(context, steps, him, ship, cam_at):
+def film_act(context, steps, him, ship, cam_at, cams=None):
     """Acts the steps out. Returns the steps with their first and last frames (from 0), and what had to be left out."""
     import mathutils
     V = mathutils.Vector
@@ -6637,9 +6808,11 @@ def film_act(context, steps, him, ship, cam_at):
             him.pos.z = him.floor
             notes.append("Your traveller starts further back, to have room to %s" % go["do"])
     t = begun = 0
+    cams, guess = cams or {}, cam_at      # where the camera really is at a step, once the shots are known
     for k, st in enumerate(steps):
         do, who = st["do"], st["who"]
         actor = ship if who == "ship" else him
+        cam_at = cams.get(k, guess)
         if actor is None:
             notes.append("“%s” was left out: %s" % (st["say"], "add a ship first (Import, Backdrops)" if who == "ship" else "import your traveller first"))
             continue
@@ -6657,15 +6830,30 @@ def film_act(context, steps, him, ship, cam_at):
         secs, quick = st.get("secs"), 1.35 if st.get("fast") else 0.7 if st.get("slow") else 1.0
         later = next((s["do"] for s in steps[k + 1:] if s["who"] == "ship"), None)
         if who == "him":
-            stand = him.ready("ready:Standing")
+            him.style = st.get("style")
+            stand = him.stand()
+            # what they do right after this, so one move grows into the next instead of stopping in between
+            after = steps[k + 1] if k + 1 < len(steps) and steps[k + 1]["who"] == "him" and not steps[k + 1].get("with") else None
+            then = after["do"] if after else None
+            into = him.ready(after["pose"]) if then == "pose" else him.aiming() if then in ("fire", "aim") and not after.get("to") else None
+
+            def heading(x):
+                """The heading a Turn (or a shot at something) takes from here."""
+                to = x.get("to")
+                y = {"left": him.yaw + math.pi / 2, "right": him.yaw - math.pi / 2, "back": him.yaw + math.pi}.get(to)
+                if y is None:
+                    c = ship.point(ship.seat) if to == "ship" and ship is not None else cams.get(steps.index(x), guess)
+                    y = him.yaw_to(c - him.pos if to != "away" else him.pos - c)
+                return y
+            turning = then == "face" or (then in ("fire", "aim") and after.get("to"))
             if do in ("run", "walk"):
                 to = st.get("to")
                 if to == "ship":
                     if ship.up_there:
                         notes.append("“%s”: the ship is in the air then, so your traveller goes to its place on the ground" % st["say"])
                     pts, outward, _tall = film_path(him, ship)
-                    him.goto(pts, do, quick)
-                    him.turn(him.yaw_to(-outward))
+                    him.goto(pts, do, quick, lead=him.yaw_to(-outward), moving=not st.get("rest"))
+                    him.turn(him.yaw_to(-outward), into=into, rolling=True)
                 else:
                     if to == "camera":
                         way = cam_at - him.pos
@@ -6682,16 +6870,25 @@ def film_act(context, steps, him, ship, cam_at):
                         a, b = rel.dot(ship.nose), rel.dot(ship.side)
                         if abs(a) < ship.long / 2 + 0.5 and abs(b) < ship.wide / 2 + 0.5:
                             end += ship.side * ((ship.wide / 2 + 1.5) * (1 if b >= 0 else -1) - b)
-                    him.goto([end], do, quick)
+                    here, him.pos = him.pos, end
+                    was, him.yaw = him.yaw, him.yaw_to(end - here) if (end - here).length > 0.1 else him.yaw
+                    lead = heading(after) if turning else None
+                    him.pos, him.yaw = here, was
+                    him.goto([end], do, quick, into, lead, moving=not st.get("rest"))
             elif do == "face":
-                to = st.get("to")
-                y = {"left": him.yaw + math.pi / 2, "right": him.yaw - math.pi / 2, "back": him.yaw + math.pi}.get(to)
-                if y is None:
-                    c = ship.point(ship.seat) if to == "ship" else cam_at
-                    way = c - him.pos if to != "away" else him.pos - cam_at
-                    y = him.yaw_to(way)
-                him.turn(y)
-                him.hold(secs or 0.5)
+                him.turn(heading(st), into=into, rolling=bool(done) and done[-1]["do"] in ("run", "walk"))
+                him.hold(secs or (0.12 if then and then != "wait" else 0.5))
+            elif do in ("fire", "aim"):
+                if st.get("to"):
+                    him.turn(heading(st), into=him.aiming(), rolling=bool(done) and done[-1]["do"] in ("run", "walk"))
+                if do == "fire":
+                    him.fire(st.get("shots", 1), after is None)
+                else:
+                    him.change(him.aiming(), 0.4)
+                    him.hold(secs or (0.5 if then == "fire" else 1.0))
+            elif do == "holster":
+                him.change(into or stand, 0.6)
+                him.hold(0.2)
             elif do == "board":
                 if not aboard:
                     if ship.up_there:
@@ -6756,7 +6953,7 @@ def film_act(context, steps, him, ship, cam_at):
                 y = him.yaw
                 him.turn(y + 2 * math.pi, secs or 1.4)
             elif do == "wave":
-                him.wave(secs or 2.0)
+                him.wave(secs or 2.0, into, then in ("run", "walk", "face"))
             elif do == "hover":
                 a = him.ready("ready:Hovering")
                 him.change(a, 0.8)
@@ -6805,7 +7002,9 @@ def film_act(context, steps, him, ship, cam_at):
                     him.change(body, st.get("change") or (0.55 / quick))
                 him.hold(secs or 1.3)
             elif do == "wait":
-                him.hold(secs or 1.2)
+                if him.show and him.body is not stand:
+                    him.change(stand, 0.3)
+                him.hold(secs or (0.35 if st.get("brief") else 1.2))
         else:
             if do == "takeoff":
                 if not ship.up_there:
@@ -6847,7 +7046,7 @@ def film_act(context, steps, him, ship, cam_at):
         if actor.now <= start:
             continue
         begun, t = start, max(t, actor.now)
-        done.append({**st, "a": start, "b": actor.now - 1})
+        done.append({**st, "a": start, "b": actor.now - 1, "k": k})
     return done, notes
 
 
@@ -6901,8 +7100,10 @@ def film_camera(scene, steps, him, ship, how, total, fps):
                 across = out_way * 0.9 + ship.nose * 0.45
         base = mid + across.normalized() * (reach * 1.7 + 3)
         base.z = ground + max(1.7, reach * 0.22)
-        shots = [(0, total, "wide", None)]
+        shots = [(0, total, "wide", [])]
     else:
+        # a new shot only when the story moves on: the ship takes over, they get in or out, or set off another way. What
+        # they do where they came to rest (stop, turn, wave, fire) stays in the shot that followed them there
         shots = []
         for s in sorted(steps, key=lambda s: s["a"]):
             do, who = s["do"], s["who"]
@@ -6910,17 +7111,21 @@ def film_camera(scene, steps, him, ship, how, total, fps):
                 {"land": "arrive", "flyby": "arrive"}.get(do, "ship")
             if do == "walk" and s.get("to") == "camera":
                 kind = "front"
-            if do == "wait" and shots:
-                kind = shots[-1][2]
-            if shots and s["a"] < shots[-1][1] - 2:        # two at once: both in one picture
-                a, b, _k, st = shots[-1]
-                shots[-1] = (a, max(b, s["b"] + 1), "both", st)
-            elif shots and shots[-1][2] == kind and kind != "track":
-                shots[-1] = (shots[-1][0], s["b"] + 1, kind, shots[-1][3])
+            last = shots[-1] if shots else None
+            stays = who == "him" and do not in ("run", "walk", "board", "exit", "drop", "fly")
+            onward = False
+            if last and kind == last[2] == "track":          # the same way on: the same shot
+                d0, d1 = (man(last[3][-1]["b"])[0] - man(last[3][-1]["a"])[0]), man(s["b"])[0] - man(s["a"])[0]
+                onward = d0.length > 0.3 and d1.length > 0.3 and d0.normalized().dot(d1.normalized()) > 0.6
+            if last and s["a"] < last[1] - 2:        # two at once: both in one picture
+                shots[-1] = (last[0], max(last[1], s["b"] + 1), "both", last[3] + [s])
+            elif last and (do == "wait" or onward or (stays and last[2] in ("track", "front", "low") and last[3][-1]["who"] == "him") or (last[2] == kind and kind != "track")):
+                shots[-1] = (last[0], s["b"] + 1, last[2], last[3] + [s])
             else:
-                shots.append((s["a"], s["b"] + 1, kind, s))
-        shots = [(a if i else 0, shots[i + 1][0] if i + 1 < len(shots) else total, k, s) for i, (a, b, k, s) in enumerate(shots)] or [(0, total, "front", None)]
-    for a, b, kind, st in shots:
+                shots.append((s["a"], s["b"] + 1, kind, [s]))
+        shots = [(a if i else 0, shots[i + 1][0] if i + 1 < len(shots) else total, k, s) for i, (a, b, k, s) in enumerate(shots)] or [(0, total, "front", [])]
+    for a, b, kind, group in shots:
+        st = group[0] if group else None
         b = max(b, a + 1)
         mid = min(total - 1, (a + b) // 2)
         lens, place, look = 35.0, None, None
@@ -6939,18 +7144,39 @@ def film_camera(scene, steps, him, ship, how, total, fps):
                     return craft(f)
                 return h[0] + chest
         elif kind == "track":
-            p0, _f0, _s = man(a)
-            p1 = man(b - 1)[0]
+            going = [x for x in group if x["do"] in ("run", "walk")]
+            rest = [x for x in group if x["a"] > going[-1]["b"]]
+            stop = min(b - 1, going[-1]["b"])         # they walk until here; what follows happens on the spot
+            p0, p1 = man(a)[0], man(stop)[0]
             way = (p1 - p0)
             way.z = 0
             way = way.normalized() if way.length > 0.2 else man(mid)[1]
             side = way.cross(up)
-            if ship is not None and (ship.centre - p0).dot(side) > 0:
+            if going[0].get("cross") == "right":
                 side = -side
-            far = (p1 - p0).length
-            # alongside and a little ahead at first, letting them run past towards where they're going
-            place = lambda f: clear(man(f)[0] + side * 3.4 + way * (2.2 - 5.0 * _ease((f - a) / max(1, b - a))) + up * 1.25, man(f)[0])
-            look = lambda f: man(f)[0] + chest + way * 0.8 * _ease((f - a) / max(1, b - a))
+            elif not going[0].get("cross") and ship is not None and (ship.centre - p0).dot(side) > 0:
+                side = -side
+            # alongside and a little ahead at first; on the way to the ship they run past, towards it
+            past = 5.0 if going[-1].get("to") == "ship" and not rest else 1.4
+            at_ = lambda f: _ease((f - a) / max(1, stop - a))
+            beside = lambda f: clear(man(f)[0] + side * 4.0 + way * (2.2 - past * at_(f)) + up * 1.25, man(f)[0])
+            end = beside(stop)
+            turned = any(x.get("to") == "camera" for x in rest)
+            show = next((x for x in rest if x["do"] in ("pose", "wave")), None) if not turned else None
+
+            def place(f):
+                if f <= stop:
+                    return beside(f)
+                if show is not None:        # round to where the pose can be seen
+                    fw = man(show["b"])[1]
+                    c, q = p1 + up * 1.25, (fw + fw.cross(up) * 0.45 * (1 if fw.cross(up).dot(side) >= 0 else -1)).normalized()
+                    d, e = (end - c).to_2d(), _ease((f - stop) / (fps * 1.5))
+                    a0 = math.atan2(d.y, d.x)
+                    turn = (math.atan2(q.y, q.x) - a0 + math.pi) % (2 * math.pi) - math.pi
+                    r = d.length + (4.0 - d.length) * e
+                    return clear(c + V((math.cos(a0 + turn * e), math.sin(a0 + turn * e), 0)) * r, p1)
+                return end.lerp(p1 + chest, 0.16 * _ease((f - stop) / max(1, b - stop)))
+            look = lambda f: man(f)[0] + chest + way * 0.8 * (at_(f) if past > 2 else 0.0)
         elif kind == "board":
             seat = ship.point(ship.seat, mid)
             spot = man(a)[0] if st and st["do"] == "board" else man(b - 1)[0]
@@ -7195,6 +7421,116 @@ def film_world(scene, key, centre, floor, flat, far, seed=7):
     return coll, p
 
 
+def film_set(scene):
+    """The collection everything made for the film sits in."""
+    coll = next((c for c in bpy.data.collections if c.get(FILM_TAG)), None)
+    if coll is None:
+        coll = bpy.data.collections.new("Harmonious film set")
+        coll[FILM_TAG] = 1
+        scene.collection.children.link(coll)
+    return coll
+
+
+# ---- firing the multi-tool
+def film_arm(context, arm, steps):
+    """Someone who is to fire needs something to fire: the multi-tool picked in the Multi-tool panel goes in their hand.
+    Returns what to tell them."""
+    if arm is None or held_tools(arm) or not any(s["do"] in ("fire", "aim") for s in steps):
+        return []
+    if LINK.get("tools"):
+        try:
+            if bpy.ops.harmonious.hold_tool() == {"FINISHED"}:
+                return ["The multi-tool picked in the Multi-tool panel was put in your traveller's hand"]
+        except RuntimeError:
+            pass
+    return ["Your traveller has no multi-tool in hand, so they fire with a finger: open your save in DryDock, pick one in the Multi-tool panel and press Hold it, then make this again"]
+
+
+def film_shots(scene, him, start, total, fps):
+    """A flash, a light and a bolt for every shot, at the muzzle as it really is in that frame."""
+    import bmesh
+    import mathutils
+    V = mathutils.Vector
+    coll, frames = film_set(scene), [start + i for i in range(total)]
+
+    def glow(name, colour, power):
+        m = bpy.data.materials.new(name)
+        m[FILM_TAG] = 1
+        m.use_nodes = True
+        nt = m.node_tree
+        emi = nt.nodes.new("ShaderNodeEmission")
+        emi.inputs[0].default_value, emi.inputs[1].default_value = (*colour, 1), power
+        nt.links.new(emi.outputs[0], nt.nodes.get("Material Output").inputs["Surface"])
+        return m
+
+    def thing(name, build, m):
+        me, bm = bpy.data.meshes.new(name), bmesh.new()
+        build(bm)
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(m)
+        o = bpy.data.objects.new(name, me)
+        o[FILM_TAG] = 1
+        o.rotation_mode = "QUATERNION"
+        o.visible_shadow = False
+        coll.objects.link(o)
+        return o
+
+    def star(bm):
+        """Spikes to the sides and a long one ahead (+Z), round a core."""
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.32)
+        for i in range(8):
+            a = i * math.pi / 4
+            way = V((math.cos(a), math.sin(a), 0.45)).normalized() if i % 2 else V((math.cos(a), math.sin(a), 0.1)).normalized()
+            M = mathutils.Matrix.Translation(way * 0.45) @ way.to_track_quat("Z", "Y").to_matrix().to_4x4()
+            bmesh.ops.create_cone(bm, segments=6, radius1=0.13, radius2=0, depth=0.9 if i % 2 == 0 else 0.6, matrix=M)
+        bmesh.ops.create_cone(bm, segments=8, radius1=0.2, radius2=0, depth=1.7, matrix=mathutils.Matrix.Translation((0, 0, 0.85)))
+
+    def streak(bm):
+        bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=8, radius=1)
+        for v in bm.verts:
+            v.co = (v.co.x * 0.022, v.co.y * 0.022, v.co.z * 0.42)
+    flash = thing("Film flash", star, glow("Film flash", (0.35, 0.90, 1.0), 5))
+    bolt = thing("Film bolt", streak, glow("Film bolt", (0.20, 0.80, 1.0), 8))
+    data = bpy.data.lights.new("Film flash light", "POINT")
+    data.color, data.shadow_soft_size = (0.45, 0.9, 1.0), 0.06
+    lamp = bpy.data.objects.new("Film flash light", data)
+    lamp[FILM_TAG] = 1
+    coll.objects.link(lamp)
+    k = him.size
+    size, spot, turn = [0.0] * total, [V((0, 0, 0))] * total, [mathutils.Quaternion()] * total
+    fly, away, power = [0.0] * total, [V((0, 0, 0))] * total, [0.0] * total
+    for n, f in enumerate(him.shots):
+        scene.frame_set(start + f - 1 if f else start)       # level, before the kick
+        bpy.context.view_layer.update()
+        tip, way = him.barrel()
+        cam = scene.camera.matrix_world.translation if scene.camera is not None else tip - way
+        at_camera = way.angle((cam - tip).normalized()) < 0.35 if (cam - tip).length > 0.1 else False
+        long, q = max(2, int(round(fps * 0.11))), way.to_track_quat("Z", "Y")
+        q = q @ mathutils.Quaternion((0, 0, 1), n * 2.1)
+        for i in range(long):
+            if f + i < total:
+                size[f + i], spot[f + i], turn[f + i] = (0.24, 0.19, 0.11, 0.06)[min(i, 3)] * k, tip + way * 0.04, q
+                power[f + i] = (110, 60, 22, 6)[min(i, 3)]
+        nxt = him.shots[n + 1] if n + 1 < len(him.shots) else total
+        for i in range(0 if at_camera else int(fps * 0.5)):     # straight at the camera it would only fill the picture
+            if f + i < min(nxt, total):
+                fly[f + i], away[f + i] = 1.0, tip + way * (0.6 + 55.0 * i / fps)
+                if not size[f + i]:
+                    turn[f + i] = q
+    for o, big, where in ((flash, size, spot), (bolt, fly, away)):
+        for i in range(3):
+            _film_curve(o, "location", i, frames, [v[i] for v in where], 0)
+            _film_curve(o, "scale", i, frames, [max(v, 0.001) for v in big], 0)
+        for i in range(4):
+            _film_curve(o, "rotation_quaternion", i, frames, [v[i] for v in turn], 0)
+        for path in ("hide_render", "hide_viewport"):
+            _film_curve(o, path, -1, frames, [0.0 if v else 1.0 for v in big], 0)
+    for i in range(3):
+        _film_curve(lamp, "location", i, frames, [v[i] for v in spot], 0)
+    _film_curve(data, "energy", -1, frames, power, 0)
+
+
 # ---- keyframes
 def _film_curve(owner, path, index, frames, values, kind=1):
     """One channel written at once (kind: 0 steps, 1 straight lines). Blender 4.4+ keeps channels per owner."""
@@ -7398,6 +7734,7 @@ def film_make(context, text):
     holder = film_ship(said["steps"])
     if arm is None and holder is None:
         raise RuntimeError("Import your traveller or add a ship first (the Import panel)")
+    armed = film_arm(context, arm, said["steps"])
     fps = max(1, int(round(scene.render.fps / (scene.render.fps_base or 1.0))))
     flat16 = lambda m: [x for row in m for x in row]
     info = {"homes": {}, "gear": {}, "shown": {}, "camera": scene.camera.name if scene.camera else "", "world": scene.world.name if scene.world else "",
@@ -7422,17 +7759,20 @@ def film_make(context, text):
     else:
         cam_at = ship.centre + ship.nose * ship.long
     steps, notes = film_act(context, said["steps"], him, ship, cam_at)
-    if steps and scene.harmonious_film_camera == "WIDE" and him is not None and any(s.get("to") == "camera" for s in steps):
-        # the wide shot's place depends on where they go: once it's known, act it again turning to that camera
+    how = scene.harmonious_film_camera if scene.harmonious_film_camera != "KEEP" or scene.camera is None else "KEEP"
+    how_ = "FILM" if how == "KEEP" and scene.camera is None else how
+    if steps and how_ != "KEEP" and him is not None and any(s.get("to") == "camera" for s in steps):
+        # where the camera is depends on where they go: once it's known, act it again turning to that camera
         n = max([a.now for a in (him, ship) if a is not None])
         for a in (him, ship):
             if a is not None:
                 a.hold(until=n)
-        cam_at = film_camera(scene, steps, him, ship, "WIDE", n, fps)[0][0][0]
-        bodies = him.cache
-        him = FilmTraveller(context, arm, fps, bodies)
+        seen = film_camera(scene, steps, him, ship, how_, n, fps)[0]
+        cams = {s["k"]: seen[min(s["b"], n - 1)][0] for s in steps if how_ == "WIDE" or s["do"] not in ("run", "walk")}
+        him = FilmTraveller(context, arm, fps, him.cache)
         ship = FilmShip(context, holder, fps, scene.harmonious_film_flip) if holder is not None else None
-        steps, notes = film_act(context, said["steps"], him, ship, cam_at)
+        steps, notes = film_act(context, said["steps"], him, ship, cam_at, cams)
+    notes = armed + notes
     if not steps:
         film_clear(scene)
         raise RuntimeError(" ".join(notes) or "There was nothing to act out")
@@ -7459,14 +7799,10 @@ def film_make(context, text):
         if lights is not None and not lights.hide_render:     # the picture's lights stand round one spot
             lights.hide_render = lights.hide_viewport = True
             info["lights"] = 1
-    how = scene.harmonious_film_camera
-    if how != "KEEP" or scene.camera is None:
-        shots, cuts = film_camera(scene, steps, him, ship, "FILM" if how == "KEEP" else how, total, fps)
-        coll = next((c for c in bpy.data.collections if c.get(FILM_TAG)), None)
-        if coll is None:
-            coll = bpy.data.collections.new("Harmonious film set")
-            coll[FILM_TAG] = 1
-            scene.collection.children.link(coll)
+    if how_ != "KEEP":
+        shots, cuts = film_camera(scene, steps, him, ship, how_, total, fps)
+        info["cuts"] = [start + c for c in cuts]
+        coll = film_set(scene)
         cam = bpy.data.objects.new("Film camera", bpy.data.cameras.new("Film camera"))
         cam[FILM_TAG] = 1
         coll.objects.link(cam)
@@ -7484,6 +7820,8 @@ def film_make(context, text):
             planet.location = mid + look * far * 1.5 + mathutils.Vector((0, 0, far * 0.27))
     elif planet is not None:
         planet.location = mid + mathutils.Vector((0, 1, 0)) * far * 1.5 + mathutils.Vector((0, 0, far * 0.27))
+    if him is not None and him.shots:
+        film_shots(scene, him, start, total, fps)
     scene.frame_start, scene.frame_end = start, start + total - 1
     info.update(text=text, fps=fps, total=total, notes=notes, steps=[{"say": film_say(s), "a": start + s["a"], "b": start + s["b"]} for s in steps])
     scene[FILM] = json.dumps(info)
@@ -7540,9 +7878,10 @@ class HARMONIOUS_OT_film_write(bpy.types.Operator):
         col.prop(self, "text", text="")
         box = col.box().column(align=True)
         box.scale_y = 0.8
-        box.label(text="Runs, walks, waves, jumps, turns, flies, waits, any pose in the Pose list, superhero landing,")
+        box.label(text="Runs, walks, waves, jumps, turns, aims, fires, flies, waits, any pose in the Pose list, superhero landing,")
         box.label(text="gets in, gets out. The ship takes off, lands, hovers, flies past, circles. Say “while” for two at once,")
         box.label(text="“for 3 seconds” for a time, and “on a desert planet” (frozen, lush, toxic, moon) for a place.")
+        box.label(text="How: “like James Bond”, “like a thief”, “as if he is tired”, “confidently”, “happily”.")
 
     def execute(self, context):
         context.scene.harmonious_film_text = self.text
@@ -7698,9 +8037,11 @@ class HARMONIOUS_PT_film(LiveLinkPanel, bpy.types.Panel):
         row.operator("screen.animation_play", text="Pause" if playing else "Play", icon="PAUSE" if playing else "PLAY")
         row.operator(HARMONIOUS_OT_film_clear.bl_idname, text="Clear", icon="X")
         box = layout.box()
-        box.label(text="%.1f seconds" % (info["total"] / info["fps"]), icon="TIME")
+        n, opened = len(info["steps"]), scene.harmonious_film_moves
+        box.prop(scene, "harmonious_film_moves", icon="TRIA_DOWN" if opened else "TRIA_RIGHT", emboss=False,
+                 text="%.1f seconds, %d move%s" % (info["total"] / info["fps"], n, "" if n == 1 else "s"))
         c = box.column(align=True)
-        for s in info["steps"]:
+        for s in info["steps"] if opened else ():
             c.operator(HARMONIOUS_OT_film_go.bl_idname, text="%.1fs  %s" % ((s["a"] - 1) / info["fps"], s["say"]),
                        depress=s["a"] <= scene.frame_current <= s["b"]).frame = s["a"]
         if info.get("notes"):
@@ -7859,6 +8200,8 @@ def register():
         ("FILM", "Film it", "A shot for each part of the story"),
         ("WIDE", "One wide shot", "The camera stays in one place and turns to follow"),
         ("KEEP", "Keep my camera", "Your own camera, where you put it")), description="How it is filmed")
+    bpy.types.Scene.harmonious_film_moves = bpy.props.BoolProperty(name="Moves", default=False,
+        description="What was understood, move by move. It is one animation; a click goes to that moment")
     bpy.types.Scene.harmonious_film_flip = bpy.props.BoolProperty(name="The ship flies backwards", default=False,
         description="Tick this when the ship takes off tail first, then make the animation again")
     if on_save not in bpy.app.handlers.save_post:
@@ -7905,7 +8248,7 @@ def unregister():
     del bpy.types.Scene.harmonious_live_on
     del bpy.types.Scene.harmonious_target_slot
     del bpy.types.Scene.harmonious_target_name
-    for k in ("text", "place", "camera", "flip"):
+    for k in ("text", "place", "camera", "flip", "moves"):
         delattr(bpy.types.Scene, "harmonious_film_" + k)
     del bpy.types.Object.harmonious_keep_shape
     del bpy.types.Object.harmonious_natural
