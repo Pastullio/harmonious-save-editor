@@ -265,6 +265,45 @@ if "--video" not in sys.argv:
     ok("…he shows, nothing is animated and nothing is left over", not body.hide_render and not body.hide_viewport and not any(a.get(live.FILM_TAG) for a in bpy.data.actions) and len(bpy.data.cameras) == cams
        and not any(o.get(live.FILM_TAG) for o in bpy.data.objects) and (scene.frame_start, scene.frame_end) == (1, 250) and live.FILM not in scene)
 
+    # ---- loose, not stiff (owner 2026-12-15: "not so stiff", "his arms shouldn't be squeezed at this side")
+    def bodies(info):
+        out, up, low_ = [], Vector((0, 0, 1)), ["l_leg_Ball", "r_leg_Ball"]
+        for f in range(scene.frame_start, scene.frame_end + 1):
+            scene.frame_set(f)
+            h = {n: arm.matrix_world @ arm.pose.bones[n].head for n in ("l_leg_Hip", "r_leg_Hip", "l_arm_Shoulder", "r_arm_Shoulder", "l_arm_Elbow", "r_arm_Elbow", "l_arm_Wrist", "r_arm_Wrist", "ROOT", "head_Top", "l_leg_Ball", "r_leg_Ball")}
+            fwd = -(arm.matrix_world.to_3x3() @ Vector((0, 1, 0))).normalized()
+            side = fwd.cross(up)
+            turned = lambda a, b: math.atan2((h[a] - h[b]).dot(fwd), abs((h[a] - h[b]).dot(side)))
+            neck = arm.pose.bones["neck_01_02"]
+            face = (arm.matrix_world.to_3x3() @ (neck.matrix.to_3x3() @ neck.bone.matrix_local.to_3x3().inverted()) @ Vector((0, -1, 0)))
+            out.append({"hips": turned("l_leg_Hip", "r_leg_Hip"), "chest": turned("l_arm_Shoulder", "r_arm_Shoulder"), "fwd": fwd, "face": face, "h": h,
+                        "clear": {s: abs((h[s + "_arm_Elbow"] - h["ROOT"]).dot(side)) - abs((h[s + "_arm_Shoulder"] - h["ROOT"]).dot(side)) for s in "lr"},
+                        "reach": {s: (h[s + "_arm_Wrist"] - h[s + "_arm_Shoulder"]).dot(fwd) for s in "lr"}})
+        return out
+    info = make("he walks 6 meters")
+    B = bodies(info)[30:80]
+    span = lambda v: max(v) - min(v)
+    ok("walking: the hips turn", span([b["hips"] for b in B]) > 0.15, span([b["hips"] for b in B]))
+    ok("…and the shoulders turn against them", span([b["chest"] for b in B]) > 0.15 and sum(b["hips"] * b["chest"] for b in B) < 0, span([b["chest"] for b in B]))
+    aside = lambda B: min(sum(abs((b["h"][s + "_arm_Wrist"] - b["h"]["ROOT"]).dot(b["fwd"].cross(Vector((0, 0, 1))))) for b in B) / len(B) for s in "lr")
+    ok("…the hands hang well clear of the body (they were 6 cm out from the shoulder)", aside(B) > 0.30, aside(B))
+    ok("…the hands pass the body both ways", all(min(b["reach"][s] for b in B) < -0.02 and max(b["reach"][s] for b in B) > 0.2 for s in "lr"), [(min(b["reach"][s] for b in B), max(b["reach"][s] for b in B)) for s in "lr"])
+    info = make("he waits 6 seconds")
+    B = bodies(info)
+    ok("standing: the arms hang clear, no two sides alike", aside(B) > 0.33 and abs(B[0]["reach"]["l"] - B[0]["reach"]["r"]) > 0.02, B[0]["clear"])
+    ok("…he shifts his weight and is never quite still", span([b["h"]["ROOT"].x for b in B]) > 0.03 and all((q["h"]["head_Top"] - p["h"]["head_Top"]).length > 1e-5 for p, q in zip(B, B[1:])), span([b["h"]["ROOT"].x for b in B]))
+    ok("…on feet that stay where they are", max((b["h"][n] - B[0]["h"][n]).length for b in B for n in ("l_leg_Ball", "r_leg_Ball")) < 0.02, max((b["h"][n] - B[0]["h"][n]).length for b in B for n in ("l_leg_Ball", "r_leg_Ball")))
+    info = make("he walks 3 meters, turns around, waves then runs away in a hurry")
+    B = bodies(info)
+    _w, turn, wave, gone = info["steps"]
+    T = B[turn["a"] - 1:turn["b"]]
+    ahead = [abs(b["fwd"].xy.angle_signed(b["face"].xy, 0.0)) for b in T]
+    ok("turning: the head gets there before the body", max(ahead) > 0.3, max(ahead))
+    k = next(i for i in range(gone["a"] - 1, len(B)) if B[i]["fwd"].angle(B[wave["b"] - 2]["fwd"]) > 0.7 or (B[i]["h"]["ROOT"] - B[gone["a"] - 1]["h"]["ROOT"]).length > 0.5)
+    ok("the waving arm is down before he runs off", B[k]["h"]["r_arm_Wrist"].z < B[k]["h"]["r_arm_Shoulder"].z - 0.1, (B[k]["h"]["r_arm_Wrist"].z, B[k]["h"]["r_arm_Shoulder"].z))
+    far_ = [max((q["h"][n] - q["h"]["ROOT"] - p["h"][n] + p["h"]["ROOT"]).length for n in ("l_arm_Wrist", "r_arm_Wrist", "head_Top")) for p, q in zip(B, B[1:])]
+    ok("…and nothing pops", max(far_) < 0.22, (max(far_), far_.index(max(far_))))
+
     # ---- the other way round, in a place
     info = make("The ship lands on a desert planet, he gets out, walks to the camera and waves", place="NONE")
     F = walk_through(info)
