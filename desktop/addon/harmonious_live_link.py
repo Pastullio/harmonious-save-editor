@@ -7507,8 +7507,13 @@ class HARMONIOUS_OT_film_make(bpy.types.Operator):
         wm.progress_begin(0, 1)
         try:
             info = film_make(context, text)
-        except RuntimeError as error:
-            self.report({"ERROR"}, str(error))
+        except Exception as error:  # noqa: BLE001 - said in plain words, and the scene put back as it was
+            if not film_info(context.scene).get("steps"):
+                film_clear(context.scene)
+            if not isinstance(error, RuntimeError):
+                import traceback
+                traceback.print_exc()
+            self.report({"ERROR"}, str(error) if isinstance(error, RuntimeError) else "The animation couldn't be made (%s: %s)" % (type(error).__name__, error))
             return {"CANCELLED"}
         finally:
             wm.progress_end()

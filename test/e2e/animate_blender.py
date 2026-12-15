@@ -346,6 +346,47 @@ if "--video" not in sys.argv:
 
     bpy.ops.harmonious.film_clear()
 
+    # a corvette from a .blend: one empty draws all its parts, which carry the game's part IDs
+    for o in list(coll.all_objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    bpy.data.collections.remove(coll)
+    coll = bpy.data.collections.new("My Corvette")
+    coll[live.BACKDROP] = "C:/corvette.blend"
+    scene.collection.children.link(coll)
+    for n, (at, size) in enumerate((((0, 0, 3), (4, 12, 2)), ((0, 7, 4), (2, 3, 2)), ((2, -7, 3), (1, 2, 1)), ((-2, -7, 3), (1, 2, 1)))):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=at)
+        o = bpy.context.active_object
+        o.scale, o.name, o["ObjectID"] = size, "part %d" % n, "^" + ("B_STR_A", "B_COK_D", "B_TRU_F", "B_TRU_F")[n]
+        for c in list(o.users_collection):
+            c.objects.unlink(o)
+        coll.objects.link(o)
+    live._make_backdrop(bpy.context, coll, "My Corvette", {})
+    handle = live.backdrop_empty(coll)
+    S = live.FilmShip(bpy.context, coll, 24)
+    ok("a corvette .blend: its nose is found from the cockpit's and thrusters' part IDs", S.sure and S.nose.y > 0.99, S.nose)
+    gear = []
+    parts = {o.name: o.matrix_world.copy() for o in bpy.data.objects if "ObjectID" in o}
+    home_ship = handle.matrix_world.copy()
+    info = make("he runs to the corvette, gets in and it takes off")
+    F = walk_through(info)
+    ok("…it flies by its handle", (F[-1]["ship"].translation - home_ship.translation).length > 60)
+    ok("…and not one of its parts is moved or animated", all(same(bpy.data.objects[n].matrix_world, m) and bpy.data.objects[n].animation_data is None for n, m in parts.items()) and len(parts) == 4)
+
+    # a failure halfway leaves nothing behind
+    real = live.film_camera
+
+    def broken(*a, **k):
+        raise ValueError("test")
+    live.film_camera = broken
+    bpy.ops.harmonious.film_clear()
+    was = arm.matrix_world.copy()
+    try:
+        bpy.ops.harmonious.film_make()
+    except RuntimeError:
+        pass
+    live.film_camera = real
+    ok("a failure halfway puts the scene back", live.FILM not in scene and same(arm.matrix_world, was) and not any(a.get(live.FILM_TAG) for a in bpy.data.actions))
+
     # panels draw
     class Fake:
         def __getattr__(self, n):
