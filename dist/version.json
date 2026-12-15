@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.10.0300",
-  "date": "2026-12-10",
-  "size": 15646208,
-  "sha256": "24135d6e9be16a959e092a61982116cd4c5e3afa2199b7c7f92d4ba3905dff55",
-  "notes": "Fighters built at the fabricator or in DryDock no longer show a tail fin they don't have (thanks Zapper)\nAnyone stuck on an older version that said it was up to date can now update from inside DryDock",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.10.0300/HarmoniousSaveEditor.exe",
+  "version": "2026.12.15.2010",
+  "date": "2026-12-15",
+  "size": 15647232,
+  "sha256": "ef99bbfca2bc01e5d66d06ad7837c7d03a32f3966f1a79e61e2ec1c322960c9a",
+  "notes": "Blender's starship and multi-tool lists fill in even when the save has no traveller look stored (thanks Starborn Phenix)\nDiscord links use the permanent invite",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.15.2010/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
