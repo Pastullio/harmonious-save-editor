@@ -600,7 +600,17 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .sw-dup { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 500; color: #fff; background: #e08a3c; white-space: nowrap; }
 .sw-dup.first { color: var(--text); background: transparent; border: 1px solid color-mix(in srgb, #e08a3c 70%, transparent); }
 .sw-fixes { display: inline-flex; gap: 6px; flex: none; }
-.sw-onlydup { font-size: 13px; }
+.sw-onlydup, .sw-onlysnd { font-size: 13px; }
+.sw-sound { margin-top: 10px; display: grid; gap: 6px; }
+.sw-sound p { margin: 0; }
+.sw-sndhead { display: flex; align-items: center; gap: 8px; } .sw-sndhead .btn { margin-left: auto; }
+.sw-sndrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--well); }
+.sw-sndchip { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 12.5px; }
+.sw-sound .small { font-size: 12px; }
+.sw-snd { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; color: #fff; background: var(--sec, #38c4e2); }
+.sw-snd.used { color: var(--text); background: transparent; border: 1px solid color-mix(in srgb, var(--sec, #38c4e2) 70%, transparent); }
+.sw-sndrow > .sw-snd { margin-left: 0; margin-right: 4px; }
+.sw-snd svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sw-json summary, .sw-parts > summary { cursor: pointer; font-size: 11px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
 .sw-parts[open] > summary { margin-bottom: 12px; }
 .sw-count { letter-spacing: 0; text-transform: none; font-size: 12px; margin-left: 6px; }
@@ -9276,6 +9286,42 @@ async function corvetteSample(btn) {
   } catch (err) { toast('Couldn\'t collect the files: ' + err.message, true); }
   btn.disabled = false;
 }
+// Which parts make sounds (owner 2026-12-17: "show which parts make sounds in-game … in the SHIPWRIGHT Build Check
+// window"; desktop/corvettesounds.go reads them from the game's files): "always" hums or plays all the time,
+// "used" plays when it moves, opens or is used; some = only some of the shapes the game picks for the part.
+const PART_SOUNDS = {}; // part ID (capitals, no ^) -> {kind, sounds, some}, or null for none
+const soundKey = (id) => String(id || '').replace(/^\^/, '').toUpperCase();
+function partSoundOf(id) { return PART_SOUNDS[soundKey(id)] || null; }
+async function loadPartSounds(ids) {
+  const need = [...new Set(ids.map(soundKey))].filter((k) => k && !(k in PART_SOUNDS));
+  for (let i = 0; i < need.length; i += 300) {
+    const part = need.slice(i, i + 300);
+    const r = await api('/api/model/corvette/sounds?ids=' + encodeURIComponent(part.join(',')));
+    if (!r.ok) throw new Error((await r.text()).trim() || 'the game files couldn\'t be read');
+    const d = await r.json(); for (const k of part) PART_SOUNDS[k] = (d.parts || {})[k] || null;
+  }
+}
+function soundTip(s) {
+  return (s.kind === 'always' ? 'Plays a sound all the time' : 'Makes a sound when it moves, opens or is used') + (s.some ? ', on some of the shapes the game picks for it' : '') + (s.sounds && s.sounds.length ? ' (' + s.sounds.join(', ') + ')' : '') + '.';
+}
+function soundMark(s) { return `<span class="sw-snd ${s.kind}" title="${esc(soundTip(s))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/>${s.kind === 'always' ? '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>' : ''}</svg>${s.kind === 'always' ? 'Sound' : 'When used'}</span>`; }
+async function fillSoundCheck(box, objs, done) {
+  try { await loadPartSounds(objs.map((o) => str(g(o, 'ObjectID')))); }
+  catch (e) { box.innerHTML = `<p class="dim">DryDock couldn't read which parts make sounds: ${esc(e.message)}. It needs the game installed on this PC.</p>`; return; }
+  if (!box.isConnected) return;
+  const groups = { always: new Map(), used: new Map() };
+  for (const o of objs) { const id = str(g(o, 'ObjectID')), s = partSoundOf(id); if (!s) continue; const m = groups[s.kind] || groups.used, k = soundKey(id); m.set(k, { id, s, n: ((m.get(k) || {}).n || 0) + 1 }); }
+  const chips = (m) => [...m.values()].sort((a, b) => b.n - a.n).map(({ id, s, n }) => { const info = dbItem(id); return `<span class="sw-sndchip" title="${esc(soundTip(s))}">${esc(info ? info.name : id.replace(/^\^/, ''))}${n > 1 ? ` <span class="dim">×${n}</span>` : ''}${s.some ? '<span class="dim">*</span>' : ''}</span>`; }).join('');
+  const total = (m) => [...m.values()].reduce((t, x) => t + x.n, 0), na = total(groups.always), nu = total(groups.used);
+  const some = [...groups.always.values(), ...groups.used.values()].some((x) => x.s.some);
+  box.innerHTML = !na && !nu ? '<p class="dim">No part of this build makes a sound of its own.</p>'
+    : `<div class="sw-sndhead"><b>Parts that make sounds</b>${hint('Read from your game files: the sounds a part plays itself. Engines, thrusters and the ship\'s hum come from the game, not from parts, so they aren\'t listed. The save can\'t switch a part\'s sound off; moving it away or swapping it for a quiet part can.')}<button class="btn small" type="button" data-a="showsnd">Show them</button></div>
+      ${na ? `<div class="sw-sndrow"><span class="sw-snd always">All the time · ${na.toLocaleString()}</span>${chips(groups.always)}</div>` : ''}
+      ${nu ? `<div class="sw-sndrow"><span class="sw-snd used">When used · ${nu.toLocaleString()}</span>${chips(groups.used)}</div>` : ''}
+      ${some ? '<p class="dim small">* Only some of the shapes the game picks for this part make the sound.</p>' : ''}`;
+  box.insertAdjacentHTML('beforeend', '<p class="dim small">A sound missing or wrong? <button class="link" type="button" data-a="corvsample">Save corvette files for the developer</button></p>');
+  done();
+}
 async function shipSample(btn) {
   btn.disabled = true; toast('Collecting the ship files…');
   try {
@@ -10894,8 +10940,9 @@ PAGES.shipwright = (el) => {
         ${APP ? '<button class="btn small" type="button" data-a="blend" title="Reads a Blender file through your Blender (with Charon Forge when it is installed) and puts its build on a corvette">Load from a .blend…</button>' : ''}
         <button class="btn small" type="button" data-a="saveas"${base ? '' : ' disabled'}>Save as…</button>
       </div></div>
-    <div class="panel sw-health"><h3>Build check</h3><ul>${H.out.map(([k, t, fix]) => `<li class="${k}"><span class="sw-ic"></span><span>${esc(t)}</span>${fix === 'dedupe' ? '<span class="sw-fixes"><button class="btn small" type="button" data-a="showdup">Show them</button><button class="btn small" type="button" data-a="dedupe">Remove them</button></span>' : fix ? `<button class="btn small" type="button" data-a="${fix}">Tune up</button>` : ''}</li>`).join('')}</ul>${APP ? '<p class="dim sw-sound">Which parts make sounds in the game? DryDock can\'t tell yet. <button class="link" type="button" data-a="corvsample">Save corvette files for the developer</button></p>' : ''}</div></div></div>
+    <div class="panel sw-health"><h3>Build check</h3><ul>${H.out.map(([k, t, fix]) => `<li class="${k}"><span class="sw-ic"></span><span>${esc(t)}</span>${fix === 'dedupe' ? '<span class="sw-fixes"><button class="btn small" type="button" data-a="showdup">Show them</button><button class="btn small" type="button" data-a="dedupe">Remove them</button></span>' : fix ? `<button class="btn small" type="button" data-a="${fix}">Tune up</button>` : ''}</li>`).join('')}</ul>${APP && base ? '<div class="sw-sound" data-keep><p class="dim">Looking for parts that make sounds…</p></div>' : ''}</div></div></div>
     ${base ? `<details class="panel sw-parts"${foldAttr('sw-parts')}><summary>Parts <span class="dim sw-count">${plural(H.objs.length, 'part')}</span></summary><div class="sw-parts-head"><input class="input" id="swQ" type="search" placeholder="Search parts" value="${esc(W.q)}">
+      <label class="check sw-onlysnd" title="Lists only the parts that play a sound in the game"${W.onlySnd ? '' : ' hidden'}><input type="checkbox" id="swOnlySnd"${W.onlySnd ? ' checked' : ''}> Only parts with sounds <span class="dim"></span></label>
       ${dupN ? `<label class="check sw-onlydup" title="Lists only the parts that sit exactly on top of an identical part, and the parts they sit on"><input type="checkbox" id="swOnlyDup"${W.onlyDup ? ' checked' : ''}> Only duplicates <span class="dim">${dupN.toLocaleString()}</span></label>` : ''}
       <span class="sw-move"><button class="btn small" type="button" data-m="top" title="Move to the top">Top</button><button class="btn small" type="button" data-m="up" title="Move up">Up</button><button class="btn small" type="button" data-m="down" title="Move down">Down</button><button class="btn small" type="button" data-m="bottom" title="Move to the bottom">Bottom</button><button class="btn small" type="button" data-m="copy1" title="Copy the selected parts">Copy</button><button class="btn small danger" type="button" data-m="del">Delete</button></span></div>
       <p class="dim sw-hint">Click a part to select it; Ctrl-click and Shift-click select several. The game reads parts from the top down: the first cockpit is the camera, the second the boarding cockpit, and the first landing bay is where you beam up.</p>
@@ -10918,12 +10965,13 @@ PAGES.shipwright = (el) => {
     if (W.auto) objs = tunedOrder(objs);
     commit(objs, `Build replaced: ${plural(objs.length, 'part')}${W.auto ? ', tuned up' : ''}. Press Save to game to keep it.`);
   };
-  main.querySelectorAll('[data-a]').forEach((b) => b.onclick = async () => {
+  const actOn = (b) => b.onclick = async () => {
     const a = b.dataset.a;
     try {
       if (a === 'tune') { const objs = g(base, 'Objects'), next = tunedOrder(objs), moved = next.filter((o, k) => o !== objs[k]).length; if (!moved) { toast('Already in the right order'); return; } commit(next, `Tuned up: ${plural(moved, 'part')} moved`); }
       // Show them (owner 2026-11-22): open Parts, list only the duplicates and the parts under them, with the extra copies selected
       if (a === 'corvsample') { corvetteSample(b); return; }
+      if (a === 'showsnd') { const d = $m('details.sw-parts'); W.onlySnd = true; W.onlyDup = false; W.q = ''; W.sel = new Set(g(base, 'Objects').map((o, k) => partSoundOf(str(g(o, 'ObjectID'))) ? k : -1).filter((k) => k >= 0)); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlySnd'); if (c) { c.checked = true; c.closest('label').hidden = false; } const c2 = $m('#swOnlyDup'); if (c2) c2.checked = false; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       if (a === 'showdup') { const d = $m('details.sw-parts'); W.onlyDup = true; W.q = ''; W.sel = new Set(duplicateMap(g(base, 'Objects')).keys()); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlyDup'); if (c) c.checked = true; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       if (a === 'dedupe') { const d = new Set(duplicateParts(g(base, 'Objects'))); commit(g(base, 'Objects').filter((o) => !d.has(o)), `${plural(d.size, 'duplicate')} removed`); }
       if (a === 'blend') { await loadCorvetteBlend(i); return; }
@@ -10944,7 +10992,8 @@ PAGES.shipwright = (el) => {
       }
       if (a === 'apply') { await replaceBuild(await buildFromInput($m('#swJson').value), 'from the JSON box'); }
     } catch (e) { toast(e.message, true); }
-  });
+  };
+  main.querySelectorAll('[data-a]').forEach(actOn);
   $m('#swAuto').onchange = (e) => { W.auto = e.target.checked; };
   $m('#swFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await replaceBuild(await buildFromInput(await f.arrayBuffer(), f.name), 'from ' + f.name); } catch (err) { toast(err.message, true); } };
   if (!base) return;
@@ -10962,13 +11011,17 @@ PAGES.shipwright = (el) => {
       if (q && !(nm + ' ' + id + ' ' + grp).toLowerCase().includes(q)) return '';
       const isDup = dupOf.has(k), n = under.get(k) || 0;
       if (W.onlyDup && !isDup && !n) return '';
+      const snd = partSoundOf(id);
+      if (W.onlySnd && !snd) return '';
       const mark = isDup ? `<span class="sw-dup" title="Same part, same place and same turn as part ${dupOf.get(k)}${stamp(o) === stamp(objs[dupOf.get(k)]) ? ', placed at the same moment too (same timestamp)' : ', placed at a different time'}. Remove them takes this one out.">Copy of ${dupOf.get(k)}</span>`
         : n ? `<span class="sw-dup first" title="${plural(n, 'identical part')} ${n === 1 ? 'sits' : 'sit'} exactly on top of this one. This one is kept.">${plural(n, 'copy', 'copies')} on top</span>` : '';
-      return `<div class="sw-row g-${grp}${W.sel.has(k) ? ' sel' : ''}${isDup ? ' dup' : n ? ' dup-first' : ''}" data-k="${k}"><span class="mono n">${k}</span><span class="nm">${esc(nm)}${mark}</span><span class="mono id">${esc(id.replace(/^\^/, ''))}</span><span class="grp">${esc(GROUP_NAME[grp])}</span><span class="mono sc">${partScale(o).toFixed(3)}</span></div>`;
+      return `<div class="sw-row g-${grp}${W.sel.has(k) ? ' sel' : ''}${isDup ? ' dup' : n ? ' dup-first' : ''}" data-k="${k}"><span class="mono n">${k}</span><span class="nm">${esc(nm)}${mark}${snd ? soundMark(snd) : ''}</span><span class="mono id">${esc(id.replace(/^\^/, ''))}</span><span class="grp">${esc(GROUP_NAME[grp])}</span><span class="mono sc">${partScale(o).toFixed(3)}</span></div>`;
     }).join('');
   };
   draw(); drawParts = draw;
   { const c = $m('#swOnlyDup'); if (c) c.onchange = () => { W.onlyDup = c.checked; draw(); }; }
+  { const c = $m('#swOnlySnd'); if (c) c.onchange = () => { W.onlySnd = c.checked; draw(); }; }
+  { const box = $m('.sw-sound'); if (box) fillSoundCheck(box, objs, () => { if (!main.isConnected) return; box.querySelectorAll('[data-a]').forEach(actOn); const c = $m('#swOnlySnd'), n = objs.filter((o) => partSoundOf(str(g(o, 'ObjectID')))).length; if (c) { c.closest('label').hidden = !n; c.closest('label').querySelector('.dim').textContent = n.toLocaleString(); if (!n) W.onlySnd = false; } draw(); }); }
   let anchor = null;
   rows.onclick = (e) => {
     const r = e.target.closest('.sw-row'); if (!r) return; const k = +r.dataset.k;

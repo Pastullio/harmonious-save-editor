@@ -1,0 +1,45 @@
+const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const path = require('path'); const fs = require('fs'); const { spawn } = require('child_process');
+// Build check's "Parts that make sounds" (owner 2026-12-17) through the app, on a save with corvettes and an archive
+// holding those parts' files (the owner's "Corvette files for the developer" zip packed with test/make_test_paks.py;
+// never committed). Usage: node test/e2e/test_corvette_sounds.js <folder with save.hg + mf_save.hg> <PCBANKS> <scratch>
+const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails.push(n); };
+(async () => {
+  const S2 = path.resolve(SP), cfg = path.join(S2, 'sdcfg'), root = path.join(S2, 'sdroot'), home = path.join(S2, 'sdhome');
+  for (const d of [cfg, root, home]) fs.rmSync(d, { recursive: true, force: true });
+  fs.mkdirSync(path.join(root, 'st_1'), { recursive: true }); fs.mkdirSync(path.join(home, 'Documents'), { recursive: true });
+  for (const f of fs.readdirSync(FX).filter((x) => x.endsWith('.hg'))) fs.copyFileSync(path.join(FX, f), path.join(root, 'st_1', f));
+  const proc = spawn(path.join(__dirname, '../../dist/hse-linux'), ['-no-window', '-root', root, '-port', '48079'], { env: { ...process.env, HOME: home, XDG_CONFIG_HOME: cfg, HSE_BLENDER: '/nonexistent', HSE_GAME: path.resolve(BANKS) } });
+  const url = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  try {
+    await p.goto(url); await p.evaluate(() => localStorage.setItem('hse-find-asked', '1'));
+    await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)');
+    await p.evaluate(() => go('shipwright'));
+    // the corvette with the most sound parts
+    const slots = await p.evaluate(() => [...document.querySelectorAll('.sw-corv')].map((x) => +x.dataset.i));
+    let best = null;
+    for (const i of slots) {
+      await p.evaluate((i) => { S.wright.slot = i; render(); }, i);
+      await p.waitForSelector('.sw-sound .sw-sndhead, .sw-sound p', { timeout: 20000 });
+      await p.waitForFunction(() => !/Looking for/.test(document.querySelector('.sw-sound').textContent), null, { timeout: 20000 });
+      const n = await p.evaluate(() => document.querySelectorAll('.sw-sndchip').length);
+      if (!best || n > best.n) best = { i, n };
+    }
+    await p.evaluate((i) => { S.wright.slot = i; render(); }, best.i);
+    await p.waitForFunction(() => document.querySelectorAll('.sw-sndchip').length > 0, null, { timeout: 20000 });
+    const txt = await p.evaluate(() => document.querySelector('.sw-sound').innerText);
+    console.log('     ' + txt.replace(/\n+/g, ' / '));
+    ok('Build check lists parts that make sounds', best.n > 0 && /All the time/.test(txt));
+    await p.locator('.sw-health').screenshot({ path: path.join(SP, 'sw-sounds.png') });
+    await p.click('[data-a="showsnd"]'); await p.waitForTimeout(400);
+    const rows = await p.evaluate(() => ({ shown: document.querySelectorAll('#swRows .sw-row').length, marked: document.querySelectorAll('#swRows .sw-row .sw-snd').length, sel: document.querySelectorAll('#swRows .sw-row.sel').length, only: document.querySelector('#swOnlySnd').checked }));
+    console.log('     ' + JSON.stringify(rows));
+    ok('Show them lists only the sound parts, marked and selected', rows.only && rows.shown > 0 && rows.shown === rows.marked && rows.sel === rows.shown);
+    await p.click('#swOnlySnd'); await p.waitForTimeout(200);
+    ok('unticking shows the whole build again', await p.evaluate(() => document.querySelectorAll('#swRows .sw-row').length) > rows.shown);
+    await p.locator('details.sw-parts').screenshot({ path: path.join(SP, 'sw-sounds-parts.png') });
+    ok('no page errors', !errs.length); if (errs.length) console.log(errs);
+  } finally { await b.close(); proc.kill(); }
+  console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS'); process.exit(fails.length ? 1 : 0);
+})();
