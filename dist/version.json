@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.15.2016",
-  "date": "2026-12-15",
-  "size": 15647232,
-  "sha256": "36616c9ac6a7f18c70a1c0675fcc4ab64d88db591029076490112c2a98958972",
-  "notes": "Discord button on the save list, for questions or problems",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.15.2016/HarmoniousSaveEditor.exe",
+  "version": "2026.12.17.1738",
+  "date": "2026-12-17",
+  "size": 15719936,
+  "sha256": "45372568e3bd84b3dacccf0e6551ca983105fdca770b791055971f0d04e28d9f",
+  "notes": "Shipwright's Build check lists the parts that make sounds, read from your game files: what hums all the time and what sounds when it moves or opens, loudest first\nLoud parts (the space station's Condensed Stellar Ice, cube and gyroscope carry 10,000 m, all over the ship) get a red tag; Show them lists just those parts\nQuiet them in the game: a quiet parts mod made from your own game files turns a part's sound off or keeps it close by (only on your PC, from the next game start)\nShare your quiet settings with your crew as a code; they paste it in and their DryDock makes the same mod",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.17.1738/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
