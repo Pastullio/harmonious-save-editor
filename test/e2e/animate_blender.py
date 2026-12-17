@@ -4,7 +4,7 @@
 # Usage: <python with bpy> test/e2e/animate_blender.py [folder: renders a picture sheet] [--video "words"]
 import json, math, os, sys
 import bpy
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Quaternion
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "desktop", "addon"))
 import harmonious_live_link as live
@@ -501,6 +501,99 @@ if "--video" not in sys.argv:
     F = walk_through(info)
     ok("…it flies by its handle", (F[-1]["ship"].translation - home_ship.translation).length > 60)
     ok("…and not one of its parts is moved or animated", all(same(bpy.data.objects[n].matrix_world, m) and bpy.data.objects[n].animation_data is None for n, m in parts.items()) and len(parts) == 4)
+
+    # ---- the game's own moves (owner 2026-12-17), as DryDock sends them: made-up clips on the stand-in's own joints
+    import http.server, json, threading, urllib.parse
+    for k, v in live.FILM_MOVES.items():
+        st = live.film_read("he " + v[0])["steps"]
+        got = st and (st[0].get("move") or live.FILM_POSE_MOVES.get(st[0].get("pose")))
+        ok("the menu's words are read back: %s" % v[0], got == k, st)
+    for t, do in (("he uses a jetpack", "jetpack"), ("he sprints to the ship", "run"), ("he sits down, then gets up", "wait"), ("the ship takes off", "takeoff"), ("he gets in", "board")):
+        st = live.film_read(t)["steps"]
+        ok("“%s” is read" % t, st and st[-1]["do"] == do, st)
+    rest = {b.name: (b.parent.matrix_local.inverted() @ b.matrix_local if b.parent else b.matrix_local.copy()) for b in arm.data.bones}
+    side = live.body_frame(arm)
+    across = (arm.matrix_world.to_3x3().inverted() @ side[2].cross(side[0])).normalized()
+
+    def clip(name):
+        """Frames for the stand-in: a walk that swings the legs, a turn that counts the ground back, or a raised arm."""
+        n, js = 61, {}
+        turning = {"turn_on_spot/0h_turn_on_spot_left": -60, "turn_on_spot/0h_turn_on_spot_right": 60, "turn_on_spot/0h_turn_on_spot_left_120": -120, "turn_on_spot/0h_turn_on_spot_right_120": 120}.get(name, 0)
+        for b, M in rest.items():
+            rs, ts = [], []
+            for i in range(n):
+                t, q, p = i / (n - 1), M.to_quaternion(), M.to_translation()
+                swing = 0.0
+                if "locomotion" in name and b in ("l_leg_Hip", "r_leg_Hip"):
+                    swing = 0.5 * math.cos(2 * math.pi * t) * (1 if b[0] == "l" else -1)
+                elif "locomotion" in name and b in ("l_leg_Knee", "r_leg_Knee"):      # the foot that comes forward is lifted
+                    swing = 0.9 * max(0.0, math.sin(2 * math.pi * t) * (1 if b[0] == "l" else -1) * KNEE)
+                elif "emotes" in name and b == "r_arm_Shoulder":
+                    swing = 1.2 * math.sin(math.pi * t)
+                if swing:
+                    ax = (arm.data.bones[b].matrix_local.to_3x3().inverted() @ across).normalized()
+                    q = q @ Quaternion(ax, swing)
+                if b == "head_Top" and "locomotion" in name:
+                    p = p + Vector((0.0, 0.0, 0.1))
+                if b == "ROOT" and "sit" in name:
+                    up_ = arm.matrix_world.to_3x3() @ (arm.data.bones[b].parent.matrix_local.to_3x3() if arm.data.bones[b].parent else Matrix.Identity(3))
+                    p = p - up_.inverted() @ Vector((0, 0, 0.5 * min(1.0, t * 2) if "into" in name else 0.5))
+                rs.append([q.x, q.y, q.z, q.w])
+                ts.append(list(p))
+            js[b] = {"r": rs, "t": ts}
+        js["Trajectory"] = {"r": [[0, 0, 0, 1]], "t": [[0, 0, 0]]}
+        if turning:
+            js["Trajectory"]["r"] = [[0, math.sin(math.radians(turning * i / (n - 1)) / 2), 0, math.cos(math.radians(turning * i / (n - 1)) / 2)] for i in range(n)]
+        return {"fps": 60, "frames": n, "joints": js}
+    KNEE = 1
+    asked = []
+    ready = {n: clip(n) for n in set(live.FILM_CLIPS.values()) | {x for v in live.FILM_MOVES.values() for x in v[2:4] if x}}
+
+    class Drydock(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            u = urllib.parse.urlparse(self.path)
+            names = urllib.parse.parse_qs(u.query).get("names", [""])[0].split(",")
+            asked.append((u.path, self.headers.get("X-Live-Token"), names))
+            body_ = json.dumps({"clips": {n: ready[n] for n in names if n in ready}, "missing": []}).encode()
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(body_)
+
+        def log_message(self, *a):
+            pass
+    server = http.server.HTTPServer(("127.0.0.1", 0), Drydock)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = live.editor_address
+    info = make("he walks 4 meters then laughs")
+    ok("without DryDock: made-up moves, a move that's only the game's is left out, and both are said", info and not info.get("game") and len(info["steps"]) == 1 and any("DryDock isn't open" in n for n in info["notes"]) and any("left out" in n for n in info["notes"]), info and info["notes"])
+    live.editor_address = lambda: ("http://127.0.0.1:%d/api/live/build" % server.server_port, "tok")
+    info = make("he walks 9 meters, turns around, waves, then sits down, gets up and runs 6 meters")
+    ok("with it: asked once, with the token, and every step is there", len(asked) == 1 and asked[0][0] == "/api/live/anims" and asked[0][1] == "tok" and len(info["steps"]) == 6 and info.get("game") and not info["notes"], (len(asked), info["notes"], [s["say"] for s in info["steps"]]))
+    F = walk_through(info)
+    w_, t_, wave, sit, up_, run = info["steps"]
+    q = F[w_["b"] - 12]
+    scene.frame_set(q["f"])
+    ok("the head's own shift is written", (arm.pose.bones["head_Top"].location - Vector((0, 0, 0))).length > 0.05, arm.pose.bones["head_Top"].location[:])
+    ok("no joint range holds the game's move back", all(c.mute for pb in arm.pose.bones for c in pb.constraints if c.name == live.NATURAL))
+    moved = [(b["pos"] - a["pos"]).xy.length * 24 for a, b in zip(F[w_["a"] + 20:w_["b"] - 30], F[w_["a"] + 21:w_["b"] - 29])]
+    slid = [(b[n] - a[n]).xy.length for a, b in zip(F[w_["a"] + 20:w_["b"] - 30], F[w_["a"] + 21:w_["b"] - 29]) for n in ("l_leg_Ball", "r_leg_Ball") if a[n].z < 0.05 and b[n].z < 0.05]
+    ok("he goes as fast as the feet of the game's walk do", moved and min(moved) > 0.5 and (not slid or sorted(slid)[len(slid) // 2] < 0.05), (moved[:3], sorted(slid)[::4]))
+    ok("he ends the turn facing the other way", F[t_["b"] - 1]["fwd"].dot(F[w_["a"] + 2]["fwd"]) < -0.99, F[t_["b"] - 1]["fwd"])
+    ok("sitting is lower, getting up is not", F[sit["b"] - 5]["ROOT"].z < F[0]["ROOT"].z - 0.05 and F[up_["b"] - 1]["ROOT"].z > F[0]["ROOT"].z - 0.1, (F[sit["b"] - 5]["ROOT"].z, F[up_["b"] - 1]["ROOT"].z))
+    make("he laughs")
+    ok("what was fetched is kept: only the new one is asked for", len(asked) == 2 and asked[1][2] == ["emotes/0h_emote_laugh"], asked[-1])
+    for t in ("he sneaks 3 meters, jumps, uses his jetpack and faints", "he runs to the corvette, gets in and it takes off", "he drops from the sky in a superhero landing then dances for 2 seconds",
+              "he walks 3 meters, turns to the camera and fires twice"):
+        ok("works: " + t, make(t) is not None)
+    bpy.ops.harmonious.film_clear()
+    ok("Clear: the joint ranges are back and no joint is left shifted", any(not c.mute for pb in arm.pose.bones for c in pb.constraints if c.name == live.NATURAL) and all(pb.location.length < 1e-6 for pb in arm.pose.bones if pb.name != "ROOT"))
+    scene.harmonious_film_text = ""
+    bpy.ops.harmonious.film_add(text="waves")
+    bpy.ops.harmonious.film_add(text="laughs")
+    ok("the menu adds to the words", scene.harmonious_film_text == "He waves, then laughs", scene.harmonious_film_text)
+    live.editor_address = address
+    live._GAME_CLIPS.clear()
+    server.shutdown()
 
     # a failure halfway leaves nothing behind
     real = live.film_camera

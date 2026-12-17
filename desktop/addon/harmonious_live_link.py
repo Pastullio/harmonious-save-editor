@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 44, 2),
+    "version": (1, 45, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -5856,12 +5856,13 @@ FILM_VERBS = (
     ("land", "any", r"(?:come|comes|coming) in (?:to land|for a landing)|touch(?:es|ing)? down|land(?:s|ing)?\b"),
     ("hover", "any", r"hover(?:s|ing)?|float(?:s|ing)?"),
     ("run", "him", r"(?:run|runs|running|ran|sprint|sprints|sprinting|jog|jogs|jogging|dash|dashes|race|races|racing|rush|rushes)\b"),
+    ("jetpack", "him", r"(?:uses? |fires? (?:up )?|turns? on )?(?:(?:his|her|their|my|the|a) )?jet ?pack(?:s|ing)?(?: (?:up|off|away|forwards?|over))*"),
     ("walk", "him", r"(?:walk|walks|walking|stroll|strolls|strolling|approach|approaches|approaching|stride|strides|(?:go|goes|going)(?! from)|head|heads|heading|move|moves|moving|wander|wanders|" + _FILM_GAITS + r")\b"),
     ("jump", "him", r"(?:jump|jumps|jumping|leap|leaps|leaping|hop|hops|hopping)\b"),
     ("spin", "any", r"(?:spin|spins|spinning|twirl|twirls|rotate|rotates|rotating)\b|turn(?:s|ing)? (?:all the way )?(?:a?round and round|in a circle)"),
     ("face", "him", r"(?:turn|turns|turning|look|looks|looking|face|faces|facing|glance|glances)\b"),
     ("wave", "him", r"wav(?:e|es|ing)\b"),
-    ("wait", "any", r"(?:wait|waits|waiting|pause|pauses|stop|stops|rest|rests|stand|stands|standing|idle|idles)\b"),
+    ("wait", "any", r"(?:gets?|getting|stands?|standing) (?:back )?up\b|(?:wait|waits|waiting|pause|pauses|stop|stops|rest|rests|stand|stands|standing|idle|idles)\b"),
 )
 # other words for the ready-made poses (their own names are read too, and the names of saved poses)
 FILM_POSES = (
@@ -5883,7 +5884,43 @@ FILM_PLACES = {   # words, low ground, high ground, horizon, top of the sky, sun
     "TOXIC": ("Toxic", r"toxic|poison|acid|swamp", (0.10, 0.15, 0.05), (0.34, 0.40, 0.09), (0.56, 0.66, 0.24), (0.12, 0.24, 0.14), (0.92, 1.0, 0.62), 3.0, 1.0, (0.14, 0.12, 0.16), (0.48, 0.36, 0.50)),
     "MOON": ("Moon", r"moon|lunar|airless|dead planet|space|stars", (0.14, 0.14, 0.15), (0.34, 0.34, 0.36), (0.004, 0.005, 0.010), (0.001, 0.001, 0.003), (1.0, 0.98, 0.95), 4.5, 0.8, (0.20, 0.20, 0.21), (0.20, 0.42, 0.62)),
 }
+# The game's own moves (owner 2026-12-17: "can you not pull the games animations and use those?"): DryDock reads them from
+# the player's own install (/api/live/anims). key: (said in the panel, the words, files under the traveller's anims:
+# a way in or "", the move; how it goes on: "once", "loop", "low" loops on the ground, "down" stays down; the ready-made
+# pose to use without DryDock or "")
+FILM_MOVES = {
+    "dance": ("dances", r"danc(?:e|es|ing)", "emotes/0h_emote_dance01_into", "emotes/0h_emote_dance01_loop", "loop", ""),
+    "groove": ("grooves", r"(?:groov(?:e|es|ing)|boogies?|jigs?|shuffle dance)", "emotes/0h_emote_dance02_into", "emotes/0h_emote_dance02_loop", "loop", ""),
+    "laugh": ("laughs", r"laugh(?:s|ing)?|chuckl(?:e|es|ing)|giggl(?:e|es|ing)", "", "emotes/0h_emote_laugh", "once", ""),
+    "cheer": ("jumps for joy", r"jump(?:s|ing)? for joy|is overjoyed", "", "emotes/0h_emote_joy_thanks", "once", "ready:Arms raised"),
+    "amazed": ("has his mind blown", r"(?:has |gets )?(?:his |her |their |my )?mind (?:is )?blown|(?:is |looks )?(?:amazed|astonished|stunned)", "", "emotes/0h_emote_mind_blown", "once", ""),
+    "wonder": ("looks round in wonder", r"looks? (?:a?round|about)(?: in (?:wonder|awe))?|(?:is |stands )?in awe|marvels?", "", "emotes/0h_emote_wonder", "once", ""),
+    "distance": ("looks into the distance", r"looks? (?:out |off )?(?:in ?to|at|to|over) the (?:distance|horizon)|(?:scans?|searches|watches) the (?:horizon|distance|sky)|shields? (?:his|her|their|my) eyes", "emotes/0h_emote_look_distance_into", "emotes/0h_emote_look_distance_loop", "loop", ""),
+    "refuse": ("wags a finger", r"wag(?:s|ging)? (?:his |her |their |my |a )?finger|says? no|refus(?:e|es|ing)|shakes? (?:his|her|their|my) finger", "", "emotes/0h_emote_neg_fingerwag", "once", ""),
+    "beckon": ("calls someone over", r"beckon(?:s|ing)?|calls? (?:\w+ )?over|waves? (?:\w+ )?over", "", "emotes/0h_emote_overhere", "once", ""),
+    "help": ("asks for help", r"(?:asks?|begs?|calls?|pleads?) for help|pleads?", "", "emotes/0h_emote_help", "once", ""),
+    "honk": ("honks a horn", r"honk(?:s|ing)?(?: (?:a|his|her|their|the) horn)?", "", "emotes/0h_emote_honk_horn", "once", ""),
+    "despair": ("falls to their knees", r"(?:falls?|drops?|sinks?|collapses?) (?:down )?(?:to|on|onto) (?:his|her|their|my|both) knees|despairs?", "emotes/0h_emote_fall_knees_into", "emotes/0h_emote_fall_knees_loop", "low", "ready:Kneeling"),
+    "faint": ("falls over backwards", r"faints?|collaps(?:e|es|ing)|pass(?:es)? out|fall(?:s|ing)? (?:over|backwards?)(?: backwards?)?|drops? dead|plays? dead|dies|die", "", "death/0h_death_fall_back", "down", ""),
+    "talk": ("talks", r"talk(?:s|ing)?|speak(?:s|ing)?|chat(?:s|ting)?|explain(?:s|ing)?|says? something", "", "interaction/general/0h_inter_chatter_03", "loop", ""),
+    "proud": ("strikes a heroic pose", r"(?:strikes?|takes?|does|holds?) an? heroic pose|(?:stands?|poses?) (?:heroically|tall)|puffs? (?:out )?(?:his|her|their|my) chest(?: out)?", "emotes/0h_emote_heroic_into", "emotes/0h_emote_heroic_loop", "loop", "ready:Fists on hips"),
+    "thumbs": ("gives a thumbs up", "", "", "emotes/0h_emote_pos_thumbsup", "once", "ready:Thumbs up"),
+    "point": ("points", "", "", "emotes/0h_emote_point", "once", "ready:Pointing"),
+    "fold": ("folds their arms", "", "emotes/0h_emote_foldarms_into", "emotes/0h_emote_foldarms", "loop", "ready:Arms crossed"),
+    "hips": ("puts their hands on their hips", "", "emotes/0h_emote_handships_into", "emotes/0h_emote_handships_loop", "loop", "ready:Hands on hips"),
+    "sit": ("sits down", "", "emotes/0h_emote_sit_into", "emotes/0h_emote_sit", "low", "ready:Sitting on the ground"),
+}
+FILM_POSE_MOVES = {v[5]: k for k, v in FILM_MOVES.items() if not v[1]}      # words for these poses play the game's move
+FILM_CLIPS = {   # what the rest of Animate uses
+    "idle": "idles/0h_idle_breathe_01", "walk": "locomotion/0h_loco/0h_walk_fwd_02", "run": "locomotion/0h_loco/0h_run_fwd", "jog": "locomotion/0h_loco/0h_jog_fwd",
+    "wave": "emotes/0h_emote_greet_wave", "turn a": "turn_on_spot/0h_turn_on_spot_left", "turn b": "turn_on_spot/0h_turn_on_spot_right",
+    "turn a far": "turn_on_spot/0h_turn_on_spot_left_120", "turn b far": "turn_on_spot/0h_turn_on_spot_right_120",
+    "air": "airbourne/transitions/0h_any_to_airbourne", "fall": "falling/0h_fall_control", "land": "airbourne/transitions/0h_land_to_idle_soft",
+    "thrust": "jetpack/0h_jpack_ignition_fwd", "jet": "jetpack/0h_jpack_fwd",
+}
+FILM_REAL = (None, "cool", "proud")       # styles that use the game's own walk; a thief's creep or a limp is still made up
 FILM_EXAMPLES = (
+    "He walks in, stops, looks around, then dances for 6 seconds",
     "My character runs up to his ship, gets in and takes off",
     "The ship lands, he gets out, walks to the camera and waves",
     "He drops from the sky in a superhero landing, then stands with fists on hips",
@@ -5935,7 +5972,7 @@ def film_read(text, saved=(), ships=()):
     i = 1
     while i < len(src):
         best = None
-        options = [(d, w, r, None) for d, w, r in FILM_VERBS if d in FILM_FIRST] + [("pose", "him", r, k) for k, r in names] \
+        options = [("move", "him", v[1], k) for k, v in FILM_MOVES.items() if v[1]] + [(d, w, r, None) for d, w, r in FILM_VERBS if d in FILM_FIRST] + [("pose", "him", r, k) for k, r in names] \
             + [("pose", "him", r, k) for k, r in posed] + [(d, w, r, None) for d, w, r in FILM_VERBS if d not in FILM_FIRST]
         for rank, (do, who, rx, key) in enumerate(options):
             m = re.compile(r"\b(?:" + rx + r")(?![a-z])").search(src, i)
@@ -5944,7 +5981,7 @@ def film_read(text, saved=(), ships=()):
         if best is None:
             break
         _, m, do, who, key = best
-        found.append({"a": m.start(), "b": m.end(), "do": do, "who": who, "pose": key})
+        found.append({"a": m.start(), "b": m.end(), "do": do, "who": who, "pose": key if do != "move" else None, "move": key if do == "move" else None})
         i = max(m.end(), i + 1)
     # "runs up to his ship and stops" etc.: each find owns the words from the last separator before it to the next one's
     cuts = [(s.start(), s.end(), s.group(0).strip()) for s in sep.finditer(src)]
@@ -5972,6 +6009,8 @@ def film_read(text, saved=(), ships=()):
         st = {"do": f["do"], "say": re.sub(r"\s+", " ", sep.split(seg.strip(" ,.;"))[0] if f["do"] != "pose" else seg).strip(" ,.;:!?")}
         if f["pose"]:
             st["pose"] = f["pose"]
+        if f["move"]:
+            st["move"] = f["move"]
         ship_first = re.search(r"\b" + _SHIP_WORDS + r"\b", head)
         if f["pose"] == "ready:Hovering" and (ship_first or aboard):
             f["do"], f["who"], st["do"] = "hover", "ship", "hover"
@@ -6002,6 +6041,8 @@ def film_read(text, saved=(), ships=()):
             elif f["do"] == "face" and re.search(r"\b(left|right|up)\b", near):
                 st["to"] = re.search(r"\b(left|right|up)\b", near).group(1)
         st["who"] = who
+        if f["do"] == "run" and re.match(r"sprint|dash|rac|rush", src[f["a"]:f["b"]]):
+            st["sprint"] = 1
         if f["do"] in ("run", "walk"):
             if re.search(r"\b(?:start|starts|starting|begin|begins)\b", seg):
                 st["rest"] = 1         # from standing; else the film opens on them already moving
@@ -6010,6 +6051,8 @@ def film_read(text, saved=(), ships=()):
                 st["cross"] = m.group(1) or m.group(2)
         if f["do"] == "wait" and re.search(r"\b(?:stops?|pauses?)\b", src[f["a"]:f["b"]]):
             st["brief"] = 1
+        if f["do"] == "wait" and re.search(r"\bup\b", src[f["a"]:f["b"]]):
+            st["up"] = 1
         if f["do"] == "fire":
             n = _film_number(seg, r"times?|shots?|rounds?")
             st["shots"] = int(max(1, min(12, 2 if "twice" in seg else n or 1)))
@@ -6070,10 +6113,12 @@ def film_say(step):
         what = "turns " + (to if step.get("to") in ("left", "right", "back", "away") else "to " + (to or "the camera"))
     elif do == "pose":
         what = step["pose"].partition(":")[2]
+    elif do == "move":
+        what = FILM_MOVES[step["move"]][0]
     else:
         what = {"board": "gets in the ship", "exit": "gets out", "takeoff": "takes off", "flyby": "flies past", "circle": "flies a circle", "fly": "flies away",
                 "land": "lands", "hover": "hovers", "jump": "jumps", "spin": "spins round", "wave": "waves", "wait": "waits", "drop": "superhero landing",
-                "aim": "raises their multi-tool", "holster": "lowers their multi-tool", "fire": "fires" + (" %d times" % step.get("shots", 1) if step.get("shots", 1) > 1 else "")}[do]
+                "aim": "raises their multi-tool", "holster": "lowers their multi-tool", "jetpack": "jetpacks ahead", "fire": "fires" + (" %d times" % step.get("shots", 1) if step.get("shots", 1) > 1 else "")}[do]
     if do in ("fire", "aim") and to:
         what += " at " + to
     if step.get("style") and do in ("walk", "wait", "face", "fire", "aim"):
@@ -6093,16 +6138,134 @@ def _film_blend(a, b, t):
         return a
     if t >= 1:
         return b
-    none = mathutils.Quaternion()
-    q = {n: a[0].get(n, none).slerp(b[0].get(n, none), t) for n in a[0].keys() | b[0].keys()}
+    none, still = mathutils.Quaternion(), mathutils.Vector((0, 0, 0))
+    q = {}
+    for n in a[0].keys() | b[0].keys():
+        if n[-1] == "@":           # a joint's own shift ("head_Top@"), in the game's moves
+            q[n] = a[0].get(n, still).lerp(b[0].get(n, still), t)
+        elif n == "~":             # how much of it is the game's own move
+            q[n] = a[0].get(n, 0.0) * (1 - t) + b[0].get(n, 0.0) * t
+        else:
+            q[n] = a[0].get(n, none).slerp(b[0].get(n, none), t)
     return q, a[1].lerp(b[1], t)
+
+
+_GAME_CLIPS = {}       # the game's moves fetched so far, as DryDock sends them
+
+
+def game_clips(names):
+    """The game's own moves by file name, from DryDock (which reads them in the player's install). Returns what there is
+    and why something is missing ("" when nothing is)."""
+    need = [n for n in dict.fromkeys(names) if n not in _GAME_CLIPS]
+    why = ""
+    if need:
+        addr = editor_address()
+        if addr is None:
+            why = "DryDock isn't open, so these are made-up moves. Open it and press Animate again for the game's own"
+        else:
+            url, token = addr
+            try:
+                req = urllib.request.Request(url.replace("/api/live/build", "/api/live/anims") + "?" + urllib.parse.urlencode({"names": ",".join(need)}), headers={"X-Live-Token": token})
+                with urllib.request.urlopen(req, timeout=90) as res:
+                    got = json.loads(res.read().decode("utf-8"))
+                _GAME_CLIPS.update(got.get("clips") or {})
+                if any(n not in _GAME_CLIPS for n in need):
+                    why = "Some of the game's moves couldn't be read: made-up ones take their place"
+            except urllib.error.HTTPError as error:
+                why = "This DryDock can't send the game's own moves yet: made-up ones take their place" if error.code in (403, 404) and "game" not in error.read().decode("utf-8", "replace").lower() \
+                    else "DryDock couldn't find the game's files: made-up moves take their place"
+            except (urllib.error.URLError, OSError, ValueError) as error:
+                why = "Couldn't get the game's moves from DryDock (%s): made-up ones take their place" % error
+    return {n: _GAME_CLIPS[n] for n in names if n in _GAME_CLIPS}, why
+
+
+class GameClip:
+    """One of the game's own moves on this traveller: the same skeleton, so each joint's place and turn against its
+    parent is the model's own. body(t) is how he stands t seconds in, as the rest of Animate has bodies."""
+
+    def __init__(self, arm, data, rest, grip=None):
+        import mathutils
+        Q, V, M = mathutils.Quaternion, mathutils.Vector, mathutils.Matrix
+        self.n, self.fps = data["frames"], float(data["fps"])
+        self.length = (self.n - 1) / self.fps
+        self.frames = {}
+        self.fixed, self.moving, self.heading = {}, {}, [0.0]
+        js = data["joints"]
+        turn = lambda v: Q((v[3], v[0], v[1], v[2]))
+        base = js.get("Trajectory")
+        if base is not None:
+            self.heading = []
+            for v in base["r"]:          # counted on, not back to the start after half a turn
+                a, b = 2 * math.atan2(v[1], v[3]), self.heading[-1] if self.heading else 0.0
+                self.heading.append(b + (a - b + math.pi) % (2 * math.pi) - math.pi)
+        for name, j in js.items():
+            if name not in rest or name in ("Trajectory",):
+                continue
+            back = rest[name].inverted()
+            bq = back.to_quaternion()
+            qs = [bq @ turn(v) for v in j["r"]]
+            ts = [V(v) for v in j["t"]]
+            if name == "ROOT":
+                # the ground's track goes in with the body's: in the turning moves the body turns and the track turns
+                # back as far, so together he faces ahead while his heading (turned) goes round
+                g = [M.Translation(v) @ turn(r).to_matrix().to_4x4() for v, r in self._pairs(V, base)] if base is not None else [M.Identity(4)]
+                own = [M.Translation(t) @ turn(r).to_matrix().to_4x4() for t, r in self._pairs(V, j)]
+                whole = [back @ g[i % len(g)] @ own[i % len(own)] for i in range(max(len(g), len(own)))]
+                self.root = [m.to_translation() for m in whole]
+                qs = [m.to_quaternion() for m in whole]
+            else:
+                ls = [back @ t for t in ts]
+                if max(l.length for l in ls) > 0.02:      # the head slides forward as he leans; the rest only turn
+                    self._keep(name + "@", ls)
+            if any(abs(q.w) < 0.99999 for q in qs):
+                self._keep(name, qs)
+                if "_hand_03_" in name:      # the second finger, which Import my traveller gave its own joints
+                    other = name.replace("_hand_03_", "_hand_03b_")
+                    if other in rest:
+                        self._keep(other, qs)
+        self.grip = grip or {}
+
+    @staticmethod
+    def _pairs(V, j):
+        n = max(len(j["t"]), len(j["r"]))
+        return [(V(j["t"][i % len(j["t"])]), j["r"][i % len(j["r"])]) for i in range(n)]
+
+    def _keep(self, name, values):
+        if len(values) == 1:
+            self.fixed[name] = values[0]
+        else:
+            self.moving[name] = values
+
+    def frame(self, i):
+        i = max(0, min(self.n - 1, i))
+        if i not in self.frames:
+            q = dict(self.fixed)
+            q.update({n: v[min(i, len(v) - 1)] for n, v in self.moving.items()})
+            q.update(self.grip)
+            q["~"] = 1.0
+            self.frames[i] = (q, self.root[min(i, len(self.root) - 1)])
+        return self.frames[i]
+
+    def body(self, t, loop=False):
+        x = t * self.fps
+        x = x % (self.n - 1) if loop and self.n > 1 else max(0.0, min(self.n - 1.0, x))
+        i = int(x)
+        return self.frame(i) if x - i < 1e-4 else _film_blend(self.frame(i), self.frame(i + 1), x - i)
+
+    def turned(self, t):
+        """How far round he has turned by then, in radians."""
+        x = max(0.0, min(self.n - 1.0, t * self.fps))
+        i = int(x)
+        a, b = self.heading[min(i, len(self.heading) - 1)], self.heading[min(i + 1, len(self.heading) - 1)]
+        return -(a + (b - a) * (x - i))
 
 
 class FilmTraveller:
     """The traveller's part: a body (turns and ROOT's place), a spot, a heading and whether they show, per frame."""
 
-    def __init__(self, context, arm, fps, bodies=None):
+    def __init__(self, context, arm, fps, bodies=None, clips=None):
         self.context, self.arm, self.fps = context, arm, fps
+        self.clips, self.playing = clips or {}, (None, None, 0.0)
         self.home = arm.matrix_world.copy()
         self.floor = self.home.translation.z
         self.fwd, self.left, self.up = body_frame(arm)
@@ -6130,13 +6293,100 @@ class FilmTraveller:
         self.crisp, self.sway = set(), (None, 0)
         self.axes = {}
         self.tall = max(1.0, (at("head_Top").z - self.floor) if "head_Top" in b else 1.8)
-        self.style, self.shots = None, []
+        self.style, self.shots, self.sprint = None, [], False
         self.body = self.stand()
+
+    # ---- the game's own moves
+    def clip(self, role):
+        """One of the game's moves (a FILM_CLIPS name or a file), or None when there's only the made-up way."""
+        name = FILM_CLIPS.get(role, role)
+        if name not in self.clips:
+            return None
+        key = "clip " + name
+        if key not in self.cache:
+            b = self.arm.data.bones
+            if "rest" not in self.cache:
+                self.cache["rest"] = {x.name: (x.parent.matrix_local.inverted() @ x.matrix_local if x.parent else x.matrix_local.copy()) for x in b}
+                self.cache["grip"] = {n: q for n, q in self.ready("ready:Arms crossed")[0].items() if n.startswith("r_hand_")} if held_tools(self.arm) else {}
+            self.cache[key] = GameClip(self.arm, self.clips[name], self.cache["rest"], self.cache["grip"])
+        return self.cache[key]
+
+    @property
+    def real(self):
+        return self.style in FILM_REAL and "idle" in FILM_CLIPS and FILM_CLIPS["idle"] in self.clips
+
+    def feet(self, body):
+        """Where the ball and the toes of each foot are in a body, from the spot he stands on."""
+        import mathutils
+        rest, M0, (q, root) = self.cache["rest"], self.home.to_3x3(), body
+        joint = lambda n: rest[n] @ q[n].to_matrix().to_4x4() if n in q else rest[n]
+        hips = (joint("Trajectory") if "Trajectory" in rest else mathutils.Matrix.Identity(4)) @ rest["ROOT"] @ mathutils.Matrix.Translation(root)
+        if "ROOT" in q:
+            hips = hips @ q["ROOT"].to_matrix().to_4x4()
+        out = {}
+        for side in "lr":
+            M = hips
+            for n in ("Hip", "Knee", "Ankle", "Ball"):
+                M = M @ joint(side + "_leg_" + n)
+            toe = M @ rest[side + "_leg_Toe"] if side + "_leg_Toe" in rest else M
+            out[side] = (M0 @ M.to_translation(), M0 @ toe.to_translation())
+        return out
+
+    def ground_speed(self, clip):
+        """How fast the ground goes by under a walk or a run made on the spot, from the feet while they are on it."""
+        if not hasattr(clip, "speed"):
+            feet = {side: [] for side in "lr"}
+            for i in range(clip.n):
+                for side, (ball, _toe) in self.feet(clip.frame(i)).items():
+                    feet[side].append((ball.dot(self.fwd), ball.z))
+            low = min(z for path in feet.values() for _x, z in path)
+            v = sorted((a[0] - b[0]) * clip.fps for path in feet.values() for a, b in zip(path, path[1:]) if a[1] < low + 0.012 and b[1] < low + 0.012)
+            clip.speed = max(0.5, v[len(v) // 2]) if v else 2.0
+        return clip.speed
+
+    def play(self, move, secs=None, into=None):
+        """Does one of FILM_MOVES (or a wave) as the game does it. Ends in `into` or standing when it's over by itself."""
+        way, name, kind = ("", FILM_CLIPS["wave"], "once") if move == "wave" else FILM_MOVES[move][2:5]
+        main = self.clip(name)
+        start, fade = self.body, self.n(0.28)
+        i = 0
+
+        def show(body):
+            nonlocal i
+            i += 1
+            self.emit(_film_blend(start, body, _ease(i / fade)) if i < fade else body)
+        lead = self.clip(way) if way else None
+        if lead is not None:
+            for f in range(self.n(lead.length)):
+                show(lead.body((f + 1) / self.fps))
+        if kind in ("loop", "low"):
+            t = 0.0
+            for f in range(self.n(secs or (main.length * 2 if move in ("dance", "groove") else 2.4))):
+                t = (f + 1) / self.fps
+                show(main.body(t, True))
+            self.playing = (self.body, main, t)
+            return
+        times = max(1, int(round(secs / main.length))) if secs else 1
+        count = self.n(main.length * times)
+        end, out = into or self.stand(), self.n(0.35)
+        for f in range(count):
+            body = main.body((f + 1) / self.fps, f < count - 1 and times > 1)
+            if kind == "once" and count - f <= out:        # the end of it grows into what comes next
+                body = _film_blend(body, end, _ease((out - (count - f) + 1) / out))
+            show(body)
+        if kind == "once":
+            self.body = end
+
+    def up_again(self):
+        """Off the ground, after sitting or falling."""
+        self.through(self.crouched(0.9, 0.25), self.stand(), 1.15)
 
     def stand(self, other=False):
         """How they stand: the weight on one leg, the other knee loose, the arms hanging clear of the body and no two sides
         alike (owner 2026-12-15: "stiff", "his arms shouldn't be squeezed at his side"). other: the weight shifted over to
         the other leg, the feet where they were."""
+        if self.real:
+            return self.clip("idle").frame(0)
         style = self.style
         lean, elbow, arm, head, crouch, wide = (0.02, 0.34, 0.06, 0.0, 0.0, 0.05)
         if style:
@@ -6281,11 +6531,22 @@ class FilmTraveller:
 
     def pace(self, gait):
         """(metres per second, metres per two steps) of a gait for these legs: a foot on the ground doesn't slide."""
+        c = self.strides(gait)
+        if c is not None:
+            v = self.ground_speed(c)
+            return v, v * c.length
         T, on, far = self.gait(gait)[:3]
         v = far * self.size / (T * on)
         return v, v * T
 
+    def strides(self, gait):
+        """The game's clip for a gait, or None."""
+        return self.clip("jog" if gait == "run" and not self.sprint else gait) if self.real else None
+
     def stride(self, gait, phase):
+        c = self.strides(gait)
+        if c is not None:
+            return c.body((phase % 1.0) * c.length)
         n = self.SAMPLES
         x = (phase % 1.0) * n
         i = int(x) % n
@@ -6457,7 +6718,12 @@ class FilmTraveller:
     def emit(self, body=None):
         if body is not None:
             self.body = body
-        self.frames.append((self.alive(self.body, self.now), self.pos.copy(), self.yaw, self.show))
+        at = self.pos.copy()
+        if self.real and "rest" in self.cache and self.show and at.z - self.floor < 0.6:
+            # between two moves the toes can point into the ground: stand him on them
+            low = min(p.z for pair in self.feet(self.body).values() for p in pair)
+            at.z += max(0.0, self.floor - 0.06 - (at.z + low))
+        self.frames.append((self.alive(self.body, self.now), at, self.yaw, self.show))
 
     def sharp(self, count):
         """The next frames aren't softened: a shot's kick, a landing."""
@@ -6483,8 +6749,9 @@ class FilmTraveller:
         the head and chest are already turning to, and the lean into a start or a stop."""
         q, t = dict(body[0]), f / self.fps
         w = lambda secs, at=0.0: math.sin(2 * math.pi * (t / secs + at))
-        calm = 0.3 if self.shots and f - self.shots[-1] < self.fps else 1.0
-        breath = w(3.7)
+        ours = 1.0 - q.get("~", 0.0)        # the game's own moves already breathe
+        calm = (0.3 if self.shots and f - self.shots[-1] < self.fps else 1.0) * ours
+        breath, bow = w(3.7) * ours, self.bow * ours
         self.nudge(q, (
             ("spine_02", "side", -0.013 * breath), ("spine_Top", "side", -0.012 * breath), ("neck_01_01", "side", 0.018 * breath),
             ("spine_02", "fwd", 0.008 * calm * w(6.1, 0.2)),
@@ -6494,11 +6761,20 @@ class FilmTraveller:
             ("l_arm_Elbow", "side", 0.030 * calm * w(3.9, 0.15)), ("r_arm_Elbow", "side", 0.030 * calm * w(4.6, 0.55)),
             ("spine_02", "up", self.chest * 0.5), ("spine_Top", "up", self.chest * 0.5),
             ("neck_01_01", "up", (self.look - self.chest) * 0.5), ("neck_01_02", "up", (self.look - self.chest) * 0.5),
-            ("spine_01", "side", self.bow * 0.5), ("spine_02", "side", self.bow * 0.5), ("neck_01_01", "side", -self.bow * 0.6)))
+            ("spine_01", "side", bow * 0.5), ("spine_02", "side", bow * 0.5), ("neck_01_01", "side", -bow * 0.6)))
         return q, body[1]
 
     def hold(self, secs=None, until=None):
         body, count = self.body, self.n(secs) if until is None else max(0, until - self.now)
+        now, clip, t = self.playing
+        if self.real and body is self.stand():
+            now, clip, t = body, self.clip("idle"), 0.0
+        if clip is not None and body is now:       # standing (or dancing, or sitting) goes on
+            for i in range(count):
+                t += 1 / self.fps
+                self.emit(clip.body(t, True))
+            self.playing = (self.body, clip, t)
+            return
         a, b = self.stand(), None
         kept, gone = self.sway
         if body is a:
@@ -6529,7 +6805,10 @@ class FilmTraveller:
         names = set().union(*(f[0][0].keys() for f in self.frames))
         sub, bodies = 4, [dict(f[0][0]) for f in self.frames]
         dt = 1.0 / self.fps / sub
+        real = [b.get("~", 0.0) for b in bodies]
         for n in names:
+            if n == "~" or n[-1] == "@":
+                continue
             kind = next((s for s in self.SPRINGS if s[0] in n.lower() or s[0] in n), None)
             if kind is None or "leg_" in n:
                 continue
@@ -6553,7 +6832,7 @@ class FilmTraveller:
                         at = Q(step.normalized(), step.length) @ at
                         at.normalize()
                 was = goal
-                body[n] = at.copy()
+                body[n] = at.slerp(goal, real[i]) if real[i] else at.copy()     # the game's moves are already loose
         self.frames = [((b, f[0][1]), *f[1:]) for b, f in zip(bodies, self.frames)]
 
     def change(self, body, secs):
@@ -6590,6 +6869,29 @@ class FilmTraveller:
                 self.change(into, 0.35)
             return
         start, stand = self.body, self.stand()
+        if self.real and secs is None and self.clip("turn a") is not None and self.clip("turn b") is not None:
+            # the game's own steps round: whichever of the two goes this way, the longer one for a long way
+            x = abs(b - a) / (math.pi / 3)          # they turn a third or a sixth of the way round
+            parts = [(" far", 2.0), ("", 1.0)] if x > 2.5 else [(" far", 2.0)] if x > 1.55 else [("", 1.0)]
+            whole, look0, done = sum(p[1] for p in parts), self.look, 0.0
+            for k, (far, part) in enumerate(parts):
+                for role in ("turn a", "turn b"):      # whichever of the two goes this way
+                    c = self.clip(role + far) or self.clip(role)
+                    if c.turned(c.length) * (b - a) > 0:
+                        break
+                count, last, y = self.n(c.length / (1.1 if len(parts) == 1 else 1.25)), k == len(parts) - 1, self.yaw
+                to = a + (b - a) * (done + part) / whole
+                begin = self.body
+                for i in range(count):
+                    t = (i + 1) / count
+                    self.yaw = y + (to - y) * min(1.0, c.turned(t * c.length) / c.turned(c.length))
+                    self.look, self.chest = look0 * (1 - _ease(t * 3)), self.chest * 0.8
+                    body = _film_blend(begin, c.body(t * c.length), _ease(t * (6 if rolling or k else 4)))
+                    self.emit(_film_blend(body, end, _ease((t - 0.62) / 0.38)) if last else body)
+                done, look0 = done + part, 0.0
+            self.yaw = b
+            self.body, self.look, self.chest = end, 0.0, 0.0
+            return
         quick = {"cool": 0.62, "tired": 1.5, "sneaky": 1.3}.get(self.style, 1.0)
         count = self.n(secs or (0.36 + 0.38 * abs(b - a)) * quick)
         big, look0, chest0 = math.copysign(min(1.0, abs(b - a) * 0.55), b - a), self.look, self.chest
@@ -6672,6 +6974,9 @@ class FilmTraveller:
         self.bow = 0.0
 
     def wave(self, secs, into=None, keep=False):
+        if self.real and self.clip("wave") is not None:
+            return self.play("wave", secs, into)
+        secs = secs or 2.0
         # the arm comes up past the chest, the weight goes to the other leg, the head tips towards the hand
         mine = self.stand(True)
         hip, k = self.reach - 0.012 * self.size, self.size
@@ -6700,6 +7005,27 @@ class FilmTraveller:
         else:
             self.through((lift, mine[1]), into or self.stand(), 0.75)
 
+    def jetpack(self, far):
+        """Up on the jetpack, forward and down again, as the game does it."""
+        thrust, jet, fall = self.clip("thrust"), self.clip("jet"), self.clip("fall")
+        self.spring()
+        a, way, start = self.pos.copy(), self.facing(), self.body
+        secs = max(2.2, far / 6.0)
+        count, high = self.n(secs), min(4.5, 2.0 + far * 0.12)
+        for i in range(count):
+            t, s = (i + 1) / count, (i + 1) / self.fps
+            self.pos = a + way * (far * (t * t * (3 - 2 * t) * 0.6 + t * 0.4))
+            rise = _ease(t / 0.42) if t < 0.42 else 1 - ((t - 0.60) / 0.40) ** 2 if t > 0.60 else 1.0
+            self.pos.z = a.z + high * max(0.0, rise)
+            if thrust is not None and jet is not None and fall is not None and self.real:
+                body = _film_blend(thrust.body(s), jet.body(s, True), _ease((s - thrust.length * 0.7) / 0.25))
+                body = _film_blend(body, fall.body(s, True), _ease((t - 0.62) / 0.2))
+            else:
+                body = self.ready("ready:Hovering")
+            self.emit(_film_blend(start, body, _ease(s / 0.25)))
+        self.pos.z = a.z
+        self.settle()
+
     def arc(self, to, high, body=None, vanish=False, appear=False, secs=None):
         """Through the air to a place, over a top `high` metres above the higher end."""
         a, g = self.pos.copy(), 9.81
@@ -6708,9 +7034,12 @@ class FilmTraveller:
         T = t1 + t2
         count = max(2, self.n(T))
         start, air = self.body, body or self.leaping()
+        up, down = (self.clip("air"), self.clip("fall")) if self.real and body is None else (None, None)
         for i in range(count):
             t = (i + 1) / count
             s = t * T
+            if up is not None and down is not None:
+                air = _film_blend(up.frame(0), down.body(s, True), _ease((t - 0.35) / 0.3))
             self.pos = a.lerp(to, t)
             self.pos.z = peak - 0.5 * g * (s - t1) ** 2
             if vanish and t > 0.86:
@@ -6724,6 +7053,15 @@ class FilmTraveller:
         self.change(self.crouched(1.0), 0.26)
 
     def settle(self):
+        land = self.clip("land") if self.real else None
+        if land is not None:
+            start, stand, count = self.body, self.stand(), self.n(land.length)
+            self.sharp(6)
+            for i in range(count):
+                body = _film_blend(start, land.body((i + 1) / self.fps), _ease((i + 1) / self.n(0.20)))
+                self.emit(_film_blend(body, stand, _ease((i + 1 - count * 0.7) / (count * 0.3))))
+            self.body = stand
+            return
         self.change(self.crouched(0.75, 0.3), 0.10)
         self.change(self.stand(), 0.42)
 
@@ -6983,7 +7321,7 @@ def film_act(context, steps, him, ship, cam_at, cams=None):
     done, notes = [], []
     aboard = False
     first_ship = next((s["do"] for s in steps if s["who"] == "ship"), None)
-    first_him = next((s["do"] for s in steps if s["do"] in ("board", "exit", "run", "walk", "wave", "pose", "jump", "drop", "face")), None)
+    first_him = next((s["do"] for s in steps if s["do"] in ("board", "exit", "run", "walk", "wave", "pose", "jump", "drop", "face", "move", "jetpack")), None)
     if him is not None and first_him == "exit":
         aboard, him.show = True, False
     if ship is not None and first_ship in ("land", "flyby"):      # it isn't there yet
@@ -7005,6 +7343,8 @@ def film_act(context, steps, him, ship, cam_at, cams=None):
             him.pos.z = him.floor
             notes.append("Your traveller starts further back, to have room to %s" % go["do"])
     t = begun = 0
+    low = None         # sitting or lying down: which move
+    begun_to = (None, 0.0)
     cams, guess = cams or {}, cam_at      # where the camera really is at a step, once the shots are known
     for k, st in enumerate(steps):
         do, who = st["do"], st["who"]
@@ -7027,12 +7367,28 @@ def film_act(context, steps, him, ship, cam_at, cams=None):
         secs, quick = st.get("secs"), 1.35 if st.get("fast") else 0.7 if st.get("slow") else 1.0
         later = next((s["do"] for s in steps[k + 1:] if s["who"] == "ship"), None)
         if who == "him":
-            him.style = st.get("style")
+            him.style, him.sprint = st.get("style"), do == "run" and bool(st.get("sprint") or st.get("fast"))
+            if him.real and him.sprint and st.get("fast"):
+                quick = 1.0          # the game's sprint is the fast one
             stand = him.stand()
+            move = st.get("move") or (FILM_POSE_MOVES.get(st.get("pose")) if not st.get("change") else None)
+            if do in ("pose", "move") and move and (not him.real or him.clip(FILM_MOVES[move][3]) is None):
+                pose = FILM_MOVES[move][5]
+                if do == "move" and not pose:
+                    notes.append("“%s” was left out: it's one of the game's own moves, and they come from DryDock" % st["say"])
+                    continue
+                do, move, st = "pose", None, {**st, "pose": pose}
+            elif do == "pose" and move:
+                st = {**st, "do": "move", "move": move}
+            if low and not (do == "wait" and not st.get("up") or do == "pose" and move == low or do == "move" and move == low):
+                him.up_again()        # they were on the ground
+                low = None
+            elif do != "wait":
+                low = None
             # what they do right after this, so one move grows into the next instead of stopping in between
             after = steps[k + 1] if k + 1 < len(steps) and steps[k + 1]["who"] == "him" and not steps[k + 1].get("with") else None
             then = after["do"] if after else None
-            into = him.ready(after["pose"]) if then == "pose" else him.aiming() if then in ("fire", "aim") and not after.get("to") else None
+            into = him.ready(after["pose"]) if then == "pose" and not (him.real and after["pose"] in FILM_POSE_MOVES) else him.aiming() if then in ("fire", "aim") and not after.get("to") else None
 
             def heading(x):
                 """The heading a Turn (or a shot at something) takes from here."""
@@ -7072,8 +7428,10 @@ def film_act(context, steps, him, ship, cam_at, cams=None):
                     lead = heading(after) if turning else None
                     him.pos, him.yaw = here, was
                     him.goto([end], do, quick, into, lead, moving=not st.get("rest"))
+                    begun_to = (k + 1, lead) if lead is not None and after.get("to") in ("left", "right", "back") else (None, 0.0)
             elif do == "face":
-                him.turn(heading(st), into=into, rolling=bool(done) and done[-1]["do"] in ("run", "walk"))
+                # a turn begun in the last step of a walk goes where it was going, not as far again from there
+                him.turn(begun_to[1] if begun_to[0] == k else heading(st), into=into, rolling=bool(done) and done[-1]["do"] in ("run", "walk"))
                 him.hold(secs or (0.12 if then and then != "wait" else 0.5))
             elif do in ("fire", "aim"):
                 if st.get("to"):
@@ -7150,7 +7508,12 @@ def film_act(context, steps, him, ship, cam_at, cams=None):
                 y = him.yaw
                 him.turn(y + 2 * math.pi, secs or 1.4)
             elif do == "wave":
-                him.wave(secs or 2.0, into, then in ("run", "walk", "face"))
+                him.wave(secs, into, then in ("run", "walk", "face"))
+            elif move and do in ("move", "pose"):
+                him.play(move, secs, into)
+                low = move if FILM_MOVES[move][4] in ("low", "down") else None
+            elif do == "jetpack":
+                him.jetpack(st.get("metres") or 9.0)
             elif do == "hover":
                 a = him.ready("ready:Hovering")
                 him.change(a, 0.8)
@@ -7183,8 +7546,11 @@ def film_act(context, steps, him, ship, cam_at, cams=None):
                 if a.z - him.floor > 12:    # from a flight: back over the scene
                     a = him.home.translation.copy() + V((0, 0, 11))
                     count = him.n(math.sqrt(2 * 11 / 14.0))
+                tumble, start_body = him.clip("fall") if him.real else None, body
                 for i in range(count):
                     e = (i + 1) / count
+                    if tumble is not None:
+                        body = _film_blend(start_body, tumble.body(i / him.fps, True), _ease(i / max(1, him.n(0.3)))) if him.now > count else tumble.body(i / him.fps, True)
                     him.pos = V((a.x, a.y, a.z + (him.floor - a.z) * e * e))
                     him.emit(_film_blend(body, strike, _ease((e - 0.72) / 0.28)))
                 sink = (strike[0], strike[1] + him.rise(-0.04))
@@ -7200,7 +7566,7 @@ def film_act(context, steps, him, ship, cam_at, cams=None):
                     him.change(body, st.get("change") or (0.55 / quick))
                 him.hold(secs or 1.3)
             elif do == "wait":
-                if him.show and him.body is not stand:
+                if him.show and him.body is not stand and not low and him.body is not him.playing[0]:
                     him.change(stand, 0.3)
                 him.hold(secs or (0.35 if st.get("brief") else 1.2))
         else:
@@ -7327,6 +7693,8 @@ def film_camera(scene, steps, him, ship, how, total, fps):
         b = max(b, a + 1)
         mid = min(total - 1, (a + b) // 2)
         lens, place, look = 35.0, None, None
+        # what takes the whole body is shown from head to toe
+        big = any(x["do"] in ("jump", "jetpack") or x.get("move") in ("dance", "groove", "cheer", "sit", "despair", "faint", "help", "laugh") for x in group)
         if kind in ("ship", "arrive", "both") and ship is None:
             kind = "front"
         if kind in ("track", "front", "low", "board") and him is None:
@@ -7342,7 +7710,7 @@ def film_camera(scene, steps, him, ship, how, total, fps):
                     return craft(f)
                 return h[0] + chest
         elif kind == "track":
-            going = [x for x in group if x["do"] in ("run", "walk")]
+            going = [x for x in group if x["do"] in ("run", "walk", "jetpack")]
             rest = [x for x in group if x["a"] > going[-1]["b"]]
             stop = min(b - 1, going[-1]["b"])         # they walk until here; what follows happens on the spot
             p0, p1 = man(a)[0], man(stop)[0]
@@ -7360,7 +7728,7 @@ def film_camera(scene, steps, him, ship, how, total, fps):
             beside = lambda f: clear(man(f)[0] + side * 4.0 + way * (2.2 - past * at_(f)) + up * 1.25, man(f)[0])
             end = beside(stop)
             turned = any(x.get("to") == "camera" for x in rest)
-            show = next((x for x in rest if x["do"] in ("pose", "wave")), None) if not turned else None
+            show = next((x for x in rest if x["do"] in ("pose", "wave", "move")), None) if not turned else None
 
             def place(f):
                 if f <= stop:
@@ -7371,10 +7739,13 @@ def film_camera(scene, steps, him, ship, how, total, fps):
                     d, e = (end - c).to_2d(), _ease((f - stop) / (fps * 1.5))
                     a0 = math.atan2(d.y, d.x)
                     turn = (math.atan2(q.y, q.x) - a0 + math.pi) % (2 * math.pi) - math.pi
-                    r = d.length + (4.0 - d.length) * e
+                    r = d.length + ((5.2 if big else 4.0) - d.length) * e
                     return clear(c + V((math.cos(a0 + turn * e), math.sin(a0 + turn * e), 0)) * r, p1)
+                if big:
+                    c = p1 + up * 1.15
+                    return end.lerp(clear(c + (end - c).normalized() * 5.2, p1), _ease((f - stop) / (fps * 1.6)))
                 return end.lerp(p1 + chest, 0.16 * _ease((f - stop) / max(1, b - stop)))
-            look = lambda f: man(f)[0] + chest + way * 0.8 * (at_(f) if past > 2 else 0.0)
+            look = lambda f: man(f)[0] + chest * (1 - (0.14 * _ease((f - stop) / (fps * 1.6)) if big else 0.0)) + way * 0.8 * (at_(f) if past > 2 else 0.0)
         elif kind == "board":
             seat = ship.point(ship.seat, mid)
             spot = man(a)[0] if st and st["do"] == "board" else man(b - 1)[0]
@@ -7396,9 +7767,9 @@ def film_camera(scene, steps, him, ship, how, total, fps):
         elif kind == "front":
             p, fw, _s = man(b - 1)
             c = clear(p + fw * (3.6 + him.tall * 0.5) + fw.cross(up) * 1.5 + up * 1.45, p)
-            lens = 45.0
+            lens = 32.0 if big else 45.0
             place = lambda f: c.lerp(p + chest, 0.07 * (f - a) / max(1, b - a))
-            look = lambda f: man(f)[0] + chest
+            look = lambda f: man(f)[0] + chest * (0.86 if big else 1.0)
         elif kind == "both":
             p = man(a)[0] if him is not None and man(a)[2] else V((ship.centre.x, ship.centre.y, ground)) + ship.nose * ship.long
             away = p - ship.centre
@@ -7788,9 +8159,15 @@ def film_write(him, ship, start):
         none = mathutils.Quaternion()
         moved = set().union(*(f[0][0].keys() for f in him.frames))
         for pb in arm.pose.bones:
-            if pb.name not in moved or is_handle(pb.name):
+            if is_handle(pb.name):
                 continue
             head = 'pose.bones["%s"].' % bpy.utils.escape_identifier(pb.name)
+            if pb.name + "@" in moved:
+                at = [f[0][0].get(pb.name + "@", mathutils.Vector((0, 0, 0))) for f in him.frames]
+                for i in range(3):
+                    _film_curve(arm, head + "location", i, frames, [v[i] for v in at])
+            if pb.name not in moved:
+                continue
             qs = [f[0][0].get(pb.name, none) for f in him.frames]
             if pb.rotation_mode == "QUATERNION":
                 out = [qs[0].copy()]
@@ -7922,6 +8299,16 @@ def film_clear(scene):
     return True
 
 
+def film_needs(steps):
+    """Which of the game's moves these steps use."""
+    out = list(FILM_CLIPS.values())
+    for s in steps:
+        key = s.get("move") or FILM_POSE_MOVES.get(s.get("pose"))
+        if key:
+            out += [n for n in FILM_MOVES[key][2:4] if n]
+    return out
+
+
 def film_ship(steps):
     """The backdrop to fly: the one the words name, else the selected one, else the first."""
     have = [c for c in backdrops() if backdrop_empty(c) is not None]
@@ -7969,7 +8356,10 @@ def film_make(context, text):
         info["gear"] = {n: list(v) for n, v in ship.gear_home.items()}
         info["shown"].update({o.name: 1 for o in ship.gear if not o.hide_render})
     scene[FILM] = json.dumps(info)
-    him = FilmTraveller(context, arm, fps) if arm is not None else None
+    clips, why = game_clips(film_needs(said["steps"])) if arm is not None else ({}, "")
+    him = FilmTraveller(context, arm, fps, clips=clips) if arm is not None else None
+    if why:
+        armed = armed + [why]
     if him is not None:
         cam_at = him.pos + him.fwd * 7 + him.fwd.cross(mathutils.Vector((0, 0, 1))) * 1.5
         if scene.harmonious_film_camera == "KEEP" and scene.camera is not None:
@@ -7987,7 +8377,7 @@ def film_make(context, text):
                 a.hold(until=n)
         seen = film_camera(scene, steps, him, ship, how_, n, fps)[0]
         cams = {s["k"]: seen[min(s["b"], n - 1)][0] for s in steps if how_ == "WIDE" or s["do"] not in ("run", "walk")}
-        him = FilmTraveller(context, arm, fps, him.cache)
+        him = FilmTraveller(context, arm, fps, him.cache, clips)
         ship = FilmShip(context, holder, fps, scene.harmonious_film_flip) if holder is not None else None
         steps, notes = film_act(context, said["steps"], him, ship, cam_at, cams)
     notes = armed + notes
@@ -8002,6 +8392,9 @@ def film_make(context, text):
     if him is not None:
         him.follow()
     film_write(him, ship, start)
+    if him is not None and clips:        # the game's moves go further than a person's joints do; Clear puts the ranges back
+        natural_mute(arm, True)
+        info["game"] = 1
     notes += ["I didn't understand “%s”" % u for u in said["unread"]]
     if ship is not None and not ship.sure:
         notes.append("I couldn't tell which end of %s is the nose: tick “The ship flies backwards” if it does" % holder.name)
@@ -8100,8 +8493,8 @@ class HARMONIOUS_OT_film_write(bpy.types.Operator):
         col.prop(self, "text", text="")
         box = col.box().column(align=True)
         box.scale_y = 0.8
-        box.label(text="Runs, walks, waves, jumps, turns, aims, fires, flies, waits, any pose in the Pose list, superhero landing,")
-        box.label(text="gets in, gets out. The ship takes off, lands, hovers, flies past, circles. Say “while” for two at once,")
+        box.label(text="Runs, sprints, walks, waves, jumps, turns, dances, laughs, sits down, points, talks, faints, gets up, jetpacks,")
+        box.label(text="aims, fires, waits, superhero landing, any pose in the Pose list, gets in, gets out. The ship takes off, lands, hovers, flies past, circles. Say “while” for two at once,")
         box.label(text="“for 3 seconds” for a time, and “on a desert planet” (frozen, lush, toxic, moon) for a place.")
         box.label(text="How: “like James Bond”, “like a thief”, “as if he is tired”, “confidently”, “happily”.")
 
@@ -8129,6 +8522,28 @@ class HARMONIOUS_MT_film_examples(bpy.types.Menu):
     def draw(self, context):
         for t in FILM_EXAMPLES:
             self.layout.operator(HARMONIOUS_OT_film_example.bl_idname, text=t).text = t
+
+
+class HARMONIOUS_OT_film_add(bpy.types.Operator):
+    bl_idname = "harmonious.film_add"
+    bl_label = "Add this move"
+    bl_description = "Add this to the end of what happens. It's the game's own move, read from your install by DryDock"
+    bl_options = {"REGISTER", "UNDO"}
+    text: bpy.props.StringProperty()
+
+    def execute(self, context):
+        now = context.scene.harmonious_film_text.strip().rstrip(" ,.;")
+        context.scene.harmonious_film_text = "%s, then %s" % (now, self.text) if now else "He " + self.text
+        return {"FINISHED"}
+
+
+class HARMONIOUS_MT_film_moves(bpy.types.Menu):
+    bl_idname = "HARMONIOUS_MT_film_moves"
+    bl_label = "Add one of the game's moves"
+
+    def draw(self, context):
+        for t in sorted([v[0] for v in FILM_MOVES.values()] + ["waves", "uses a jetpack"]):
+            self.layout.operator(HARMONIOUS_OT_film_add.bl_idname, text=t[0].upper() + t[1:]).text = t
 
 
 class HARMONIOUS_OT_film_clear(bpy.types.Operator):
@@ -8242,6 +8657,7 @@ class HARMONIOUS_PT_film(LiveLinkPanel, bpy.types.Panel):
         row.prop(scene, "harmonious_film_text", text="")
         row.operator(HARMONIOUS_OT_film_write.bl_idname, text="", icon="GREASEPENCIL")
         row.menu(HARMONIOUS_MT_film_examples.bl_idname, text="", icon="DOWNARROW_HLT")
+        layout.menu(HARMONIOUS_MT_film_moves.bl_idname, icon="ADD")
         col = layout.column(align=True)
         col.prop(scene, "harmonious_film_place")
         col.prop(scene, "harmonious_film_camera")
@@ -8275,7 +8691,7 @@ class HARMONIOUS_PT_film(LiveLinkPanel, bpy.types.Panel):
         layout.operator(HARMONIOUS_OT_film_render.bl_idname, icon="RENDER_ANIMATION")
 
 
-FILM_CLASSES = (HARMONIOUS_OT_film_make, HARMONIOUS_OT_film_write, HARMONIOUS_OT_film_example, HARMONIOUS_MT_film_examples, HARMONIOUS_OT_film_clear,
+FILM_CLASSES = (HARMONIOUS_OT_film_add, HARMONIOUS_MT_film_moves, HARMONIOUS_OT_film_make, HARMONIOUS_OT_film_write, HARMONIOUS_OT_film_example, HARMONIOUS_MT_film_examples, HARMONIOUS_OT_film_clear,
                 HARMONIOUS_OT_film_go, HARMONIOUS_OT_film_render, HARMONIOUS_PT_film)
 
 
