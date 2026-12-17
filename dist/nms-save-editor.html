@@ -1379,7 +1379,7 @@ nav button[aria-current="page"] .dot { background: var(--accent-ink); opacity: .
 </head>
 <body class="on-landing">
 
-<div class="land-corner"><a class="btn small guide-btn" href="/guide" target="_blank" rel="noopener">Guide</a><button class="btn small addon-btn app-only" type="button" title="The LiveLink add-on for Blender: pose your traveller and send builds">LiveLink</button><button class="btn small report-btn app-only" type="button" title="Save a report for the developer: where DryDock looked for your saves, the game and Blender, and what it found">Report</button><button class="btn small about-btn" type="button">About</button></div>
+<div class="land-corner"><a class="btn small guide-btn" href="/guide" target="_blank" rel="noopener">Guide</a><button class="btn small addon-btn app-only" type="button" title="The LiveLink add-on for Blender: pose your traveller and send builds">LiveLink</button><a class="btn small discord-btn" href="https://discord.gg/GxZHG6CYra" target="_blank" rel="noopener" title="Questions or problems? Ask on the Discord">Discord</a><button class="btn small report-btn app-only" type="button" title="Save a report for the developer: where DryDock looked for your saves, the game and Blender, and what it found">Report</button><button class="btn small about-btn" type="button">About</button></div>
 <button class="icon-btn theme-btn land-theme" type="button" title="Dark mode" aria-label="Dark mode"></button>
 <section id="landing">
   <div class="landing-inner">
@@ -2732,7 +2732,9 @@ function travellerName() {
 }
 async function travellerShare() {
   if (!APP) return;
-  const groups = travellerGroups(); if (!groups.length) return;
+  // a save whose traveller has no part groups still sends its starships and multi-tools (a player 2026-12-15: 11 ships in
+  // DryDock, "No starships" in Blender); the traveller itself is only offered when there is one to build
+  const groups = travellerGroups();
   // the shared travellers too (owner 2026-11-23), for the add-on's "Import a shared traveller" list, in the list's order
   const shared = [];
   for (const x of sharedTravs()) { try { const t = await travCodeRead(x.code); shared.push({ name: t.name, groups: t.groups, look: t.look }); } catch (_) { shared.push({ name: x.name || 'Traveller', groups: [], look: null }); } }
@@ -2742,10 +2744,10 @@ async function travellerShare() {
   // and its starships (not corvettes: those come from their .blend), for the add-on's "Add a starship" backdrop
   const shipsOut = [];
   try { for (const it of coverItems().filter((x) => x.kind === 'ship' && x.scene)) shipsOut.push({ name: it.name, scene: it.scene, seed: it.seed || '', picks: { ...(it.picks || {}), ...(await partsOf(it.key)) }, look: shipLook(it.i) }); } catch (_) {}
-  api('/api/live/traveller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name: travellerName(), look: travellerLook(), tools, ships: shipsOut, shared }) }).catch(() => {});
+  api('/api/live/traveller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name: groups.length ? travellerName() : '', look: groups.length ? travellerLook() : null, tools, ships: shipsOut, shared }) }).catch(() => {});
   setTimeout(() => dockShare().catch(() => {}), 1500);   // and the Dock Yard's, a moment later (it reads the library)
   // build (or find) the textured traveller in the background now, so the Exosuit card doesn't wait for it later
-  setTimeout(() => { if (S.save && !document.hidden) api(travGlbUrl(groups, travellerName(), travellerLook())).then((r) => r.arrayBuffer()).catch(() => {}); }, 4000);
+  if (groups.length) setTimeout(() => { if (S.save && !document.hidden) api(travGlbUrl(groups, travellerName(), travellerLook())).then((r) => r.arrayBuffer()).catch(() => {}); }, 4000);
 }
 // dragged straight into Blender, the glTF importer draws a sphere on every bone (owner 2026-12-06, a player's
 // screenshot); the LiveLink add-on (1.35.0 on) sets a dragged-in traveller up, Import my traveller does it anyway
@@ -3035,7 +3037,7 @@ function travellerCard(el) {
     <div class="toolbar"><button class="btn primary" type="button" id="travGlb">Export for Blender (.glb)</button><button class="btn" type="button" id="travShare">Share</button><button class="btn" type="button" id="travPull">Shared travellers</button></div>`;
   // owner 2026-12-06: the three main actions in the box, the rest under it
   const more = document.createElement('div'); more.className = 'toolbar trav-more';
-  more.innerHTML = `<button class="btn" type="button" id="travPic">Make a picture</button><button class="btn addon-btn" type="button">Get LiveLink</button>${APP ? '<button class="btn ghost" type="button" id="travSample">Save traveller files for the developer</button>' : ''}`;
+  more.innerHTML = `<button class="btn" type="button" id="travPic">Make a picture</button><button class="btn addon-btn" type="button">Get LiveLink</button>${APP ? '<button class="btn ghost" type="button" id="travSample">Save traveller files for the developer</button><button class="btn ghost" type="button" id="travAnims">Save traveller animations for the developer</button>' : ''}`;
   const side = document.createElement('div'); side.className = 'trav-side'; side.append(info, more);
   wrap.appendChild(side);
   $('#travGlb', info).onclick = (e) => travellerExport(e.currentTarget);
@@ -3052,6 +3054,16 @@ function travellerCard(el) {
       const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.round(d.size / 1048576) + ' MB) in your Exports folder. Send that zip to the developer.');
     } catch (err) { toast('Couldn\'t collect the files: ' + err.message, true); }
     smp.disabled = false;
+  };
+  const ani = $('#travAnims', more); if (ani) ani.onclick = async () => {
+    // the game's own walking, running, standing… for Animate in Blender (owner 2026-12-17)
+    ani.disabled = true; toast('Collecting your traveller\'s animations, this can take a minute…');
+    try {
+      const r = await api('/api/model/traveller/anims', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name }) });
+      if (!r.ok) throw new Error(await r.text());
+      const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB) in your Exports folder. Send that zip to the developer.');
+    } catch (err) { toast('Couldn\'t collect the animations: ' + err.message, true); }
+    ani.disabled = false;
   };
   api('/api/model/traveller?groups=' + encodeURIComponent(groups.join(','))).then((r) => r.json()).then(async (d) => {
     if (!d.scene) { info.querySelector('p').textContent = d.error || 'Your traveller couldn\'t be built from the game files.'; $('#travGlb', info).disabled = true; return; }

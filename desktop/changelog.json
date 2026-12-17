@@ -1,5 +1,20 @@
 [
  {
+  "version": "2026.12.15.2016",
+  "date": "2026-12-15",
+  "notes": [
+   "Discord button on the save list, for questions or problems"
+  ]
+ },
+ {
+  "version": "2026.12.15.2010",
+  "date": "2026-12-15",
+  "notes": [
+   "Blender's starship and multi-tool lists fill in even when the save has no traveller look stored (thanks Starborn Phenix)",
+   "Discord links use the permanent invite"
+  ]
+ },
+ {
   "version": "2026.12.10.0300",
   "date": "2026-12-10",
   "notes": [
