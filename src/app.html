@@ -596,10 +596,21 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .sw-onlydup, .sw-onlysnd { font-size: 13px; }
 .sw-sound { margin-top: 10px; display: grid; gap: 6px; }
 .sw-sound p { margin: 0; }
-.sw-sndhead { display: flex; align-items: center; gap: 8px; } .sw-sndhead .btn { margin-left: auto; }
+.sw-sndhead { display: flex; align-items: center; gap: 8px; }
 .sw-sndrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--well); }
 .sw-sndchip { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 12.5px; }
 .sw-sound .small { font-size: 12px; }
+.sw-sndbtns { margin-left: auto; display: inline-flex; gap: 6px; } .sw-sndhead .sw-sndbtns .btn { margin-left: 0; }
+.sw-sndchip { display: inline-flex; align-items: center; gap: 5px; }
+.sw-sndchip.loud { border-color: var(--danger); }
+.sw-loud { padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #fff; background: var(--danger); }
+.sw-sndchip.faint .sw-loud { background: transparent; color: var(--muted, inherit); border: 1px solid var(--line-2); }
+.sw-hushed { padding: 0 6px; border-radius: 999px; font-size: 10.5px; border: 1px dashed var(--line-2); }
+.sw-quietnote { font-size: 13px; } .sw-quietnote.warn { color: var(--danger); }
+.qm-list { display: grid; gap: 6px; max-height: 46vh; overflow: auto; margin: 10px 0; }
+.qm-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--well); }
+.qm-nm { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; } .qm-row .qm-sel { width: 210px; flex: none; }
+.qm-notes { margin: 6px 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
 .sw-snd { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; color: #fff; background: var(--sec, #38c4e2); }
 .sw-snd.used { color: var(--text); background: transparent; border: 1px solid color-mix(in srgb, var(--sec, #38c4e2) 70%, transparent); }
 .sw-sndrow > .sw-snd { margin-left: 0; margin-right: 4px; }
@@ -7580,21 +7591,74 @@ async function loadPartSounds(ids) {
     const d = await r.json(); for (const k of part) PART_SOUNDS[k] = (d.parts || {})[k] || null;
   }
 }
+// how far a sound carries (the audio component's hearing distance; owner 2026-12-17: "indicate which sounds are more
+// intrusive/loud"): most parts 90 m; the space station's crystal, cube and gyroscope 10,000 m, all over the ship
+function soundLevel(s) {
+  if (!s || s.kind !== 'always' || !s.reach) return null;
+  return s.reach >= 1000 ? { k: 'loud', t: 'Loud', d: 'heard everywhere on the ship' } : s.reach >= 60 ? { k: 'normal', t: '', d: 'heard in the rooms nearby' } : { k: 'faint', t: 'Faint', d: 'heard only close by' };
+}
 function soundTip(s) {
-  return (s.kind === 'always' ? 'Plays a sound all the time' : 'Makes a sound when it moves, opens or is used') + (s.some ? ', on some of the shapes the game picks for it' : '') + (s.sounds && s.sounds.length ? ' (' + s.sounds.join(', ') + ')' : '') + '.';
+  const l = soundLevel(s);
+  return (s.kind === 'always' ? 'Plays a sound all the time' : 'Makes a sound when it moves, opens or is used') + (s.some ? ', on some of the shapes the game picks for it' : '') + (l ? `. It carries up to ${s.reach.toLocaleString()} m: ${l.d}` : '') + (s.sounds && s.sounds.length ? ' (' + s.sounds.join(', ') + ')' : '') + '.';
 }
 function soundMark(s) { return `<span class="sw-snd ${s.kind}" title="${esc(soundTip(s))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/>${s.kind === 'always' ? '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>' : ''}</svg>${s.kind === 'always' ? 'Sound' : 'When used'}</span>`; }
+// The quiet parts mod (owner 2026-12-17; desktop/quietmod.go): copies of the parts' sound files, sound off or kept to
+// close range, in the game's GAMEDATA\MODS folder. Changes that object everywhere in the game; read when the game starts.
+const QUIET = { parts: {}, on: false, stale: false, loaded: false };
+async function loadQuiet(force) {
+  if (QUIET.loaded && !force) return QUIET;
+  try { const r = await api('/api/quiet'); if (r.ok) { const d = await r.json(); Object.assign(QUIET, { parts: d.parts || {}, on: !!d.on, stale: !!d.stale, found: d.found, folder: d.folder, running: d.running, near: d.near, loaded: true }); } } catch (_) {}
+  return QUIET;
+}
+async function saveQuiet(parts) {
+  const r = await api('/api/quiet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parts }) });
+  if (!r.ok) throw new Error((await r.text()).trim());
+  const d = await r.json(); await loadQuiet(true); return d;
+}
+async function quietDialog(objs) {
+  await loadQuiet(true);
+  if (!QUIET.found) { toast('DryDock couldn\'t find No Man\'s Sky on this PC, so it can\'t make the mod.', true); return false; }
+  const rows = new Map();
+  for (const o of objs || []) { const id = str(g(o, 'ObjectID')), s = partSoundOf(id); if (!s) continue; const k = soundKey(id); const r = rows.get(k) || { id, s, n: 0, here: true }; r.n++; rows.set(k, r); }
+  await loadPartSounds(Object.keys(QUIET.parts));
+  for (const k of Object.keys(QUIET.parts)) if (!rows.has(k)) rows.set(k, { id: k, s: partSoundOf(k) || { kind: 'always' }, n: 0, here: false });
+  const list = [...rows.values()].sort((a, b) => (b.here - a.here) || (b.s.reach || 0) - (a.s.reach || 0) || (a.s.kind === 'always' ? -1 : 1));
+  if (!list.length) { toast('No part of this build makes a sound of its own.'); return false; }
+  const nm = (id) => { const i = dbItem(id); return i ? i.name : id.replace(/^\^/, ''); };
+  const html = `<p>Pick how each part should sound in the game. DryDock makes a small mod from your own game files and puts it in the game's mods folder.</p>
+    <div class="qm-list">${list.map((r, i) => { const l = soundLevel(r.s), cur = QUIET.parts[soundKey(r.id)] || ''; return `<div class="qm-row"><span class="qm-nm">${l && l.t ? `<span class="sw-loud">${l.t}</span>` : ''}<b>${esc(nm(r.id))}</b> <span class="dim">${r.here ? (r.n > 1 ? '×' + r.n : '') : 'not on this corvette'}${r.s.reach ? ' · carries ' + r.s.reach.toLocaleString() + ' m' : r.s.kind === 'used' ? ' · when used' : ''}</span></span>
+      <select class="input qm-sel" data-i="${i}"><option value="">Leave as it is</option>${r.s.kind === 'always' ? `<option value="near"${cur === 'near' ? ' selected' : ''}>Only up close (${QUIET.near || 15} m)</option>` : ''}<option value="off"${cur === 'off' ? ' selected' : ''}>Off</option></select></div>`; }).join('')}</div>
+    <ul class="qm-notes dim">
+      <li>It changes that object <b>everywhere</b> in the game, not only on this corvette: the Condensed Stellar Ice uses the floating crystals' own sound in space, server stacks sound the same on your bases.</li>
+      <li>The game reads it when it starts${QUIET.running ? ', and it\'s running now: restart it to hear the change' : ''}. While mods are on, it shows its mod warning screen as it loads.</li>
+      <li>After a game update DryDock asks to make it again from the new files. To undo, Remove the mod.</li>
+    </ul>
+    <p class="dim small">Folder: <span class="mono">${esc(QUIET.folder || '')}</span> <button class="link" type="button" id="qmOpen">Open it</button></p>`;
+  let picked = null;
+  const act = await customDialog({ title: 'Quiet parts mod', wide: true, html,
+    wire: (b) => { $('#qmOpen', b).onclick = () => api('/api/quiet?reveal=1', { method: 'POST' }).catch(() => {}); },
+    actions: [['Cancel', null, 'ghost'], ...(QUIET.on ? [['Remove the mod', 'remove', 'danger']] : []), ['Save the mod', () => { picked = {}; for (const k of Object.keys(QUIET.parts)) picked[k] = QUIET.parts[k]; document.querySelectorAll('#dlgBody .qm-sel').forEach((sel) => { const k = soundKey(list[+sel.dataset.i].id); if (sel.value) picked[k] = sel.value; else delete picked[k]; }); return 'save'; }, 'primary']] });
+  if (!act) return false;
+  try {
+    const d = await saveQuiet(act === 'remove' ? {} : picked);
+    toast(!d.on ? 'Quiet parts mod removed. The parts sound as usual from the next time the game starts.' : `Quiet parts mod saved: ${plural(Object.keys(d.parts).length, 'part')}, ${plural(d.files, 'file')}. ${d.running ? 'Restart the game to hear it.' : 'It works from the next time the game starts.'}`);
+    return true;
+  } catch (e) { toast('Couldn\'t make the mod: ' + e.message, true); return false; }
+}
 async function fillSoundCheck(box, objs, done) {
   try { await loadPartSounds(objs.map((o) => str(g(o, 'ObjectID')))); }
   catch (e) { box.innerHTML = `<p class="dim">DryDock couldn't read which parts make sounds: ${esc(e.message)}. It needs the game installed on this PC.</p>`; return; }
   if (!box.isConnected) return;
   const groups = { always: new Map(), used: new Map() };
   for (const o of objs) { const id = str(g(o, 'ObjectID')), s = partSoundOf(id); if (!s) continue; const m = groups[s.kind] || groups.used, k = soundKey(id); m.set(k, { id, s, n: ((m.get(k) || {}).n || 0) + 1 }); }
-  const chips = (m) => [...m.values()].sort((a, b) => b.n - a.n).map(({ id, s, n }) => { const info = dbItem(id); return `<span class="sw-sndchip" title="${esc(soundTip(s))}">${esc(info ? info.name : id.replace(/^\^/, ''))}${n > 1 ? ` <span class="dim">×${n}</span>` : ''}${s.some ? '<span class="dim">*</span>' : ''}</span>`; }).join('');
+  const chips = (m) => [...m.values()].sort((a, b) => (b.s.reach || 0) - (a.s.reach || 0) || b.n - a.n).map(({ id, s, n }) => { const info = dbItem(id), l = soundLevel(s), q = QUIET.parts[soundKey(id)]; return `<span class="sw-sndchip${l ? ' ' + l.k : ''}" title="${esc(soundTip(s))}">${l && l.t ? `<span class="sw-loud">${l.t}</span>` : ''}${esc(info ? info.name : id.replace(/^\^/, ''))}${n > 1 ? ` <span class="dim">×${n}</span>` : ''}${s.some ? '<span class="dim">*</span>' : ''}${q ? `<span class="sw-hushed" title="Your quiet parts mod has it ${q === 'off' ? 'off' : 'only up close'}">${q === 'off' ? 'off' : 'quiet'}</span>` : ''}</span>`; }).join('');
   const total = (m) => [...m.values()].reduce((t, x) => t + x.n, 0), na = total(groups.always), nu = total(groups.used);
   const some = [...groups.always.values(), ...groups.used.values()].some((x) => x.s.some);
+  await loadQuiet();
+  const loud = [...groups.always.values()].some((x) => (soundLevel(x.s) || {}).k === 'loud');
   box.innerHTML = !na && !nu ? '<p class="dim">No part of this build makes a sound of its own.</p>'
-    : `<div class="sw-sndhead"><b>Parts that make sounds</b>${hint('Read from your game files: the sounds a part plays itself. Engines, thrusters and the ship\'s hum come from the game, not from parts, so they aren\'t listed. The save can\'t switch a part\'s sound off; moving it away or swapping it for a quiet part can.')}<button class="btn small" type="button" data-a="showsnd">Show them</button></div>
+    : `<div class="sw-sndhead"><b>Parts that make sounds</b>${hint('Read from your game files: the sounds a part plays itself, loudest first. Loud ones carry all over the ship (the game hears them up to 10,000 m away; most parts 90 m). Engines, thrusters and the ship\'s hum come from the game, not from parts, so they aren\'t listed. The save can\'t switch a part\'s sound off; the quiet parts mod can.')}<span class="sw-sndbtns"><button class="btn small" type="button" data-a="showsnd">Show them</button><button class="btn small" type="button" data-a="quietmod">Quiet them in the game…</button></span></div>
+      ${QUIET.stale ? '<p class="sw-quietnote warn">Your quiet parts mod was made for an older version of the game. <button class="link" type="button" data-a="quietredo">Make it again</button></p>' : QUIET.on ? `<p class="sw-quietnote">Quiet parts mod is on (${plural(Object.keys(QUIET.parts).length, 'part')}). <button class="link" type="button" data-a="quietmod">Change it</button></p>` : loud ? '<p class="sw-quietnote">Loud parts carry all over the ship. <button class="link" type="button" data-a="quietmod">Quiet them in the game…</button></p>' : ''}
       ${na ? `<div class="sw-sndrow"><span class="sw-snd always">All the time · ${na.toLocaleString()}</span>${chips(groups.always)}</div>` : ''}
       ${nu ? `<div class="sw-sndrow"><span class="sw-snd used">When used · ${nu.toLocaleString()}</span>${chips(groups.used)}</div>` : ''}
       ${some ? '<p class="dim small">* Only some of the shapes the game picks for this part make the sound.</p>' : ''}`;
@@ -9250,6 +9314,8 @@ PAGES.shipwright = (el) => {
       if (a === 'tune') { const objs = g(base, 'Objects'), next = tunedOrder(objs), moved = next.filter((o, k) => o !== objs[k]).length; if (!moved) { toast('Already in the right order'); return; } commit(next, `Tuned up: ${plural(moved, 'part')} moved`); }
       // Show them (owner 2026-11-22): open Parts, list only the duplicates and the parts under them, with the extra copies selected
       if (a === 'corvsample') { corvetteSample(b); return; }
+      if (a === 'quietmod') { if (await quietDialog(g(base, 'Objects'))) render(); return; }
+      if (a === 'quietredo') { b.disabled = true; try { await saveQuiet(QUIET.parts); toast('Quiet parts mod made again from this version of the game.'); } catch (e) { toast(e.message, true); } render(); return; }
       if (a === 'showsnd') { const d = $m('details.sw-parts'); W.onlySnd = true; W.onlyDup = false; W.q = ''; W.sel = new Set(g(base, 'Objects').map((o, k) => partSoundOf(str(g(o, 'ObjectID'))) ? k : -1).filter((k) => k >= 0)); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlySnd'); if (c) { c.checked = true; c.closest('label').hidden = false; } const c2 = $m('#swOnlyDup'); if (c2) c2.checked = false; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       if (a === 'showdup') { const d = $m('details.sw-parts'); W.onlyDup = true; W.q = ''; W.sel = new Set(duplicateMap(g(base, 'Objects')).keys()); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlyDup'); if (c) c.checked = true; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       if (a === 'dedupe') { const d = new Set(duplicateParts(g(base, 'Objects'))); commit(g(base, 'Objects').filter((o) => !d.has(o)), `${plural(d.size, 'duplicate')} removed`); }

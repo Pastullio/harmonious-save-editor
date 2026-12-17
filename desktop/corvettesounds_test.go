@@ -17,12 +17,13 @@ func fakeEntity(name string) []byte {
 	binary.LittleEndian.PutUint64(b[0x78:], 0x40) // data at 0xB8
 	binary.LittleEndian.PutUint32(b[0x80:], audioComponentHash)
 	copy(b[0xB8+0x3C:], name)
+	binary.LittleEndian.PutUint32(b[0xB8+0x30:], 10000)
 	return b
 }
 
 func TestEntitySounds(t *testing.T) {
-	if n, a := entitySounds(fakeEntity("POI_Crystals")); !a || len(n) != 1 || n[0] != "POI_Crystals" {
-		t.Errorf("named: %v %v", n, a)
+	if n, a, r := entitySoundsReach(fakeEntity("POI_Crystals")); !a || len(n) != 1 || n[0] != "POI_Crystals" || r != 10000 {
+		t.Errorf("named: %v %v %d", n, a, r)
 	}
 	if n, a := entitySounds(fakeEntity("")); !a || len(n) != 0 {
 		t.Errorf("unnamed: %v %v", n, a)
@@ -57,10 +58,10 @@ func TestCorvetteSoundsReal(t *testing.T) {
 	for id, ps := range got {
 		t.Logf("%s %s %v some=%v", id, ps.Kind, ps.Sounds, ps.Some)
 	}
-	if ps := got["STA_22"]; ps == nil || ps.Kind != "always" || !strings.Contains(strings.Join(ps.Sounds, ","), "POI_Crystals") {
+	if ps := got["STA_22"]; ps == nil || ps.Kind != "always" || ps.Reach != 10000 || !strings.Contains(strings.Join(ps.Sounds, ","), "POI_Crystals") {
 		t.Errorf("STA_22: %+v", ps)
 	}
-	if ps := got["B_WALL_TECH1"]; ps == nil || ps.Kind != "always" || !ps.Some {
+	if ps := got["B_WALL_TECH1"]; ps == nil || ps.Kind != "always" || !ps.Some || ps.Reach != 90 {
 		t.Errorf("tech wall: %+v", ps)
 	}
 	if ps := got["B_ALK_C"]; ps == nil || ps.Kind != "used" {

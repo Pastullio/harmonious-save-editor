@@ -8,7 +8,10 @@ package main
 // component's type hash). The audio component (type 0x1CF33F48) names its sound at 0x3C of its data: a named one
 // is a sound the part plays all the time (STA_22's "POI_Crystals", the server stack's "Base_Server", the tech
 // walls' "Pl_Ship_Buildable_Prop_Radar"); an unnamed one carries sounds an animation or action plays (doors,
-// airlock ramps, landing gear). Looping events played by actions (`…_Lp`, `…_Loop`, in mixed case: ALL-CAPS ones are animations) count as all the time.
+// airlock ramps, landing gear). The whole number at 0x30 of the data is how far away the sound is heard, in metres
+// (most parts 90, the beacon 30, the drones 10, the fireplace 100, the space station's crystal, cube and gyroscope
+// 10,000: heard all over a corvette, owner 2026-12-17: "nowhere near as intrusive or loud as the space station
+// parts"); the volume itself is in the game's sound banks, which aren't read. Looping events played by actions (`…_Lp`, `…_Loop`, in mixed case: ALL-CAPS ones are animations) count as all the time.
 //
 // The scene the building table names is often only a placement scene: a station decoration's model is the scene
 // beside it without "_placement", and the corvette's inside walls, airlocks and landing gear are picked by the
@@ -31,6 +34,36 @@ var loopNameRe = regexp.MustCompile(`\b[A-Z][A-Za-z0-9]*_[A-Za-z0-9_]*[a-z][A-Za
 
 // entitySounds: the sound names an entity file plays all the time, and whether it has an audio component at all
 func entitySounds(b []byte) (named []string, audio bool) {
+	named, audio, _ = entitySoundsReach(b)
+	return
+}
+
+// audioComponents calls fn with the data offset of each audio component in an entity file
+func audioComponents(b []byte, fn func(d int)) {
+	if len(b) < 0x40 {
+		return
+	}
+	rel := binary.LittleEndian.Uint64(b[0x30:])
+	n := int(binary.LittleEndian.Uint32(b[0x38:]))
+	base := 0x30 + int(rel)
+	if rel >= uint64(len(b)) || n <= 0 || n >= 512 || base+0x20*n > len(b) {
+		return
+	}
+	for i := 0; i < n; i++ {
+		e := base + 0x20*i
+		if binary.LittleEndian.Uint32(b[e+8:]) != audioComponentHash {
+			continue
+		}
+		d := e + int(binary.LittleEndian.Uint64(b[e:]))
+		if d < e || d+0xBC > len(b) {
+			continue
+		}
+		fn(d)
+	}
+}
+
+// entitySoundsReach also gives the farthest hearing distance of its named sounds (0: not known)
+func entitySoundsReach(b []byte) (named []string, audio bool, reach int) {
 	seen := map[string]bool{}
 	add := func(s string) {
 		if s != "" && !seen[s] {
@@ -38,39 +71,23 @@ func entitySounds(b []byte) (named []string, audio bool) {
 			named = append(named, s)
 		}
 	}
-	if len(b) >= 0x40 {
-		rel := binary.LittleEndian.Uint64(b[0x30:])
-		n := int(binary.LittleEndian.Uint32(b[0x38:]))
-		base := 0x30 + int(rel)
-		if rel < uint64(len(b)) && n > 0 && n < 512 && base+0x20*n <= len(b) {
-			for i := 0; i < n; i++ {
-				e := base + 0x20*i
-				if binary.LittleEndian.Uint32(b[e+8:]) != audioComponentHash {
-					continue
-				}
-				audio = true
-				d := e + int(binary.LittleEndian.Uint64(b[e:]))
-				if d < e || d+0x3C >= len(b) {
-					continue
-				}
-				end := d + 0x3C + 0x80
-				if end > len(b) {
-					end = len(b)
-				}
-				s := b[d+0x3C : end]
-				if z := strings.IndexByte(string(s), 0); z >= 0 {
-					s = s[:z]
-				}
-				if plainName(string(s)) {
-					add(string(s))
-				}
+	audioComponents(b, func(d int) {
+		audio = true
+		v := b[d+0x3C : d+0xBC]
+		if z := strings.IndexByte(string(v), 0); z >= 0 {
+			v = v[:z]
+		}
+		if plainName(string(v)) {
+			add(string(v))
+			if r := int(int32(binary.LittleEndian.Uint32(b[d+0x30:]))); r > reach && r < 1000000 {
+				reach = r
 			}
 		}
-	}
+	})
 	for _, m := range loopNameRe.FindAll(b, -1) {
 		add(string(m))
 	}
-	return named, audio
+	return named, audio, reach
 }
 
 func plainName(s string) bool {
@@ -155,6 +172,7 @@ type partSound struct {
 	Kind   string   `json:"kind"`             // "always": plays all the time; "used": when it moves, opens or is used
 	Sounds []string `json:"sounds,omitempty"` // the game's names for the sounds it plays all the time
 	Some   bool     `json:"some,omitempty"`   // only some of the shapes the game picks for it make the sound
+	Reach  int      `json:"reach,omitempty"`  // how far away its all-the-time sound is heard, in metres (0: not known)
 }
 
 var partSounds = struct {
@@ -166,7 +184,7 @@ var partSounds = struct {
 
 func soundOfScenes(scenes []string) (*partSound, bool) {
 	var named []string
-	audio, with := false, 0
+	audio, with, reach := false, 0, 0
 	seen := map[string]bool{}
 	for _, sc := range scenes {
 		has := false
@@ -175,7 +193,10 @@ func soundOfScenes(scenes []string) (*partSound, bool) {
 			if err != nil {
 				continue
 			}
-			n, a := entitySounds(b)
+			n, a, r := entitySoundsReach(b)
+			if r > reach {
+				reach = r
+			}
 			if a || len(n) > 0 {
 				has = true
 			}
@@ -196,7 +217,7 @@ func soundOfScenes(scenes []string) (*partSound, bool) {
 	}
 	ps := &partSound{Kind: "used", Sounds: named}
 	if len(named) > 0 {
-		ps.Kind = "always"
+		ps.Kind, ps.Reach = "always", reach
 	}
 	return ps, with < len(scenes)
 }

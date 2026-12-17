@@ -5,10 +5,11 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const pa
 const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails.push(n); };
 (async () => {
   const S2 = path.resolve(SP), cfg = path.join(S2, 'sdcfg'), root = path.join(S2, 'sdroot'), home = path.join(S2, 'sdhome');
-  for (const d of [cfg, root, home]) fs.rmSync(d, { recursive: true, force: true });
+  const game = path.join(S2, 'sdgame'); for (const d of [cfg, root, home, game]) fs.rmSync(d, { recursive: true, force: true });
+  fs.mkdirSync(path.join(game, 'PCBANKS'), { recursive: true }); for (const f of fs.readdirSync(BANKS)) fs.copyFileSync(path.join(BANKS, f), path.join(game, 'PCBANKS', f));
   fs.mkdirSync(path.join(root, 'st_1'), { recursive: true }); fs.mkdirSync(path.join(home, 'Documents'), { recursive: true });
   for (const f of fs.readdirSync(FX).filter((x) => x.endsWith('.hg'))) fs.copyFileSync(path.join(FX, f), path.join(root, 'st_1', f));
-  const proc = spawn(path.join(__dirname, '../../dist/hse-linux'), ['-no-window', '-root', root, '-port', '48079'], { env: { ...process.env, HOME: home, XDG_CONFIG_HOME: cfg, HSE_BLENDER: '/nonexistent', HSE_GAME: path.resolve(BANKS) } });
+  const proc = spawn(path.join(__dirname, '../../dist/hse-linux'), ['-no-window', '-root', root, '-port', '48079'], { env: { ...process.env, HOME: home, XDG_CONFIG_HOME: cfg, HSE_BLENDER: '/nonexistent', HSE_GAME: path.join(game, 'PCBANKS') } });
   const url = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
@@ -39,6 +40,29 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
     await p.click('#swOnlySnd'); await p.waitForTimeout(200);
     ok('unticking shows the whole build again', await p.evaluate(() => document.querySelectorAll('#swRows .sw-row').length) > rows.shown);
     await p.locator('details.sw-parts').screenshot({ path: path.join(SP, 'sw-sounds-parts.png') });
+    // loudness and the quiet parts mod (owner 2026-12-17), on a corvette with the space station's crystal (STA_22)
+    // this save may have no Condensed Stellar Ice: put one on the corvette in view (the save isn't written)
+    await p.evaluate((i) => { const base = (g(ps(), 'PersistentPlayerBases') || []).find((b) => str(g(b, 'BaseType', 'PersistentBaseTypes')) === 'PlayerShipBase' && num(g(b, 'UserData')) === i); const objs = g(base, 'Objects'); if (!objs.some((o) => /STA_22/.test(str(g(o, 'ObjectID'))))) { const c = cloneJSON(objs[objs.length - 1]); set(c, 'ObjectID', '^STA_22'); objs.push(c); } }, best.i);
+    const withIce = await p.evaluate(() => [...document.querySelectorAll('.sw-corv')].map((x) => +x.dataset.i).find((i) => (g((g(ps(), 'PersistentPlayerBases') || []).find((b) => str(g(b, 'BaseType', 'PersistentBaseTypes')) === 'PlayerShipBase' && num(g(b, 'UserData')) === i) || {}, 'Objects') || []).some((o) => /STA_22/.test(str(g(o, 'ObjectID'))))));
+    if (withIce != null) {
+      await p.evaluate((i) => { S.wright.slot = i; render(); }, withIce);
+      await p.waitForFunction(() => document.querySelectorAll('.sw-sndchip').length > 0, null, { timeout: 20000 });
+      const first = await p.evaluate(() => document.querySelector('.sw-sndrow .sw-sndchip').innerText);
+      ok('the crystal is marked Loud and listed first', /LOUD/i.test(first) && /STA_22|Stellar/i.test(first));
+      ok('a note offers to quiet loud parts', await p.isVisible('.sw-quietnote'));
+      await p.click('.sw-sndbtns [data-a="quietmod"]'); await p.waitForSelector('.qm-row');
+      await p.evaluate(() => { const sel = [...document.querySelectorAll('.qm-row')].find((r) => /STA_22|Stellar/.test(r.innerText)).querySelector('select'); sel.value = 'near'; });
+      await p.click('#dlgActs .btn.primary'); await p.waitForTimeout(800);
+      const mod = path.join(game, 'MODS', 'HarmoniousDryDock_QuietParts');
+      const man = fs.existsSync(path.join(mod, 'quietparts.json')) && JSON.parse(fs.readFileSync(path.join(mod, 'quietparts.json'), 'utf8'));
+      ok('Save the mod writes the mod folder with the crystal kept close', man && man.parts.STA_22 === 'near' && fs.existsSync(path.join(mod, 'MODELS/SPACE/POI/CRYSTAL/ENTITIES/CRYSTALDATA.ENTITY.MBIN')));
+      await p.waitForSelector('.sw-quietnote'); ok('Build check says the mod is on and the chip says quiet', /mod is on/.test(await p.innerText('.sw-quietnote')) && /quiet/.test(await p.evaluate(() => document.querySelector('.sw-sndrow .sw-sndchip').innerText)));
+      await p.screenshot({ path: path.join(SP, 'sw-quiet.png') });
+      await p.click('.sw-quietnote [data-a="quietmod"]'); await p.waitForSelector('.qm-row');
+      await p.locator('#dlgBody').screenshot({ path: path.join(SP, 'sw-quiet-dialog.png') });
+      await p.click('#dlgActs .btn.danger'); await p.waitForTimeout(800);
+      ok('Remove the mod takes the folder away', !fs.existsSync(mod));
+    } else console.log('     (no corvette with STA_22 in this save; mod steps skipped)');
     ok('no page errors', !errs.length); if (errs.length) console.log(errs);
   } finally { await b.close(); proc.kill(); }
   console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL PASS'); process.exit(fails.length ? 1 : 0);
