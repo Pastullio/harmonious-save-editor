@@ -4,7 +4,7 @@ package main
 // Build Check window"). A part's sounds are thought to sit in the .entity.mbin files its scene attaches, as event
 // names such as "Swarm_Hive_Lp" (seen in the starship files). Nobody has looked at the corvette parts' own files
 // yet, so this zip collects them: the building tables, every corvette part's scene, the scenes and entity files in
-// the folders those scenes live in (no geometry or textures), and a "Sound check" in about.txt listing, per part,
+// the folders those scenes live in (no geometry or textures), also the scenes of every other part on the save's corvettes), and a "Sound check" in about.txt listing, per part,
 // the entity files its scene names and the words inside them, so what makes a sound can be read straight off.
 
 import (
@@ -16,15 +16,22 @@ import (
 	"strings"
 )
 
-// corvetteSceneDirs: the folders holding the corvette parts' scenes (part IDs starting B_), and part ID → scene.
-func corvetteSceneDirs() (map[string]bool, map[string]string) {
+// corvetteSceneDirs: the folders holding the corvette parts' scenes (part IDs starting B_, plus any part in used,
+// the IDs on the save's corvettes: base and station parts can be put on a corvette too, and the owner hears those
+// more), and part ID → scene.
+func corvetteSceneDirs(used ...string) (map[string]bool, map[string]string) {
+	want := map[string]bool{}
+	for _, id := range used {
+		want[strings.ToUpper(strings.TrimPrefix(id, "^"))] = true
+	}
 	dirs, scenes := map[string]bool{}, map[string]string{}
 	m, err := partScenes()
 	if err != nil {
 		return dirs, scenes
 	}
 	for id, sc := range m {
-		if !strings.HasPrefix(strings.ToUpper(strings.TrimPrefix(id, "^")), "B_") || sc == "" {
+		u := strings.ToUpper(strings.TrimPrefix(id, "^"))
+		if !(strings.HasPrefix(u, "B_") || want[u]) || sc == "" {
 			continue
 		}
 		sc = normGamePath(sc)
@@ -69,7 +76,7 @@ func soundCheck(scenes map[string]string) []string {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	soundy := regexp.MustCompile(`(?i)(_lp$|_lp_|loop|^play|audio|sound|_amb|ambient|hum|engine)`)
+	soundy := regexp.MustCompile(`(?i)(_lp$|_lp_|loop|^play|audio|sound|_amb|ambient|hum|engine|^pl_|^settlement_|^station_|^spacestation)`)
 	words := map[string][]string{} // entity file → words
 	entityWords := func(e string) []string {
 		if w, ok := words[e]; ok {
@@ -96,25 +103,26 @@ func soundCheck(scenes map[string]string) []string {
 		return out
 	}
 	entitiesOf := func(sc string) []string {
-		b, err := gameFile(sc)
-		if err != nil {
-			return nil
-		}
 		set := map[string]bool{}
-		for _, m := range entityRefRe.FindAll(b, -1) {
-			set[normGamePath(string(m))] = true
-		}
-		for _, m := range sceneRefRe.FindAll(b, -1) { // referenced scenes, one level down
-			r := normGamePath(string(m))
-			if r == sc {
-				continue
+		seen := map[string]bool{}
+		var walk func(string, int)
+		walk = func(sc string, depth int) { // referenced scenes, three levels down
+			if seen[sc] || depth > 3 {
+				return
 			}
-			if rb, err := gameFile(r); err == nil {
-				for _, e := range entityRefRe.FindAll(rb, -1) {
-					set[normGamePath(string(e))] = true
-				}
+			seen[sc] = true
+			b, err := gameFile(sc)
+			if err != nil {
+				return
+			}
+			for _, m := range entityRefRe.FindAll(b, -1) {
+				set[normGamePath(string(m))] = true
+			}
+			for _, m := range sceneRefRe.FindAll(b, -1) {
+				walk(normGamePath(string(m)), depth+1)
 			}
 		}
+		walk(sc, 0)
 		out := make([]string, 0, len(set))
 		for e := range set {
 			out = append(out, e)
@@ -159,7 +167,17 @@ func handleCorvetteSample(w http.ResponseWriter, r *http.Request) {
 	if !sampleBody(w, r, &v) {
 		return
 	}
-	dirs, scenes := corvetteSceneDirs()
+	var builds []struct {
+		Parts map[string]int `json:"parts"`
+	}
+	_ = json.Unmarshal(v.Builds, &builds)
+	var used []string
+	for _, b := range builds {
+		for id := range b.Parts {
+			used = append(used, id)
+		}
+	}
+	dirs, scenes := corvetteSceneDirs(used...)
 	if len(scenes) == 0 {
 		http.Error(w, "DryDock couldn't read the game's corvette parts table", http.StatusNotFound)
 		return

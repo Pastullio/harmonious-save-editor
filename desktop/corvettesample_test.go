@@ -43,3 +43,16 @@ func TestSoundCheck(t *testing.T) {
 		t.Errorf("no entity files listed:\n%s", out)
 	}
 }
+
+// Parts on the save's corvettes that aren't corvette parts (station and base parts) are taken too, and only those.
+func TestCorvetteSceneDirsUsed(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "parts.json")
+	os.WriteFile(f, []byte(`{"B_TEST_A":"models/a/a.scene.mbin","S_ANTENNA1":"models/s/ant.scene.mbin","SERVERSTACK":"models/x/srv.scene.mbin"}`), 0o644)
+	t.Setenv("HSE_TEST_PARTSCENES", f)
+	partTable.scenes = nil
+	defer func() { partTable.scenes = nil }()
+	dirs, scenes := corvetteSceneDirs("^S_ANTENNA1")
+	if len(scenes) != 2 || scenes["S_ANTENNA1"] == "" || !dirs["models/s"] || dirs["models/x"] {
+		t.Fatalf("scenes %v dirs %v", scenes, dirs)
+	}
+}
