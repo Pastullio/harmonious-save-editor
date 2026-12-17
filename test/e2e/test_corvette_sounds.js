@@ -60,8 +60,20 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
       await p.screenshot({ path: path.join(SP, 'sw-quiet.png') });
       await p.click('.sw-quietnote [data-a="quietmod"]'); await p.waitForSelector('.qm-row');
       await p.locator('#dlgBody').screenshot({ path: path.join(SP, 'sw-quiet-dialog.png') });
+      await p.click('#qmCopy'); await p.waitForTimeout(400);
+      const code = await p.inputValue('#qmCode');
+      ok('Copy a code makes a quiet settings code', /^HDQ1:[A-Za-z0-9+/]+$/.test(code));
       await p.click('#dlgActs .btn.danger'); await p.waitForTimeout(800);
       ok('Remove the mod takes the folder away', !fs.existsSync(mod));
+      // a crewmate pastes the code: the dialog comes back with the crystal set, and saving makes the same mod
+      await p.click('.sw-sndbtns [data-a="quietmod"]'); await p.waitForSelector('.qm-row');
+      await p.fill('#qmCode', 'here you go ```' + code + '```'); await p.click('#qmUse'); await p.waitForSelector('.qm-from');
+      const sel = await p.evaluate(() => [...document.querySelectorAll('.qm-row')].find((r) => /STA_22|Stellar/.test(r.innerText)).querySelector('select').value);
+      ok('Use it puts the code\'s settings in the dialog', sel === 'near');
+      await p.click('#dlgActs .btn.primary'); await p.waitForTimeout(800);
+      const man2 = fs.existsSync(path.join(mod, 'quietparts.json')) && JSON.parse(fs.readFileSync(path.join(mod, 'quietparts.json'), 'utf8'));
+      ok('…and Save the mod makes the same mod', man2 && man2.parts.STA_22 === 'near');
+      ok('a damaged code is refused', await p.evaluate(async () => { try { await quietCodeRead('HDQ1:AAAAAAAAAAAA'); return false; } catch (e) { return /damaged|no parts/.test(e.message); } }));
     } else console.log('     (no corvette with STA_22 in this save; mod steps skipped)');
     ok('no page errors', !errs.length); if (errs.length) console.log(errs);
   } finally { await b.close(); proc.kill(); }

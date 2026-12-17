@@ -610,6 +610,9 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .qm-list { display: grid; gap: 6px; max-height: 46vh; overflow: auto; margin: 10px 0; }
 .qm-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--well); }
 .qm-nm { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; } .qm-row .qm-sel { width: 210px; flex: none; }
+.qm-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--line-2); margin: 8px 0; }
+.qm-paste { display: inline-flex; gap: 6px; flex: 1; min-width: 260px; } .qm-paste .input { flex: 1; }
+.qm-from { font-weight: 500; }
 .qm-notes { margin: 6px 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
 .sw-snd { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap; color: #fff; background: var(--sec, #38c4e2); }
 .sw-snd.used { color: var(--text); background: transparent; border: 1px solid color-mix(in srgb, var(--sec, #38c4e2) 70%, transparent); }
@@ -7615,29 +7618,72 @@ async function saveQuiet(parts) {
   if (!r.ok) throw new Error((await r.text()).trim());
   const d = await r.json(); await loadQuiet(true); return d;
 }
-async function quietDialog(objs) {
+// Quiet settings as a code (owner 2026-12-17: the mod only quiets your own game, so crewmates can make the same one):
+// "HDQ1:" + base64 of deflate-raw JSON {v, p: {part ID: "o" off | "n" only up close}}; settings only, no game files
+const QUIET_CODE_V = 1, QUIET_ID = /^[A-Z0-9_]{1,40}$/;
+async function quietCodeMake(parts) {
+  const p = {}; for (const [k, v] of Object.entries(parts || {})) if (QUIET_ID.test(k) && (v === 'off' || v === 'near')) p[k] = v === 'off' ? 'o' : 'n';
+  const raw = new Uint8Array(await new Response(new Blob([JSON.stringify({ v: QUIET_CODE_V, p })]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let bin = ''; for (const b of raw) bin += String.fromCharCode(b);
+  return 'HDQ' + QUIET_CODE_V + ':' + btoa(bin).replace(/=+$/, '');
+}
+// the settings in a pasted text ({ID: off|near}); null when there's no code; throws when it can't be read
+async function quietCodeRead(text) {
+  const m = /HDQ(\d+):([A-Za-z0-9+/]{8,20000})/.exec(String(text || '')); if (!m) return null;
+  if (+m[1] > QUIET_CODE_V) throw new Error('This code was made by a newer DryDock. Update DryDock to use it.');
+  let doc;
+  try {
+    const bin = atob(m[2]), raw = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+    const txt = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    if (txt.length > 50000) throw new Error('too long');
+    doc = JSON.parse(txt);
+  } catch (_) { throw new Error('That code is damaged. Copy it again, all of it.'); }
+  const out = {}; for (const [k, v] of Object.entries((doc && doc.p) || {})) if (QUIET_ID.test(k) && (v === 'o' || v === 'n')) out[k] = v === 'o' ? 'off' : 'near';
+  if (!Object.keys(out).length) throw new Error('That code has no parts in it.');
+  return out;
+}
+async function quietDialog(objs, preset) {
   await loadQuiet(true);
   if (!QUIET.found) { toast('DryDock couldn\'t find No Man\'s Sky on this PC, so it can\'t make the mod.', true); return false; }
   const rows = new Map();
   for (const o of objs || []) { const id = str(g(o, 'ObjectID')), s = partSoundOf(id); if (!s) continue; const k = soundKey(id); const r = rows.get(k) || { id, s, n: 0, here: true }; r.n++; rows.set(k, r); }
   await loadPartSounds(Object.keys(QUIET.parts));
-  for (const k of Object.keys(QUIET.parts)) if (!rows.has(k)) rows.set(k, { id: k, s: partSoundOf(k) || { kind: 'always' }, n: 0, here: false });
+  if (preset) await loadPartSounds(Object.keys(preset));
+  const chosen = { ...QUIET.parts, ...(preset || {}) };
+  for (const k of Object.keys(chosen)) if (!rows.has(k)) rows.set(k, { id: k, s: partSoundOf(k) || { kind: 'always' }, n: 0, here: false });
   const list = [...rows.values()].sort((a, b) => (b.here - a.here) || (b.s.reach || 0) - (a.s.reach || 0) || (a.s.kind === 'always' ? -1 : 1));
-  if (!list.length) { toast('No part of this build makes a sound of its own.'); return false; }
   const nm = (id) => { const i = dbItem(id); return i ? i.name : id.replace(/^\^/, ''); };
   const html = `<p>Pick how each part should sound in the game. DryDock makes a small mod from your own game files and puts it in the game's mods folder.</p>
-    <div class="qm-list">${list.map((r, i) => { const l = soundLevel(r.s), cur = QUIET.parts[soundKey(r.id)] || ''; return `<div class="qm-row"><span class="qm-nm">${l && l.t ? `<span class="sw-loud">${l.t}</span>` : ''}<b>${esc(nm(r.id))}</b> <span class="dim">${r.here ? (r.n > 1 ? '×' + r.n : '') : 'not on this corvette'}${r.s.reach ? ' · carries ' + r.s.reach.toLocaleString() + ' m' : r.s.kind === 'used' ? ' · when used' : ''}</span></span>
+    ${list.length ? '' : '<p class="dim">No part of this build makes a sound of its own. Paste a crewmate\'s code below to make their mod.</p>'}
+    <div class="qm-list">${list.map((r, i) => { const l = soundLevel(r.s), cur = chosen[soundKey(r.id)] || ''; return `<div class="qm-row"><span class="qm-nm">${l && l.t ? `<span class="sw-loud">${l.t}</span>` : ''}<b>${esc(nm(r.id))}</b> <span class="dim">${r.here ? (r.n > 1 ? '×' + r.n : '') : 'not on this corvette'}${r.s.reach ? ' · carries ' + r.s.reach.toLocaleString() + ' m' : r.s.kind === 'used' ? ' · when used' : ''}</span></span>
       <select class="input qm-sel" data-i="${i}"><option value="">Leave as it is</option>${r.s.kind === 'always' ? `<option value="near"${cur === 'near' ? ' selected' : ''}>Only up close (${QUIET.near || 15} m)</option>` : ''}<option value="off"${cur === 'off' ? ' selected' : ''}>Off</option></select></div>`; }).join('')}</div>
     <ul class="qm-notes dim">
       <li>It changes that object <b>everywhere</b> in the game, not only on this corvette: the Condensed Stellar Ice uses the floating crystals' own sound in space, server stacks sound the same on your bases.</li>
       <li>The game reads it when it starts${QUIET.running ? ', and it\'s running now: restart it to hear the change' : ''}. While mods are on, it shows its mod warning screen as it loads.</li>
       <li>After a game update DryDock asks to make it again from the new files. To undo, Remove the mod.</li>
     </ul>
+    ${preset ? `<p class="qm-from">Settings from a code: ${plural(Object.keys(preset).length, 'part')}. Check them, then Save the mod.</p>` : ''}
+    <div class="qm-share"><b>Share with your crew</b>${hint('The mod only quiets your own game. Copy a code of these settings for crewmates with DryDock: they paste it here and save, and their game makes the same mod from their own game files. The code holds only the settings.')}
+      <button class="btn small" type="button" id="qmCopy">Copy a code of these settings</button>
+      <span class="qm-paste"><input class="input" id="qmCode" placeholder="Paste a crewmate's code (HDQ1:…)"><button class="btn small" type="button" id="qmUse">Use it</button></span></div>
     <p class="dim small">Folder: <span class="mono">${esc(QUIET.folder || '')}</span> <button class="link" type="button" id="qmOpen">Open it</button></p>`;
-  let picked = null;
+  let picked = null, again = null;
+  const current = () => { const pk = {}; for (const k of Object.keys(chosen)) pk[k] = chosen[k]; document.querySelectorAll('#dlgBody .qm-sel').forEach((sel) => { const k = soundKey(list[+sel.dataset.i].id); if (sel.value) pk[k] = sel.value; else delete pk[k]; }); return pk; };
   const act = await customDialog({ title: 'Quiet parts mod', wide: true, html,
-    wire: (b) => { $('#qmOpen', b).onclick = () => api('/api/quiet?reveal=1', { method: 'POST' }).catch(() => {}); },
-    actions: [['Cancel', null, 'ghost'], ...(QUIET.on ? [['Remove the mod', 'remove', 'danger']] : []), ['Save the mod', () => { picked = {}; for (const k of Object.keys(QUIET.parts)) picked[k] = QUIET.parts[k]; document.querySelectorAll('#dlgBody .qm-sel').forEach((sel) => { const k = soundKey(list[+sel.dataset.i].id); if (sel.value) picked[k] = sel.value; else delete picked[k]; }); return 'save'; }, 'primary']] });
+    wire: (b, finish) => {
+      $('#qmOpen', b).onclick = () => api('/api/quiet?reveal=1', { method: 'POST' }).catch(() => {});
+      $('#qmCopy', b).onclick = async () => {
+        const pk = current(); if (!Object.keys(pk).length) { toast('Pick at least one part to quiet first.', true); return; }
+        const code = await quietCodeMake(pk); $('#qmCode', b).value = code;
+        try { await navigator.clipboard.writeText('Quiet parts for DryDock (Shipwright › Build check › Quiet them in the game…):\n```\n' + code + '\n```'); toast('Code copied. Paste it in Discord for your crew.'); } catch (_) { $('#qmCode', b).select(); toast('Copy the code from the box.'); }
+      };
+      $('#qmUse', b).onclick = async () => {
+        try { const pk = await quietCodeRead($('#qmCode', b).value); if (!pk) { toast('There is no quiet parts code in that text.', true); return; } again = { ...current(), ...pk }; finish('again'); } catch (e) { toast(e.message, true); }
+      };
+      navigator.clipboard && navigator.clipboard.readText && navigator.clipboard.readText().then((t) => { if (/HDQ\d+:/.test(t || '') && !preset) $('#qmCode', b).value = (/HDQ\d+:[A-Za-z0-9+/]+/.exec(t) || [''])[0]; }).catch(() => {});
+    },
+    actions: [['Cancel', null, 'ghost'], ...(QUIET.on ? [['Remove the mod', 'remove', 'danger']] : []), ['Save the mod', () => { picked = current(); return 'save'; }, 'primary']] });
+  if (act === 'again') return quietDialog(objs, again);
   if (!act) return false;
   try {
     const d = await saveQuiet(act === 'remove' ? {} : picked);
@@ -7656,7 +7702,7 @@ async function fillSoundCheck(box, objs, done) {
   const some = [...groups.always.values(), ...groups.used.values()].some((x) => x.s.some);
   await loadQuiet();
   const loud = [...groups.always.values()].some((x) => (soundLevel(x.s) || {}).k === 'loud');
-  box.innerHTML = !na && !nu ? '<p class="dim">No part of this build makes a sound of its own.</p>'
+  box.innerHTML = !na && !nu ? `<p class="dim">No part of this build makes a sound of its own. <button class="link" type="button" data-a="quietmod">${QUIET.on ? 'Quiet parts mod is on: change it' : 'Got a crewmate\'s quiet parts code?'}</button></p>`
     : `<div class="sw-sndhead"><b>Parts that make sounds</b>${hint('Read from your game files: the sounds a part plays itself, loudest first. Loud ones carry all over the ship (the game hears them up to 10,000 m away; most parts 90 m). Engines, thrusters and the ship\'s hum come from the game, not from parts, so they aren\'t listed. The save can\'t switch a part\'s sound off; the quiet parts mod can.')}<span class="sw-sndbtns"><button class="btn small" type="button" data-a="showsnd">Show them</button><button class="btn small" type="button" data-a="quietmod">Quiet them in the game…</button></span></div>
       ${QUIET.stale ? '<p class="sw-quietnote warn">Your quiet parts mod was made for an older version of the game. <button class="link" type="button" data-a="quietredo">Make it again</button></p>' : QUIET.on ? `<p class="sw-quietnote">Quiet parts mod is on (${plural(Object.keys(QUIET.parts).length, 'part')}). <button class="link" type="button" data-a="quietmod">Change it</button></p>` : loud ? '<p class="sw-quietnote">Loud parts carry all over the ship. <button class="link" type="button" data-a="quietmod">Quiet them in the game…</button></p>' : ''}
       ${na ? `<div class="sw-sndrow"><span class="sw-snd always">All the time · ${na.toLocaleString()}</span>${chips(groups.always)}</div>` : ''}
