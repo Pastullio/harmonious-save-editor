@@ -37,7 +37,14 @@ func TestSoundCheck(t *testing.T) {
 	if len(scenes) != 1 || !dirs["models/common/spacecraft/fighters"] {
 		t.Fatalf("scenes %v dirs %v", scenes, dirs)
 	}
-	out := strings.Join(soundCheck(scenes), "\n")
+	walked := map[string]bool{}
+	out := strings.Join(soundCheck(scenes, walked), "\n")
+	if !walked["models/common/spacecraft/fighters/fighter_proc.scene.mbin"] || len(walked) < 3 {
+		t.Errorf("walked %v", walked)
+	}
+	if !corvetteSampleWants(map[string]bool{}, walked)("models/common/spacecraft/fighters/fighter_proc.scene.mbin") {
+		t.Error("a walked file isn't taken")
+	}
 	t.Log(out)
 	if !strings.Contains(out, "B_TEST_A") || !strings.Contains(out, ".entity.mbin") {
 		t.Errorf("no entity files listed:\n%s", out)

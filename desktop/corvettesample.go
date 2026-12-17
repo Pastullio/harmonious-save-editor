@@ -41,9 +41,14 @@ func corvetteSceneDirs(used ...string) (map[string]bool, map[string]string) {
 	return dirs, scenes
 }
 
-func corvetteSampleWants(dirs map[string]bool) func(string) bool {
+func corvetteSampleWants(dirs map[string]bool, files ...map[string]bool) func(string) bool {
 	return func(n string) bool {
 		n = normGamePath(n)
+		for _, f := range files {
+			if f[n] {
+				return true
+			}
+		}
 		if n == normGamePath(objectsTableFile) || n == normGamePath(partsTableFile) {
 			return true
 		}
@@ -70,7 +75,12 @@ var (
 
 // soundCheck: per corvette part, the entity files its scene (and the scenes it pulls in, one level) names, and the
 // words in each entity file. A line is marked "SOUND?" when a word looks like a sound event (loop, play, audio…).
-func soundCheck(scenes map[string]string) []string {
+//
+// A station decoration's placement scene (sta_22_placement) only holds the snap point and an entity; the model the
+// game draws is the scene beside it without "_placement" (sta_22, which pulls in models/space/poi/crystal), so that
+// one is walked too (owner 2026-12-17: STA_22 "Condensed Stellar Ice" is loud, and its first zip held no sound).
+// Every scene and entity file walked is added to walked (when not nil), so the zip carries them wherever they live.
+func soundCheck(scenes map[string]string, walked ...map[string]bool) []string {
 	ids := make([]string, 0, len(scenes))
 	for id := range scenes {
 		ids = append(ids, id)
@@ -115,14 +125,24 @@ func soundCheck(scenes map[string]string) []string {
 			if err != nil {
 				return
 			}
+			for _, w := range walked {
+				w[sc] = true
+			}
 			for _, m := range entityRefRe.FindAll(b, -1) {
-				set[normGamePath(string(m))] = true
+				e := normGamePath(string(m))
+				set[e] = true
+				for _, w := range walked {
+					w[e] = true
+				}
 			}
 			for _, m := range sceneRefRe.FindAll(b, -1) {
 				walk(normGamePath(string(m)), depth+1)
 			}
 		}
 		walk(sc, 0)
+		if strings.HasSuffix(sc, "_placement.scene.mbin") {
+			walk(strings.TrimSuffix(sc, "_placement.scene.mbin")+".scene.mbin", 0)
+		}
 		out := make([]string, 0, len(set))
 		for e := range set {
 			out = append(out, e)
@@ -183,6 +203,8 @@ func handleCorvetteSample(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	partsJSON, _ := json.Marshal(scenes)
-	writeSampleZip(w, "Corvette files for the developer", "which corvette parts make sounds in the game (Shipwright's Build check)", corvetteSampleWants(dirs),
-		map[string]json.RawMessage{"my-corvettes.json": v.Builds, "part-scenes.json": partsJSON}, soundCheck(scenes)...)
+	walked := map[string]bool{}
+	notes := soundCheck(scenes, walked)
+	writeSampleZip(w, "Corvette files for the developer", "which corvette parts make sounds in the game (Shipwright's Build check)", corvetteSampleWants(dirs, walked),
+		map[string]json.RawMessage{"my-corvettes.json": v.Builds, "part-scenes.json": partsJSON}, notes...)
 }
