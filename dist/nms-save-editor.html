@@ -3037,7 +3037,7 @@ function travellerCard(el) {
     <div class="toolbar"><button class="btn primary" type="button" id="travGlb">Export for Blender (.glb)</button><button class="btn" type="button" id="travShare">Share</button><button class="btn" type="button" id="travPull">Shared travellers</button></div>`;
   // owner 2026-12-06: the three main actions in the box, the rest under it
   const more = document.createElement('div'); more.className = 'toolbar trav-more';
-  more.innerHTML = `<button class="btn" type="button" id="travPic">Make a picture</button><button class="btn addon-btn" type="button">Get LiveLink</button>${APP ? '<button class="btn ghost" type="button" id="travSample">Save traveller files for the developer</button><button class="btn ghost" type="button" id="travAnims">Save traveller animations for the developer</button>' : ''}`;
+  more.innerHTML = `<button class="btn" type="button" id="travPic">Make a picture</button><button class="btn addon-btn" type="button">Get LiveLink</button>${APP ? '<button class="btn ghost" type="button" id="travSample">Save traveller files for the developer</button>' : ''}`;
   const side = document.createElement('div'); side.className = 'trav-side'; side.append(info, more);
   wrap.appendChild(side);
   $('#travGlb', info).onclick = (e) => travellerExport(e.currentTarget);
@@ -3054,16 +3054,6 @@ function travellerCard(el) {
       const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.round(d.size / 1048576) + ' MB) in your Exports folder. Send that zip to the developer.');
     } catch (err) { toast('Couldn\'t collect the files: ' + err.message, true); }
     smp.disabled = false;
-  };
-  const ani = $('#travAnims', more); if (ani) ani.onclick = async () => {
-    // the game's own walking, running, standing… for Animate in Blender (owner 2026-12-17)
-    ani.disabled = true; toast('Collecting your traveller\'s animations, this can take a minute…');
-    try {
-      const r = await api('/api/model/traveller/anims', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name }) });
-      if (!r.ok) throw new Error(await r.text());
-      const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB) in your Exports folder. Send that zip to the developer.');
-    } catch (err) { toast('Couldn\'t collect the animations: ' + err.message, true); }
-    ani.disabled = false;
   };
   api('/api/model/traveller?groups=' + encodeURIComponent(groups.join(','))).then((r) => r.json()).then(async (d) => {
     if (!d.scene) { info.querySelector('p').textContent = d.error || 'Your traveller couldn\'t be built from the game files.'; $('#travGlb', info).disabled = true; return; }
