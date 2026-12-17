@@ -4,7 +4,7 @@ package main
 // Build Check window"). A part's sounds are thought to sit in the .entity.mbin files its scene attaches, as event
 // names such as "Swarm_Hive_Lp" (seen in the starship files). Nobody has looked at the corvette parts' own files
 // yet, so this zip collects them: the building tables, every corvette part's scene, the scenes and entity files in
-// the folders those scenes live in (no geometry or textures), also the scenes of every other part on the save's corvettes), and a "Sound check" in about.txt listing, per part,
+// the folders those scenes live in (no geometry or textures), also the scenes of every other part on the save's corvettes, and a "Sound check" in about.txt listing, per part,
 // the entity files its scene names and the words inside them, so what makes a sound can be read straight off.
 
 import (
