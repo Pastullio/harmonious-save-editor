@@ -174,6 +174,7 @@ func main() {
 	mux.HandleFunc("/api/model/traveller/sample", handleTravellerSample)
 	mux.HandleFunc("/api/model/tool/sample", handleToolSample)
 	mux.HandleFunc("/api/model/ship/sample", handleShipSample)
+	mux.HandleFunc("/api/model/corvette/sample", handleCorvetteSample)
 	mux.HandleFunc("/api/report", handleReport)
 	mux.HandleFunc("/api/model/shipbuild", handleShipBuild)
 	mux.HandleFunc("/api/model/palettes", handlePalettes)

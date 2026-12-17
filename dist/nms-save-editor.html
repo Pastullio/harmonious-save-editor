@@ -9261,6 +9261,21 @@ function duplicateShip(src, slot) {
 }
 // "Save ship files for the developer" (owner 2026-11-24, for a ship builder like the multi-tool one): the game's ship
 // scenes and tables (desktop/toolsample.go) plus this save's ships and their customisation entries, zipped into Exports.
+// Corvette part files for the developer (owner 2026-12-17: which parts make sounds, for Build check): the game's part
+// scenes and entity files, and which parts this save's corvettes use (IDs and counts only).
+async function corvetteSample(btn) {
+  btn.disabled = true; toast('Collecting the corvette files…');
+  try {
+    const builds = (g(ps(), 'PersistentPlayerBases') || []).filter((b) => str(g(b, 'BaseType', 'PersistentBaseTypes')) === 'PlayerShipBase').map((b) => {
+      const n = {}; for (const o of g(b, 'Objects') || []) { const id = str(g(o, 'ObjectID')); n[id] = (n[id] || 0) + 1; }
+      return { name: str(g(b, 'Name')), slot: num(g(b, 'UserData')), parts: n };
+    });
+    const r = await api('/api/model/corvette/sample', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ builds }) });
+    if (!r.ok) throw new Error((await r.text()).trim());
+    const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB) in your Exports folder. Send that zip to the developer.');
+  } catch (err) { toast('Couldn\'t collect the files: ' + err.message, true); }
+  btn.disabled = false;
+}
 async function shipSample(btn) {
   btn.disabled = true; toast('Collecting the ship files…');
   try {
@@ -10879,7 +10894,7 @@ PAGES.shipwright = (el) => {
         ${APP ? '<button class="btn small" type="button" data-a="blend" title="Reads a Blender file through your Blender (with Charon Forge when it is installed) and puts its build on a corvette">Load from a .blend…</button>' : ''}
         <button class="btn small" type="button" data-a="saveas"${base ? '' : ' disabled'}>Save as…</button>
       </div></div>
-    <div class="panel sw-health"><h3>Build check</h3><ul>${H.out.map(([k, t, fix]) => `<li class="${k}"><span class="sw-ic"></span><span>${esc(t)}</span>${fix === 'dedupe' ? '<span class="sw-fixes"><button class="btn small" type="button" data-a="showdup">Show them</button><button class="btn small" type="button" data-a="dedupe">Remove them</button></span>' : fix ? `<button class="btn small" type="button" data-a="${fix}">Tune up</button>` : ''}</li>`).join('')}</ul></div></div></div>
+    <div class="panel sw-health"><h3>Build check</h3><ul>${H.out.map(([k, t, fix]) => `<li class="${k}"><span class="sw-ic"></span><span>${esc(t)}</span>${fix === 'dedupe' ? '<span class="sw-fixes"><button class="btn small" type="button" data-a="showdup">Show them</button><button class="btn small" type="button" data-a="dedupe">Remove them</button></span>' : fix ? `<button class="btn small" type="button" data-a="${fix}">Tune up</button>` : ''}</li>`).join('')}</ul>${APP ? '<p class="dim sw-sound">Which parts make sounds in the game? DryDock can\'t tell yet. <button class="link" type="button" data-a="corvsample">Save corvette files for the developer</button></p>' : ''}</div></div></div>
     ${base ? `<details class="panel sw-parts"${foldAttr('sw-parts')}><summary>Parts <span class="dim sw-count">${plural(H.objs.length, 'part')}</span></summary><div class="sw-parts-head"><input class="input" id="swQ" type="search" placeholder="Search parts" value="${esc(W.q)}">
       ${dupN ? `<label class="check sw-onlydup" title="Lists only the parts that sit exactly on top of an identical part, and the parts they sit on"><input type="checkbox" id="swOnlyDup"${W.onlyDup ? ' checked' : ''}> Only duplicates <span class="dim">${dupN.toLocaleString()}</span></label>` : ''}
       <span class="sw-move"><button class="btn small" type="button" data-m="top" title="Move to the top">Top</button><button class="btn small" type="button" data-m="up" title="Move up">Up</button><button class="btn small" type="button" data-m="down" title="Move down">Down</button><button class="btn small" type="button" data-m="bottom" title="Move to the bottom">Bottom</button><button class="btn small" type="button" data-m="copy1" title="Copy the selected parts">Copy</button><button class="btn small danger" type="button" data-m="del">Delete</button></span></div>
@@ -10908,6 +10923,7 @@ PAGES.shipwright = (el) => {
     try {
       if (a === 'tune') { const objs = g(base, 'Objects'), next = tunedOrder(objs), moved = next.filter((o, k) => o !== objs[k]).length; if (!moved) { toast('Already in the right order'); return; } commit(next, `Tuned up: ${plural(moved, 'part')} moved`); }
       // Show them (owner 2026-11-22): open Parts, list only the duplicates and the parts under them, with the extra copies selected
+      if (a === 'corvsample') { corvetteSample(b); return; }
       if (a === 'showdup') { const d = $m('details.sw-parts'); W.onlyDup = true; W.q = ''; W.sel = new Set(duplicateMap(g(base, 'Objects')).keys()); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlyDup'); if (c) c.checked = true; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       if (a === 'dedupe') { const d = new Set(duplicateParts(g(base, 'Objects'))); commit(g(base, 'Objects').filter((o) => !d.has(o)), `${plural(d.size, 'duplicate')} removed`); }
       if (a === 'blend') { await loadCorvetteBlend(i); return; }
