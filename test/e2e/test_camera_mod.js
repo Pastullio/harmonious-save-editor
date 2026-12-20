@@ -1,0 +1,48 @@
+// Camera mod (owner 2026-12-20): Settings › Camera mod… writes GAMEDATA/MODS/HarmoniousDryDock_Camera with this PC's own
+// GCCAMERAGLOBALS.GLOBAL.MBIN, changed as picked; Remove takes it away. The archive is a stand-in made by the test.
+// Usage: node test/e2e/test_camera_mod.js <fixture dir from make_fixture.py> <PCBANKS with gccameraglobals.global.mbin> <scratch>
+const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const path = require('path'); const fs = require('fs'); const { spawn } = require('child_process');
+const [FX, BANKS, SP] = process.argv.slice(2).map((p) => path.resolve(p));
+const R = SP + '/cammod', ACC = R + '/NMS/st_76561190000000001', game = R + '/game/GAMEDATA', mod = game + '/MODS/HarmoniousDryDock_Camera';
+fs.rmSync(R, { recursive: true, force: true }); fs.mkdirSync(ACC, { recursive: true }); fs.mkdirSync(game + '/PCBANKS', { recursive: true }); fs.mkdirSync(R + '/home/Documents', { recursive: true });
+for (const f of ['save3.hg', 'mf_save3.hg']) fs.copyFileSync(FX + '/' + f, ACC + '/' + f);
+for (const f of fs.readdirSync(BANKS)) fs.copyFileSync(path.join(BANKS, f), path.join(game, 'PCBANKS', f));
+const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails.push(n); };
+const f32 = (b, p) => b.readFloatLE(0x20 + p);
+(async () => {
+  const proc = spawn(path.join(__dirname, '../../dist/hse-linux'), ['-no-window', '-root', R + '/NMS', '-port', '48081'],
+    { env: { ...process.env, HOME: R + '/home', XDG_CONFIG_HOME: R + '/cfg', HSE_BLENDER: '/nonexistent', HSE_GAME: game + '/PCBANKS' } });
+  const url = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  try {
+    await p.goto(url); await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#settingsBtn', { timeout: 60000 });
+    await p.click('#settingsBtn'); await p.waitForSelector('#rsCam'); await p.click('#rsCam');
+    await p.waitForSelector('[data-cam="foot"]');
+    ok('the dialog lists the five choices', (await p.$$('[data-cam]')).length === 5);
+    ok('no Remove before there is a mod', !(await p.$('#dlgActs .btn.danger')));
+    for (const k of ['foot', 'ship', 'film']) await p.check(`[data-cam="${k}"]`);
+    await p.click('#dlgActs .btn.primary');
+    await p.waitForFunction(() => /Camera mod saved/.test(document.body.innerText), null, { timeout: 15000 });
+    const file = mod + '/GCCAMERAGLOBALS.GLOBAL.MBIN';
+    ok('the mod is written', fs.existsSync(file) && fs.existsSync(mod + '/cameramod.json'));
+    const m = fs.readFileSync(file);
+    ok('on foot looks 85° up and down', Math.abs(f32(m, 0x2570 + 0xE8) - 85) < 1e-3 && Math.abs(f32(m, 0x2570 + 0xEC) + 85) < 1e-3);
+    ok('ship free look turns all the way round', Math.abs(f32(m, 0x4110 + 0x5C) - 180) < 1e-3);
+    ok('the build camera flies 100 km', Math.abs(f32(m, 0x4D08) - 100000) < 1);
+    ok('photo mode left alone', Math.abs(f32(m, 0x4F38) - 150) < 1e-3);
+    // the dialog remembers, and Remove takes it away
+    await p.click('#settingsBtn'); await p.waitForSelector('#rsCam'); await p.click('#rsCam'); await p.waitForSelector('[data-cam="foot"]');
+    ok('the choices are remembered', await p.isChecked('[data-cam="ship"]') && !(await p.isChecked('[data-cam="photo"]')));
+    await p.click('#dlgActs .btn.danger');
+    await p.waitForFunction(() => /Camera mod removed/.test(document.body.innerText), null, { timeout: 15000 });
+    ok('Remove takes the folder away', !fs.existsSync(mod));
+    // a folder DryDock didn't make is left alone
+    fs.mkdirSync(mod, { recursive: true }); fs.writeFileSync(mod + '/someone-elses.txt', 'x');
+    const r = await p.evaluate(async () => { try { await api('/api/cameramod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"foot":true}' }); return 'written'; } catch (e) { return e.message; } });
+    ok('a folder DryDock didn\'t make is refused', /wasn't made by DryDock/.test(r) && fs.existsSync(mod + '/someone-elses.txt'));
+    ok('no page errors', errs.length === 0); if (errs.length) console.log(errs);
+  } catch (e) { console.log(e); fails.push('crash'); }
+  await b.close(); proc.kill();
+  console.log(fails.length ? 'FAILED: ' + fails.join(', ') : 'ALL PASS'); process.exit(fails.length ? 1 : 0);
+})();

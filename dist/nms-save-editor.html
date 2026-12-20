@@ -601,6 +601,9 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .sw-dup { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 500; color: #fff; background: #e08a3c; white-space: nowrap; }
 .sw-dup.first { color: var(--text); background: transparent; border: 1px solid color-mix(in srgb, #e08a3c 70%, transparent); }
 .sw-fixes { display: inline-flex; gap: 6px; flex: none; }
+.cm-list { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.cm-row { align-items: flex-start; }
+.cm-row input { margin-top: 3px; }
 .sw-onlydup, .sw-onlysnd { font-size: 13px; }
 .sw-sound { margin-top: 10px; display: grid; gap: 6px; }
 .sw-sound p { margin: 0; }
@@ -5826,9 +5829,11 @@ async function renderSettingsDialog() {
     <label class="field" style="margin-top:10px"><span>Screenshot folder (optional; Steam's No Man's Sky folder is used anyway)</span><input class="input mono" id="rsSh" value="${esc(s.shots || '')}" placeholder="D:\\Pictures\\No Man's Sky"></label>
     <div class="two" style="margin-top:10px"><label class="field"><span>Size (pixels)</span><input class="input" id="rsS" type="number" min="256" max="2048" value="${s.size}"></label><label class="field"><span>Quality (samples)</span><input class="input" id="rsQ" type="number" min="4" max="512" value="${s.samples}"></label></div>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="rsAuto"${s.autoRender !== false ? ' checked' : ''}> Render corvettes without a cover automatically, in the background, when a save opens</label>
+    <h3 class="label" style="margin-top:18px">In-game camera</h3><p data-keep>Turn the camera all the way round, take photo mode further, or fly a free camera for filming. <button class="btn sm" type="button" id="rsCam">Camera mod…</button></p>
     <h3 class="label" style="margin-top:18px">Something not found?</h3><p data-keep>A report lists where DryDock looked for your saves, the game, Blender and Charon Forge, and what it found. <button class="btn sm report-btn" type="button">Save a report for the developer</button></p>`,
     [['Cancel', false, 'ghost'], ['Save', true, 'primary']]);
   $('#dlgBody .report-btn').onclick = () => { $('#dlgX').click(); saveReport(); };
+  $('#rsCam').onclick = () => { $('#dlgX').click(); setTimeout(cameraModDialog, 50); };
   const ok = await okP;
   if (!ok) return;
   try {
@@ -9490,6 +9495,41 @@ async function quietDialog(objs, preset) {
   try {
     const d = await saveQuiet(act === 'remove' ? {} : picked);
     toast(!d.on ? 'Quiet parts mod removed. The parts sound as usual from the next time the game starts.' : `Quiet parts mod saved: ${plural(Object.keys(d.parts).length, 'part')}, ${plural(d.files, 'file')}. ${d.running ? 'Restart the game to hear it.' : 'It works from the next time the game starts.'}`);
+    return true;
+  } catch (e) { toast('Couldn\'t make the mod: ' + e.message, true); return false; }
+}
+// Camera mod (owner 2026-12-20: turn the camera all the way round, and film in third person): DryDock copies the game's
+// own camera settings (GCCAMERAGLOBALS.GLOBAL.MBIN), changes the numbers picked here and puts it in the mods folder
+// (desktop/cameramod.go). Only this PC's game changes, from its next start.
+const CAMERA_CHOICES = [
+  ['foot', 'On foot: look all the way up and down', 'The third-person camera swings round your traveller and nearly straight up and down, to see their face or the sky above.'],
+  ['ship', 'Starship: free look all the way round', 'In the ship\'s third-person view, free look turns right round the ship and up and down. Corvettes too.'],
+  ['photo', 'Photo mode: no distance limit, twice as fast', 'Photo mode\'s camera can fly 100 km from you instead of 150 m, at twice the speed.'],
+  ['film', 'Free camera while the game runs (for filming)', 'The build camera can fly 100 km out instead of staying near you. Open build mode and fly it round your traveller, ship or base while everything keeps moving. Turn the build menu off with its hide button for clean footage.'],
+  ['follow', 'Steady follow camera (for recording)', 'On foot the camera sits centred behind your traveller, a little further back, and stops swinging ahead when you run.'],
+];
+async function cameraModDialog() {
+  let st; try { st = await (await api('/api/cameramod')).json(); } catch (e) { toast(e.message, true); return false; }
+  if (!st.found) { toast('DryDock couldn\'t find No Man\'s Sky on this PC, so it can\'t make the mod.', true); return false; }
+  const ch = st.choice || {};
+  const html = `<p>Pick what the game's camera may do. DryDock makes a small mod from your own game files and puts it in the game's mods folder.</p>
+    ${st.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since the mod was made. Save it again so it matches the new files.</p>' : ''}
+    <div class="cm-list">${CAMERA_CHOICES.map(([k, t, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${t}</b><br><span class="dim">${d}</span></span></label>`).join('')}</div>
+    <ul class="qm-notes dim">
+      <li>Only your game changes, from the next time it starts${st.running ? ' (it\'s running now: restart it)' : ''}. While mods are on, it shows its mod warning screen as it loads.</li>
+      <li>Other mods that change the camera settings can't be used with this one: the game takes one copy of the file.</li>
+      <li>After a game update DryDock asks to make it again from the new files. To undo, Remove the mod.</li>
+    </ul>
+    <p class="dim small">Folder: <span class="mono">${esc(st.folder || '')}</span> <button class="link" type="button" id="cmOpen">Open it</button></p>`;
+  let picked = null;
+  const act = await customDialog({ title: 'Camera mod', wide: true, html,
+    wire: (b) => { $('#cmOpen', b).onclick = () => api('/api/cameramod?reveal=1', { method: 'POST' }).catch(() => {}); },
+    actions: [['Cancel', null, 'ghost'], ...(st.on ? [['Remove the mod', 'remove', 'danger']] : []), ['Save the mod', () => { picked = {}; document.querySelectorAll('#dlgBody [data-cam]').forEach((c) => { picked[c.dataset.cam] = c.checked; }); return 'save'; }, 'primary']] });
+  if (!act) return false;
+  const body = act === 'remove' ? {} : picked;
+  try {
+    const d = await (await api('/api/cameramod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    toast(!d.on ? 'Camera mod removed. The camera is back to normal from the next time the game starts.' : `Camera mod saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`);
     return true;
   } catch (e) { toast('Couldn\'t make the mod: ' + e.message, true); return false; }
 }
