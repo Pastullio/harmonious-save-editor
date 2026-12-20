@@ -597,7 +597,16 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .cm-list { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
 .cm-row { align-items: flex-start; }
 .cm-row input { margin-top: 3px; }
-.cm-turn input[type=range] { width: 100%; margin-top: 6px; }
+.cm-turn { display: block; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
+.cm-turn .cm-turn-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.cm-turn input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 8px; border-radius: 99px; cursor: pointer; margin: 0;
+  background: linear-gradient(to right, var(--sec, var(--accent)) 0 var(--fill, 100%), var(--line-2) var(--fill, 100%) 100%); }
+.cm-turn input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--sec, var(--accent)); box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: grab; }
+.cm-turn input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--sec, var(--accent)); box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: grab; }
+.cm-turn input[type=range]:focus-visible { outline: 2px solid var(--sec, var(--accent)); outline-offset: 6px; }
+.cm-turn .cm-turn-num { display: flex; align-items: center; gap: 4px; flex: none; }
+.cm-turn .cm-turn-num input { width: 64px; text-align: right; font: inherit; font-weight: 600; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg, transparent); color: inherit; }
+.cm-turn .cm-turn-ends { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; padding-right: 92px; }
 .sw-onlydup, .sw-onlysnd { font-size: 13px; }
 .sw-sound { margin-top: 10px; display: grid; gap: 6px; }
 .sw-sound p { margin: 0; }
@@ -7778,7 +7787,7 @@ async function cameraModDialog() {
   const html = `<p>Pick what the game's camera may do. DryDock makes a small mod from your own game files and puts it in the game's mods folder.</p>
     ${st.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since the mod was made. Save it again so it matches the new files.</p>' : ''}
     <div class="cm-list">${CAMERA_CHOICES.map(([k, t, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${t}</b><br><span class="dim">${d}</span></span></label>`).join('')}
-      <label class="field cm-turn"><span><b>Third-person turn speed: <span id="cmTurnV">${Math.round((ch.turn || 1) * 100)}%</span></b><br><span class="dim">How fast the camera turns with the mouse behind your ship and your traveller. First person and aiming stay as they are.</span></span><input type="range" id="cmTurn" min="30" max="100" step="5" value="${Math.round((ch.turn || 1) * 100)}"></label></div>
+      <div class="cm-turn"><b>Third-person turn speed</b><br><span class="dim">How fast the camera turns with the mouse behind your ship and your traveller. Drag the slider or type a number from 30 to 100. First person and aiming stay as they are.</span><div class="cm-turn-row"><input type="range" id="cmTurn" min="30" max="100" step="1" value="${Math.round((ch.turn || 1) * 100)}" aria-label="Third-person turn speed"><span class="cm-turn-num"><input type="number" id="cmTurnN" min="30" max="100" step="1" value="${Math.round((ch.turn || 1) * 100)}" aria-label="Turn speed in percent">%</span></div><div class="cm-turn-ends dim"><span>30% slowest</span><span>100% game's normal speed</span></div></div></div>
     <ul class="qm-notes dim">
       <li>Only your game changes, from the next time it starts${st.running ? ' (it\'s running now: restart it)' : ''}. While mods are on, it shows its mod warning screen as it loads.</li>
       <li>Other mods that change the camera settings can't be used with this one: the game takes one copy of the file.</li>
@@ -7787,8 +7796,8 @@ async function cameraModDialog() {
     <p class="dim small">Folder: <span class="mono">${esc(st.folder || '')}</span> <button class="link" type="button" id="cmOpen">Open it</button></p>`;
   let picked = null;
   const act = await customDialog({ title: 'Camera mod', wide: true, html,
-    wire: (b) => { $('#cmOpen', b).onclick = () => api('/api/cameramod?reveal=1', { method: 'POST' }).catch(() => {}); $('#cmTurn', b).oninput = (e) => { $('#cmTurnV', b).textContent = e.target.value + '%'; }; },
-    actions: [['Cancel', null, 'ghost'], ...(st.on ? [['Remove the mod', 'remove', 'danger']] : []), ['Save the mod', () => { picked = {}; document.querySelectorAll('#dlgBody [data-cam]').forEach((c) => { picked[c.dataset.cam] = c.checked; }); picked.turn = +$('#cmTurn').value / 100; return 'save'; }, 'primary']] });
+    wire: (b) => { $('#cmOpen', b).onclick = () => api('/api/cameramod?reveal=1', { method: 'POST' }).catch(() => {}); const tr = $('#cmTurn', b), tn = $('#cmTurnN', b); const fill = () => tr.style.setProperty('--fill', ((tr.value - 30) / 70 * 100) + '%'); fill(); tr.oninput = () => { tn.value = tr.value; fill(); }; tn.oninput = () => { const n = +tn.value; if (tn.value !== '' && n >= 30 && n <= 100) { tr.value = Math.round(n); fill(); } }; tn.onchange = () => { tn.value = tr.value = Math.max(30, Math.min(100, Math.round(+tn.value || 100))); fill(); }; },
+    actions: [['Cancel', null, 'ghost'], ...(st.on ? [['Remove the mod', 'remove', 'danger']] : []), ['Save the mod', () => { picked = {}; document.querySelectorAll('#dlgBody [data-cam]').forEach((c) => { picked[c.dataset.cam] = c.checked; }); picked.turn = Math.max(30, Math.min(100, Math.round(+$('#cmTurnN').value || +$('#cmTurn').value))) / 100; return 'save'; }, 'primary']] });
   if (!act) return false;
   const body = act === 'remove' ? {} : picked;
   try {
