@@ -58,6 +58,15 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
       ok('Save the mod writes the mod folder with the crystal kept close', man && man.parts.STA_22 === 'near' && fs.existsSync(path.join(mod, 'MODELS/SPACE/POI/CRYSTAL/ENTITIES/CRYSTALDATA.ENTITY.MBIN')));
       await p.waitForSelector('.sw-quietnote'); ok('Build check says the mod is on and the chip says quiet', /mod is on/.test(await p.innerText('.sw-quietnote')) && /quiet/.test(await p.evaluate(() => document.querySelector('.sw-sndrow .sw-sndchip').innerText)));
       await p.screenshot({ path: path.join(SP, 'sw-quiet.png') });
+      // the Mods page lists the same parts and can take the mod away and put it back (owner 2026-12-20)
+      await p.click('.sw-quietnote [data-a="modspage"]'); await p.waitForSelector('#modQuiet .mod-parts li');
+      ok('the Mods page lists the quietened part', /Condensed Stellar Ice|STA_22/.test(await p.innerText('#modQuiet')) && /^on$/i.test(await p.textContent('#modQuiet .mod-pill')));
+      await p.screenshot({ path: path.join(SP, 'mods-quiet.png') });
+      await p.click('[data-md="alloff"]'); await p.click('#dlgActs .btn.danger'); await p.waitForSelector('[data-md="allback"]');
+      ok('Turn off all removes the quiet parts mod', !fs.existsSync(mod));
+      await p.click('[data-md="allback"]'); await p.waitForSelector('[data-md="alloff"]');
+      ok('Turn them back on puts it back', fs.existsSync(path.join(mod, 'quietparts.json')));
+      await p.click('[data-s="shipwright"]'); await p.waitForSelector('.sw-quietnote');
       await p.click('.sw-quietnote [data-a="quietmod"]'); await p.waitForSelector('.qm-row');
       await p.locator('#dlgBody').screenshot({ path: path.join(SP, 'sw-quiet-dialog.png') });
       await p.click('#qmCopy'); await p.waitForTimeout(400);

@@ -102,6 +102,8 @@ Corvette build tools. **Tune up** puts parts in the order the game reads them so
 
 Copy, paste, load and save builds, including TAZ's files and Charon Forge `.blend` files.
 
+**Parts that make sounds**: the build check lists them, loudest first, and the quiet parts mod turns them down in the game.
+
 </td>
 </tr>
 <tr>
@@ -207,6 +209,27 @@ Ready-made lighting, backdrops from any `.blend`, and **Render a picture**.
 Build a corvette in Charon Forge or a base in NMS Base Builder, press Ctrl+S in Blender, and it's in your save. DryDock backs the save up each time and asks before a build goes anywhere you didn't mean.
 
 **3D prints**: your posed traveller or a corvette as a solid STL sized in mm, with a preview before you export.
+
+</td>
+</tr>
+</table>
+
+## Game mods
+
+<table>
+<tr>
+<td width="58%"><a href="docs/guide/shots/mods.webp"><img src="docs/guide/shots/mods.webp" alt="Mods"></a></td>
+<td width="42%" valign="top">
+
+### Mods
+
+Small mods DryDock makes from your own game files and puts in the game's mods folder. Nothing to download.
+
+**Camera mod**: look all the way up and down on foot, free look all the way round your starship, photo mode without its 150 m limit, a free camera for filming while the game keeps running, a steady follow camera for recording, and a slower third-person swing.
+
+**Quiet parts**: turn off the loud parts on your corvettes and bases, or keep them to close range. Share the settings with your crew as a code.
+
+Turn every DryDock mod off and back on in one click.
 
 </td>
 </tr>

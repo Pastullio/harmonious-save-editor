@@ -1,0 +1,328 @@
+package main
+
+// Camera mod (owner 2026-12-20: "rotate the camera in-game a full 360 degrees in any direction" and "record in a 3rd
+// person view"). Every camera limit is in one game file, GCCAMERAGLOBALS.GLOBAL.MBIN (GcCameraGlobals, layout from
+// MBINCompiler's libMBIN of 2026-11-26, template 0xD5FFF8AB73711BCB). Like the quiet parts mod, DryDock copies this
+// PC's own file, changes a few numbers and writes it to GAMEDATA\MODS\HarmoniousDryDock_Camera, which the game reads
+// when it starts (and shows its mod notice). Only the player's own game changes.
+//
+// Choices:
+//   foot   the third-person cameras on foot (GcCameraFollowSettings Character*Cam) look nearly straight up and down
+//   ship   the starship and corvette follow cameras: free look turns all the way round, and up and down
+//   photo  photo mode flies 100 km from the traveller (150 m by default) at twice the speed
+//   film   the build camera flies 100 km out, a free camera while the game keeps running (the "film mode" trick)
+//   follow the on-foot camera sits centred behind the traveller, a little further back, without swinging ahead
+//   turn   (owner 2026-12-20: "make the 3rd person camera swing a little slower", turning with the mouse, ship and on
+//          foot) scales how fast the third-person cameras turn: each follow camera's HorizRotationAngleMaxPerFrame and
+//          VertRotationSpeed, and ShipCamLookInterp (the ship's free look). MouseSensitivity is left alone: it also
+//          drives first person and aiming
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"math"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+const (
+	cameraModName     = "HarmoniousDryDock_Camera"
+	cameraManifest    = "cameramod.json"
+	cameraGlobalsGUID = 0xD5FFF8AB73711BCB
+	camData           = 0x20 // MBIN header
+	camFollowSize     = 0x110
+)
+
+// GcCameraFollowSettings fields used here
+const (
+	cfBackMaxDistance    = 0x1C
+	cfHorizRotMaxFrame   = 0x50
+	cfVertRotationSpeed  = 0xFC
+	cfBackMinDistance    = 0x20
+	cfLookStickLimit     = 0x5C
+	cfOffsetX            = 0x7C
+	cfVelocityAnticipate = 0xD8
+	cfVertRotationMax    = 0xE8
+	cfVertRotationMin    = 0xEC
+)
+
+// GcCameraGlobals fields used here
+const (
+	cgBuildingModeMaxDistance = 0x4D08
+	cgPhotoModeMaxDistance    = 0x4F38
+	cgPhotoModeMaxDistSpace   = 0x4F44
+	cgPhotoModeMoveSpeed      = 0x4F48
+	cgShipCamLookInterp       = 0x4FA4
+)
+
+// on-foot cameras, 0x1030 (CharacterAbandCam) to 0x3230 (CharacterUnderwaterJetpackCam), one every 0x110
+func footCams() []int {
+	var out []int
+	for p := 0x1030; p <= 0x3230; p += camFollowSize {
+		out = append(out, p)
+	}
+	return out
+}
+
+// the ones you walk, run and fight with, for the steady follow camera
+var followCams = []int{0x1250, 0x1470, 0x1AD0, 0x2570, 0x2CE0, 0x2DF0} // Airborne, Combat, Indoor, Run, Unarmed, Underground
+
+// AlienShip, Corvette, Dropship, RobotShip, RoyalShip, SailShip, ScienceShip, Shuttle, Spaceship
+var shipCams = []int{0x09D0, 0x3340, 0x3450, 0x3BC0, 0x3CD0, 0x3DE0, 0x3EF0, 0x4000, 0x4110}
+
+type cameraChoice struct {
+	Foot   bool `json:"foot"`
+	Ship   bool `json:"ship"`
+	Photo  bool `json:"photo"`
+	Film   bool `json:"film"`
+	Follow bool    `json:"follow"`
+	Turn   float64 `json:"turn,omitempty"` // 0.3-1 of the game's speed; 0 or 1 leaves it
+}
+
+func (c cameraChoice) turning() bool { return c.Turn > 0 && c.Turn < 0.999 }
+
+func (c cameraChoice) any() bool { return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() }
+
+type cameraMod struct {
+	By     string            `json:"by"`
+	Made   string            `json:"made"`
+	Stamp  map[string]string `json:"stamp"`
+	Choice cameraChoice      `json:"choice"`
+	Files  []string          `json:"files"`
+}
+
+func cameraModDir() (string, error) {
+	banks := gameBanks()
+	if banks == "" {
+		return "", errors.New("DryDock couldn't find No Man's Sky on this PC")
+	}
+	return filepath.Join(filepath.Dir(banks), "MODS", cameraModName), nil
+}
+
+func readCameraMod(dir string) (*cameraMod, error) {
+	b, err := os.ReadFile(filepath.Join(dir, cameraManifest))
+	if err != nil {
+		return nil, err
+	}
+	var m cameraMod
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// the camera globals' path in the archives
+func cameraGlobalsPath() string {
+	for _, f := range allGameFiles() {
+		if n := normGamePath(f); strings.HasSuffix(n, "gccameraglobals.global.mbin") {
+			return n
+		}
+	}
+	return ""
+}
+
+type camFile struct{ b []byte }
+
+func (c camFile) f(p int) float64 { return float64(math.Float32frombits(binary.LittleEndian.Uint32(c.b[camData+p:]))) }
+func (c camFile) set(p int, v float64) {
+	binary.LittleEndian.PutUint32(c.b[camData+p:], math.Float32bits(float32(v)))
+}
+
+// a number the layout says is a sensible float: anything else means the file isn't laid out as expected
+func sane(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) && math.Abs(v) < 1e7 }
+
+// angles may be stored in degrees or radians: keep the unit the file uses
+func camAngle(cur, deg float64) float64 {
+	if math.Abs(cur) > 2*math.Pi+0.01 {
+		return deg
+	}
+	return deg * math.Pi / 180
+}
+
+// each follow camera starts with its name (NMSString0x10): printable, or empty
+func followNameOK(c camFile, p int) bool {
+	for _, ch := range c.b[camData+p : camData+p+0x10] {
+		if ch == 0 {
+			break
+		}
+		if ch < 0x20 || ch > 0x7E {
+			return false
+		}
+	}
+	return true
+}
+
+// patchCameraGlobals returns the file with the choices made; an error when it isn't the layout this knows
+func patchCameraGlobals(b []byte, ch cameraChoice) ([]byte, error) {
+	if _, err := openMbin(b, cameraGlobalsGUID, "The game's camera settings"); err != nil {
+		return nil, err
+	}
+	if len(b) < camData+0x5110 {
+		return nil, errors.New("the game's camera settings are shorter than this layout")
+	}
+	c := camFile{append([]byte(nil), b...)}
+	all := append(append(footCams(), shipCams...), followCams...)
+	for _, p := range all {
+		if !followNameOK(c, p) {
+			return nil, errors.New("the game's camera settings aren't laid out as expected")
+		}
+		for _, f := range []int{cfHorizRotMaxFrame, cfVertRotationSpeed, cfBackMaxDistance, cfBackMinDistance, cfLookStickLimit, cfOffsetX, cfVelocityAnticipate, cfVertRotationMax, cfVertRotationMin} {
+			if !sane(c.f(p + f)) {
+				return nil, errors.New("the game's camera settings aren't laid out as expected")
+			}
+		}
+	}
+	for _, f := range []int{cgBuildingModeMaxDistance, cgPhotoModeMaxDistance, cgPhotoModeMaxDistSpace, cgPhotoModeMoveSpeed, cgShipCamLookInterp} {
+		if !sane(c.f(f)) {
+			return nil, errors.New("the game's camera settings aren't laid out as expected")
+		}
+	}
+	vert := func(p int) {
+		ref := c.f(p + cfVertRotationMax)
+		if math.Abs(ref) < 1e-6 {
+			ref = c.f(p + cfVertRotationMin)
+		}
+		c.set(p+cfVertRotationMax, camAngle(ref, 85))
+		c.set(p+cfVertRotationMin, camAngle(ref, -85))
+	}
+	if ch.Foot {
+		for _, p := range footCams() {
+			vert(p)
+		}
+	}
+	if ch.Ship {
+		for _, p := range shipCams {
+			vert(p)
+			c.set(p+cfLookStickLimit, camAngle(c.f(p+cfLookStickLimit), 180))
+		}
+	}
+	if ch.Photo {
+		c.set(cgPhotoModeMaxDistance, math.Max(c.f(cgPhotoModeMaxDistance), 100000))
+		c.set(cgPhotoModeMaxDistSpace, math.Max(c.f(cgPhotoModeMaxDistSpace), 100000))
+		c.set(cgPhotoModeMoveSpeed, c.f(cgPhotoModeMoveSpeed)*2)
+	}
+	if ch.Film {
+		c.set(cgBuildingModeMaxDistance, math.Max(c.f(cgBuildingModeMaxDistance), 100000))
+	}
+	if ch.Follow {
+		for _, p := range followCams {
+			c.set(p+cfOffsetX, 0)
+			c.set(p+cfBackMinDistance, c.f(p+cfBackMinDistance)*1.4)
+			c.set(p+cfBackMaxDistance, c.f(p+cfBackMaxDistance)*1.4)
+			c.set(p+cfVelocityAnticipate, 0)
+		}
+	}
+	if ch.turning() {
+		k := math.Max(0.3, ch.Turn)
+		for _, p := range append(footCams(), shipCams...) {
+			c.set(p+cfHorizRotMaxFrame, c.f(p+cfHorizRotMaxFrame)*k)
+			c.set(p+cfVertRotationSpeed, c.f(p+cfVertRotationSpeed)*k)
+		}
+		c.set(cgShipCamLookInterp, c.f(cgShipCamLookInterp)*k)
+	}
+	return c.b, nil
+}
+
+func writeCameraMod(ch cameraChoice) (*cameraMod, string, error) {
+	dir, err := cameraModDir()
+	if err != nil {
+		return nil, "", err
+	}
+	if _, err := os.Stat(dir); err == nil {
+		if _, err := readCameraMod(dir); err != nil {
+			return nil, dir, errors.New("the folder " + dir + " exists but wasn't made by DryDock, so it's left alone")
+		}
+	}
+	if !ch.any() {
+		return nil, dir, os.RemoveAll(dir)
+	}
+	src := cameraGlobalsPath()
+	if src == "" {
+		return nil, dir, errors.New("DryDock couldn't find the game's camera settings in its files")
+	}
+	b, err := gameFile(src)
+	if err != nil {
+		return nil, dir, err
+	}
+	out, err := patchCameraGlobals(b, ch)
+	if err != nil {
+		return nil, dir, err
+	}
+	tmp := dir + ".new"
+	os.RemoveAll(tmp)
+	rel := strings.ToUpper(src)
+	p := filepath.Join(tmp, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return nil, dir, err
+	}
+	if err := os.WriteFile(p, out, 0o644); err != nil {
+		os.RemoveAll(tmp)
+		return nil, dir, err
+	}
+	m := &cameraMod{By: "Harmonious DryDock", Made: time.Now().Format(time.RFC3339), Stamp: gameStamp(), Choice: ch, Files: []string{rel}}
+	sort.Strings(m.Files)
+	mb, _ := json.MarshalIndent(m, "", "  ")
+	if err := os.WriteFile(filepath.Join(tmp, cameraManifest), mb, 0o644); err != nil {
+		os.RemoveAll(tmp)
+		return nil, dir, err
+	}
+	os.RemoveAll(dir)
+	if err := os.Rename(tmp, dir); err != nil {
+		os.RemoveAll(tmp)
+		return nil, dir, err
+	}
+	return m, dir, nil
+}
+
+// GET /api/cameramod: {found, folder, running, on, choice, stale}; POST {foot, ship, photo, film, follow} (all off
+// removes it); POST ?reveal=1 opens the folder
+func handleCameraMod(w http.ResponseWriter, r *http.Request) {
+	dir, err := cameraModDir()
+	if r.Method == http.MethodGet {
+		out := map[string]any{"found": err == nil, "folder": dir, "running": gameRunning()}
+		if err == nil {
+			if m, e := readCameraMod(dir); e == nil {
+				out["on"], out["choice"] = true, m.Choice
+				out["stale"] = !sameStamp(m.Stamp, gameStamp())
+			}
+		}
+		writeJSON(w, out)
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "use GET or POST", http.StatusMethodNotAllowed)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	if r.URL.Query().Get("reveal") == "1" {
+		p := dir
+		if _, e := os.Stat(p); e != nil {
+			p = filepath.Dir(dir)
+		}
+		if e := reveal(p); e != nil {
+			http.Error(w, e.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+		return
+	}
+	var ch cameraChoice
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&ch); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	m, dir, err := writeCameraMod(ch)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "on": m != nil, "folder": dir, "running": gameRunning()})
+}

@@ -594,6 +594,28 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .sw-dup { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 500; color: #fff; background: #e08a3c; white-space: nowrap; }
 .sw-dup.first { color: var(--text); background: transparent; border: 1px solid color-mix(in srgb, #e08a3c 70%, transparent); }
 .sw-fixes { display: inline-flex; gap: 6px; flex: none; }
+.cm-list { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.cm-row { align-items: flex-start; }
+.cm-row input { margin-top: 3px; }
+.ll-cols.mods-cols { margin-top: 4px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.mod-card h3 { display: flex; align-items: center; gap: 10px; }
+.mod-pill { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; color: var(--dim); background: var(--bg-2); border: 1px solid var(--line); font-weight: 600; }
+.mod-pill.on { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); border-color: transparent; }
+.mod-pill.warn { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); border-color: transparent; }
+.mod-acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.mod-parts { list-style: none; margin: 8px 0; padding: 0; }
+.mod-parts li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.mod-parts li:first-child { border-top: 0; }
+.cm-turn { display: block; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
+.cm-turn .cm-turn-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.cm-turn input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 8px; border-radius: 99px; cursor: pointer; margin: 0;
+  background: linear-gradient(to right, var(--sec, var(--accent)) 0 var(--fill, 100%), var(--line-2) var(--fill, 100%) 100%); }
+.cm-turn input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--sec, var(--accent)); box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: grab; }
+.cm-turn input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--sec, var(--accent)); box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: grab; }
+.cm-turn input[type=range]:focus-visible { outline: 2px solid var(--sec, var(--accent)); outline-offset: 6px; }
+.cm-turn .cm-turn-num { display: flex; align-items: center; gap: 4px; flex: none; }
+.cm-turn .cm-turn-num input { width: 64px; text-align: right; font: inherit; font-weight: 600; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg, transparent); color: inherit; }
+.cm-turn .cm-turn-ends { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; padding-right: 92px; }
 .sw-onlydup, .sw-onlysnd { font-size: 13px; }
 .sw-sound { margin-top: 10px; display: grid; gap: 6px; }
 .sw-sound p { margin: 0; }
@@ -2008,7 +2030,7 @@ function download(bytes, name) { const u = URL.createObjectURL(new Blob([bytes])
 
 // ------------------------------------------------------------------ navigation
 const SECTIONS = [
-  ['overview', 'Overview'], ['shipwright', 'Shipwright'], ['livelink', 'LiveLink'], ['coords', 'Coordinates'], ['library', 'Dock Yard'],
+  ['overview', 'Overview'], ['shipwright', 'Shipwright'], ['livelink', 'LiveLink'], ['mods', 'Mods'], ['coords', 'Coordinates'], ['library', 'Dock Yard'],
   ['exosuit', 'Traveller'], ['ships', 'Starships'], ['tools', 'Multi-tools'], ['freighter', 'Freighter'], ['vehicles', 'Exocraft'], ['companions', 'Companions'], ['traveller', 'Holograms'],   // ids are older than the names (owner 2026-11-25: Exosuit became Traveller, Traveller became Holograms)
   ['bases', 'Bases'], ['storage', 'Storage'], ['cargo', 'Cargo'],
   ['knowledge', 'Knowledge'], ['rewards', 'Rewards'], ['standing', 'Standing'], ['difficulty', 'Difficulty'],
@@ -2016,7 +2038,7 @@ const SECTIONS = [
 ];
 // The sidebar in groups of related pages, each with a faint tint of its own colour behind it.
 const NAV_GROUPS = [
-  { tint: '#2fc3d6', ids: ['overview', 'shipwright', 'livelink', 'coords', 'library'] },          // getting around and your fleet
+  { tint: '#2fc3d6', ids: ['overview', 'shipwright', 'livelink', 'mods', 'coords', 'library'] },          // getting around and your fleet
   { tint: '#a37bff', ids: ['exosuit', 'ships', 'tools', 'freighter', 'vehicles', 'companions', 'traveller'] }, // what you carry and ride
   { tint: '#ff8a70', ids: ['bases', 'storage', 'cargo'] },                                         // where things are kept
   { tint: '#7ba2ff', ids: ['knowledge', 'rewards', 'standing', 'difficulty'] },                   // progress and settings
@@ -2025,7 +2047,7 @@ const NAV_GROUPS = [
 // Spectrum: each section's colour sweeps down the sidebar, teal and aqua through blue, violet, magenta, rose and coral
 // (owner's pick), then sky, periwinkle and steel for progress and settings, mint (item names) and slate (raw data).
 // One bright base per section; light mode darkens it automatically.
-const SECTION_COLORS = { overview: '#2fc3d6', shipwright: '#36d6c3', livelink: '#38c4e2', coords: '#3cb6ea', library: '#6598ff', exosuit: '#7d8bff', ships: '#9083ff', tools: '#a37bff', freighter: '#c77dff', vehicles: '#f06fd0', companions: '#ff6f9f', traveller: '#ff7690', bases: '#ff8079', storage: '#ff8a70', cargo: '#ffa086', knowledge: '#5ab8f0', rewards: '#7ba2ff', standing: '#9a8cff', difficulty: '#a3b3cf', items: '#3fd9a3', raw: '#8fb3c4' };
+const SECTION_COLORS = { overview: '#2fc3d6', shipwright: '#36d6c3', livelink: '#38c4e2', mods: '#3abde8', coords: '#3cb6ea', library: '#6598ff', exosuit: '#7d8bff', ships: '#9083ff', tools: '#a37bff', freighter: '#c77dff', vehicles: '#f06fd0', companions: '#ff6f9f', traveller: '#ff7690', bases: '#ff8079', storage: '#ff8a70', cargo: '#ffa086', knowledge: '#5ab8f0', rewards: '#7ba2ff', standing: '#9a8cff', difficulty: '#a3b3cf', items: '#3fd9a3', raw: '#8fb3c4' };
 const secColor = (id) => SECTION_COLORS[id];
 function applySection(id) {
   const c = secColor(id);
@@ -2076,7 +2098,7 @@ function renderSide() {
   const L = navLayout();
   if (S.navEdit) { renderNavEdit(L, label); updateStatus(); return; }
   $('#nav').classList.remove('nav-editing');
-  $('#nav').innerHTML = L.groups.map((gr) => { const ids = gr.ids.filter((id) => label[id] && !L.hidden.has(id) && (APP || id !== 'livelink')); return ids.length ? `<div class="nav-group" style="--tint:${gr.tint}">${ids.map(btn).join('')}</div>` : ''; }).join('');
+  $('#nav').innerHTML = L.groups.map((gr) => { const ids = gr.ids.filter((id) => label[id] && !L.hidden.has(id) && (APP || (id !== 'livelink' && id !== 'mods'))); return ids.length ? `<div class="nav-group" style="--tint:${gr.tint}">${ids.map(btn).join('')}</div>` : ''; }).join('');
   applySection(S.section);
   $('#nav').querySelectorAll('button').forEach((b) => b.onclick = () => go(b.dataset.s));
   updateStatus();
@@ -5368,9 +5390,11 @@ async function renderSettingsDialog() {
     <label class="field" style="margin-top:10px"><span>Screenshot folder (optional; Steam's No Man's Sky folder is used anyway)</span><input class="input mono" id="rsSh" value="${esc(s.shots || '')}" placeholder="D:\\Pictures\\No Man's Sky"></label>
     <div class="two" style="margin-top:10px"><label class="field"><span>Size (pixels)</span><input class="input" id="rsS" type="number" min="256" max="2048" value="${s.size}"></label><label class="field"><span>Quality (samples)</span><input class="input" id="rsQ" type="number" min="4" max="512" value="${s.samples}"></label></div>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="rsAuto"${s.autoRender !== false ? ' checked' : ''}> Render corvettes without a cover automatically, in the background, when a save opens</label>
+    <h3 class="label" style="margin-top:18px">Game mods</h3><p data-keep>The camera mod and the quiet parts mod have their own page now. <button class="btn sm" type="button" id="rsCam">Open Mods</button></p>
     <h3 class="label" style="margin-top:18px">Something not found?</h3><p data-keep>A report lists where DryDock looked for your saves, the game, Blender and Charon Forge, and what it found. <button class="btn sm report-btn" type="button">Save a report for the developer</button></p>`,
     [['Cancel', false, 'ghost'], ['Save', true, 'primary']]);
   $('#dlgBody .report-btn').onclick = () => { $('#dlgX').click(); saveReport(); };
+  $('#rsCam').onclick = () => { $('#dlgX').click(); setTimeout(() => go('mods'), 50); };
   const ok = await okP;
   if (!ok) return;
   try {
@@ -6706,7 +6730,7 @@ async function shareCard(how, p, s) {
 
 // ------------------------------------------------------------------ Dock Yard (ship library)
 // brand-new sections wear a New badge in the menu until they've been opened once
-const NEW_SECTIONS = { library: 'hse-dockyard-seen', shipwright: 'hse-shipwright-seen', bases: 'hse-bases-seen', companions: 'hse-companions-seen', knowledge: 'hse-knowledge-seen', standing: 'hse-standing-seen', difficulty: 'hse-difficulty-seen', rewards: 'hse-rewards-seen', cargo: 'hse-cargo-seen', traveller: 'hse-traveller-seen', livelink: 'hse-livelink-seen' };
+const NEW_SECTIONS = { library: 'hse-dockyard-seen', shipwright: 'hse-shipwright-seen', bases: 'hse-bases-seen', companions: 'hse-companions-seen', knowledge: 'hse-knowledge-seen', standing: 'hse-standing-seen', difficulty: 'hse-difficulty-seen', rewards: 'hse-rewards-seen', cargo: 'hse-cargo-seen', traveller: 'hse-traveller-seen', livelink: 'hse-livelink-seen', mods: 'hse-mods-seen' };
 const seenSection = (id) => { try { return localStorage.getItem(NEW_SECTIONS[id]) === '1'; } catch (_) { return true; } };
 function markSeen(id) { try { localStorage.setItem(NEW_SECTIONS[id], '1'); } catch (_) {} const pill = document.querySelector(`nav [data-s="${id}"] .new-pill`); if (pill) pill.remove(); }
 const dockyardSeen = () => seenSection('library');
@@ -7680,7 +7704,8 @@ async function loadQuiet(force) {
 async function saveQuiet(parts) {
   const r = await api('/api/quiet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parts }) });
   if (!r.ok) throw new Error((await r.text()).trim());
-  const d = await r.json(); await loadQuiet(true); return d;
+  const d = await r.json(); if (Object.keys(parts || {}).length) try { localStorage.setItem('hse-quiet-last', JSON.stringify(parts)); } catch (_) {}
+  await loadQuiet(true); return d;
 }
 // Quiet settings as a code (owner 2026-12-17: the mod only quiets your own game, so crewmates can make the same one):
 // "HDQ1:" + base64 of deflate-raw JSON {v, p: {part ID: "o" off | "n" only up close}}; settings only, no game files
@@ -7716,7 +7741,7 @@ async function quietDialog(objs, preset) {
   const chosen = { ...QUIET.parts, ...(preset || {}) };
   for (const k of Object.keys(chosen)) if (!rows.has(k)) rows.set(k, { id: k, s: partSoundOf(k) || { kind: 'always' }, n: 0, here: false });
   const list = [...rows.values()].sort((a, b) => (b.here - a.here) || (b.s.reach || 0) - (a.s.reach || 0) || (a.s.kind === 'always' ? -1 : 1));
-  const nm = (id) => { const i = dbItem(id); return i ? i.name : id.replace(/^\^/, ''); };
+  const nm = (id) => { const i = dbItem(id) || dbItem('^' + soundKey(id)); return i ? i.name : id.replace(/^\^/, ''); };
   const html = `<p>Pick how each part should sound in the game. DryDock makes a small mod from your own game files and puts it in the game's mods folder.</p>
     ${list.length ? '' : '<p class="dim">No part of this build makes a sound of its own. Paste a crewmate\'s code below to make their mod.</p>'}
     <div class="qm-list">${list.map((r, i) => { const l = soundLevel(r.s), cur = chosen[soundKey(r.id)] || ''; return `<div class="qm-row"><span class="qm-nm">${l && l.t ? `<span class="sw-loud">${l.t}</span>` : ''}<b>${esc(nm(r.id))}</b> <span class="dim">${r.here ? (r.n > 1 ? '×' + r.n : '') : 'not on this corvette'}${r.s.reach ? ' · carries ' + r.s.reach.toLocaleString() + ' m' : r.s.kind === 'used' ? ' · when used' : ''}</span></span>
@@ -7755,6 +7780,105 @@ async function quietDialog(objs, preset) {
     return true;
   } catch (e) { toast('Couldn\'t make the mod: ' + e.message, true); return false; }
 }
+// Camera mod (owner 2026-12-20: turn the camera all the way round, and film in third person): DryDock copies the game's
+// own camera settings (GCCAMERAGLOBALS.GLOBAL.MBIN), changes the numbers picked here and puts it in the mods folder
+// (desktop/cameramod.go). Only this PC's game changes, from its next start.
+const CAMERA_CHOICES = [
+  ['foot', 'On foot: look all the way up and down', 'The third-person camera swings round your traveller and nearly straight up and down, to see their face or the sky above.'],
+  ['ship', 'Starship: free look all the way round', 'In the ship\'s third-person view, free look turns right round the ship and up and down. Corvettes too.'],
+  ['photo', 'Photo mode: no distance limit, twice as fast', 'Photo mode\'s camera can fly 100 km from you instead of 150 m, at twice the speed.'],
+  ['film', 'Free camera while the game runs (for filming)', 'The build camera can fly 100 km out instead of staying near you. Open build mode and fly it round your traveller, ship or base while everything keeps moving. Turn the build menu off with its hide button for clean footage.'],
+  ['follow', 'Steady follow camera (for recording)', 'On foot the camera sits centred behind your traveller, a little further back, and stops swinging ahead when you run.'],
+];
+function camFormHtml(ch) {
+  const t = Math.round((ch.turn || 1) * 100);
+  return `<div class="cm-list">${CAMERA_CHOICES.map(([k, tt, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${tt}</b><br><span class="dim">${d}</span></span></label>`).join('')}
+      <div class="cm-turn"><b>Third-person turn speed</b><br><span class="dim">How fast the camera turns with the mouse behind your ship and your traveller. Drag the slider or type a number from 30 to 100. First person and aiming stay as they are.</span><div class="cm-turn-row"><input type="range" id="cmTurn" min="30" max="100" step="1" value="${t}" aria-label="Third-person turn speed"><span class="cm-turn-num"><input type="number" id="cmTurnN" min="30" max="100" step="1" value="${t}" aria-label="Turn speed in percent">%</span></div><div class="cm-turn-ends dim"><span>30% slowest</span><span>100% game's normal speed</span></div></div></div>`;
+}
+function camFormWire(b) {
+  const tr = $('#cmTurn', b), tn = $('#cmTurnN', b); const fill = () => tr.style.setProperty('--fill', ((tr.value - 30) / 70 * 100) + '%'); fill();
+  tr.oninput = () => { tn.value = tr.value; fill(); };
+  tn.oninput = () => { const n = +tn.value; if (tn.value !== '' && n >= 30 && n <= 100) { tr.value = Math.round(n); fill(); } };
+  tn.onchange = () => { tn.value = tr.value = Math.max(30, Math.min(100, Math.round(+tn.value || 100))); fill(); };
+}
+function camFormRead(b) {
+  const ch = {}; b.querySelectorAll('[data-cam]').forEach((c) => { ch[c.dataset.cam] = c.checked; });
+  ch.turn = Math.max(30, Math.min(100, Math.round(+$('#cmTurnN', b).value || +$('#cmTurn', b).value))) / 100; return ch;
+}
+const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || (ch.turn > 0 && ch.turn < 0.999));
+async function saveCameraMod(ch) {
+  const d = await (await api('/api/cameramod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ch || {}) })).json();
+  if (d.on) try { localStorage.setItem('hse-camera-last', JSON.stringify(ch)); } catch (_) {}
+  return d;
+}
+// The Mods page (owner 2026-12-20: "is there a better spot than Settings?"): DryDock's own game mods in one place, the
+// camera mod's choices right on the page, the quiet parts mod's list, the other mods in the folder and Turn off all.
+const MODS = {};
+const lastMod = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } };
+async function modsLoad() {
+  const get = async (u) => { try { return await (await api(u)).json(); } catch (_) { return {}; } };
+  [MODS.cam, MODS.all] = await Promise.all([get('/api/cameramod'), get('/api/mods')]);
+  await loadQuiet(true);
+  await loadPartSounds(Object.keys(QUIET.parts)).catch(() => {});
+}
+const modPill = (on, stale) => stale ? '<span class="mod-pill warn">Needs remaking</span>' : on ? '<span class="mod-pill on">On</span>' : '<span class="mod-pill">Off</span>';
+PAGES.mods = (el) => {
+  el.innerHTML = `<div class="page-head"><div><h1>Mods</h1><p>Small mods DryDock makes from your own game files for the game's mods folder. They change only your game, from the next time it starts.</p></div></div>
+    <div id="modsWrap"><p class="dim">Looking at the mods folder…</p></div>`;
+  const draw = () => {
+    const w = $('#modsWrap', el); if (!w) return;
+    const cam = MODS.cam || {}, all = MODS.all || {}, others = all.others || [], ch = cam.choice || lastMod('hse-camera-last') || {};
+    if (!all.found) { w.innerHTML = '<section class="panel"><p>DryDock couldn\'t find No Man\'s Sky on this PC, so it can\'t make mods. It looks in your Steam libraries and the usual GOG folders.</p></section>'; return; }
+    const qn = Object.keys(QUIET.parts).length, anyOn = cam.on || QUIET.on;
+    const lastCam = lastMod('hse-camera-last'), lastQuiet = lastMod('hse-quiet-last');
+    const camClash = others.filter((m) => m.camera);
+    const nm = (id) => { const i = dbItem(id) || dbItem('^' + soundKey(id)); return i ? i.name : id.replace(/^\^/, ''); };
+    w.innerHTML = `${all.running ? '<p class="sw-quietnote warn" data-keep>The game is running. Changes here take effect the next time it starts.</p>' : ''}
+      <div class="ll-cols mods-cols"><div class="ll-col">
+      <section class="panel mod-card" id="modCam"><h3>Camera mod ${modPill(cam.on, cam.stale)}</h3>
+        <p class="dim">Turn the camera all the way round, take photo mode further, fly a free camera for filming and slow the third-person swing.</p>
+        ${cam.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. Save it again so it matches the new files.</p>' : ''}
+        ${camClash.length ? `<p class="sw-quietnote warn" data-keep>${camClash.map((m) => '<b>' + esc(m.name) + '</b>').join(', ')} also change${camClash.length > 1 ? '' : 's'} the camera settings. The game only takes one copy of that file, so only one of them works.</p>` : ''}
+        ${camFormHtml(ch)}
+        <div class="mod-acts">${cam.on ? '<button class="btn danger ghost" type="button" data-md="camoff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="camsave">${cam.on ? 'Save changes' : 'Make the mod'}</button></div>
+      </section></div><div class="ll-col">
+      <section class="panel mod-card" id="modQuiet"><h3>Quiet parts ${modPill(QUIET.on, QUIET.stale)}</h3>
+        <p class="dim">Turn off, or keep to close range, the sounds of parts on your corvettes and bases, such as the space station's Condensed Stellar Ice.</p>
+        ${QUIET.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. <button class="link" type="button" data-md="quietredo">Make it again</button></p>' : ''}
+        ${qn ? `<ul class="mod-parts">${Object.entries(QUIET.parts).sort((a, b) => nm(a[0]).localeCompare(nm(b[0]))).map(([id, v]) => `<li><span>${esc(nm(id))}</span><span class="dim">${v === 'off' ? 'Off' : 'Only up close'}</span></li>`).join('')}</ul>`
+          : '<p class="dim small">No parts quietened yet. Shipwright\'s Build check shows which parts of a corvette make sounds, loudest first.</p>'}
+        <div class="mod-acts">${QUIET.on ? '<button class="btn danger ghost" type="button" data-md="quietoff">Remove the mod</button>' : !qn && lastQuiet ? '<button class="btn ghost" type="button" data-md="quietback">Turn back on</button>' : ''}<button class="btn ghost" type="button" data-md="sw">Pick parts in Shipwright</button><button class="btn primary" type="button" data-md="quiet">${qn ? 'Change…' : 'Paste a crewmate\'s code…'}</button></div>
+      </section>
+      <section class="panel mod-card"><h3>Your mods folder</h3>
+        ${anyOn ? '<p>DryDock\'s mods are on. <button class="btn small danger ghost" type="button" data-md="alloff">Turn off all DryDock mods</button></p>' : (lastCam && camAny(lastCam)) || lastQuiet ? '<p>DryDock\'s mods are off. <button class="btn small" type="button" data-md="allback">Turn them back on</button></p>' : ''}
+        ${others.length ? `<h4>Other mods</h4><ul class="mod-parts">${others.map((m) => `<li><span>${esc(m.name)}</span><span class="dim">${plural(m.files, 'file')}${m.camera ? ' · camera settings' : ''}</span></li>`).join('')}</ul>` : '<p class="dim small">No other mods are in it.</p>'}
+        <ul class="qm-notes dim">
+          <li>While any mod is in this folder, the game shows its mod warning screen as it loads.</li>
+          <li>Mods change only your game. Your crew hear and see their own game files, so they make the same mods in their DryDock (the quiet parts mod has a code to share).</li>
+          <li>After a game update, DryDock asks to make its mods again from the new files.</li>
+        </ul>
+        <p class="dim small">Folder: <span class="mono">${esc(all.folder || '')}</span> <button class="link" type="button" data-md="folder">Open it</button></p>
+      </section></div></div>`;
+    camFormWire($('#modCam', w));
+    w.querySelectorAll('[data-md]').forEach((b) => b.onclick = async () => {
+      const k = b.dataset.md, busy = async (fn) => { b.disabled = true; try { await fn(); } catch (e) { toast('Couldn\'t change the mod: ' + e.message, true); } await modsLoad(); draw(); };
+      if (k === 'folder') return api('/api/mods?reveal=1', { method: 'POST' }).catch((e) => toast(e.message, true));
+      if (k === 'sw') return go('shipwright');
+      if (k === 'camsave') return busy(async () => { const c = camFormRead($('#modCam', w)); if (!camAny(c)) { if (!cam.on) { toast('Tick at least one choice, or move the turn speed, first.', true); return; } } const d = await saveCameraMod(c); toast(!d.on ? 'Camera mod removed.' : `Camera mod saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
+      if (k === 'camoff') return busy(async () => { await saveCameraMod({}); toast('Camera mod removed. The camera is back to normal from the next time the game starts.'); });
+      if (k === 'quiet') { if (await quietDialog([])) { await modsLoad(); draw(); } return; }
+      if (k === 'quietredo') return busy(async () => { await saveQuiet(QUIET.parts); toast('Quiet parts mod made again from this version of the game.'); });
+      if (k === 'quietoff') return busy(async () => { await saveQuiet({}); toast('Quiet parts mod removed. The parts sound as usual from the next time the game starts.'); });
+      if (k === 'quietback') return busy(async () => { await saveQuiet(lastQuiet); toast('Quiet parts mod is back on.'); });
+      if (k === 'alloff') {
+        if ((await dialog('Turn off all DryDock mods?', '<p>The camera mod and the quiet parts mod are taken out of the game\'s mods folder. DryDock remembers your settings, so Turn them back on puts them back.</p>', [['Cancel', false, 'ghost'], ['Turn them off', true, 'danger']])) !== true) return;
+        return busy(async () => { if (cam.on) await saveCameraMod({}); if (QUIET.on) await saveQuiet({}); toast('DryDock\'s mods are off from the next time the game starts.'); });
+      }
+      if (k === 'allback') return busy(async () => { if (lastCam && camAny(lastCam)) await saveCameraMod(lastCam); if (lastQuiet && Object.keys(lastQuiet).length) await saveQuiet(lastQuiet); toast('DryDock\'s mods are back on from the next time the game starts.'); });
+    });
+  };
+  modsLoad().then(draw);
+};
 async function fillSoundCheck(box, objs, done) {
   try { await loadPartSounds(objs.map((o) => str(g(o, 'ObjectID')))); }
   catch (e) { box.innerHTML = `<p class="dim">DryDock couldn't read which parts make sounds: ${esc(e.message)}. It needs the game installed on this PC.</p>`; return; }
@@ -7768,7 +7892,7 @@ async function fillSoundCheck(box, objs, done) {
   const loud = [...groups.always.values()].some((x) => (soundLevel(x.s) || {}).k === 'loud');
   box.innerHTML = !na && !nu ? `<p class="dim">No part of this build makes a sound of its own. <button class="link" type="button" data-a="quietmod">${QUIET.on ? 'Quiet parts mod is on: change it' : 'Got a crewmate\'s quiet parts code?'}</button></p>`
     : `<div class="sw-sndhead"><b>Parts that make sounds</b>${hint('Read from your game files: the sounds a part plays itself, loudest first. Loud ones carry all over the ship (the game hears them up to 10,000 m away; most parts 90 m). Engines, thrusters and the ship\'s hum come from the game, not from parts, so they aren\'t listed. The save can\'t switch a part\'s sound off; the quiet parts mod can.')}<span class="sw-sndbtns"><button class="btn small" type="button" data-a="showsnd">Show them</button><button class="btn small" type="button" data-a="quietmod">Quiet them in the game…</button></span></div>
-      ${QUIET.stale ? '<p class="sw-quietnote warn">Your quiet parts mod was made for an older version of the game. <button class="link" type="button" data-a="quietredo">Make it again</button></p>' : QUIET.on ? `<p class="sw-quietnote">Quiet parts mod is on (${plural(Object.keys(QUIET.parts).length, 'part')}). <button class="link" type="button" data-a="quietmod">Change it</button></p>` : loud ? '<p class="sw-quietnote">Loud parts carry all over the ship. <button class="link" type="button" data-a="quietmod">Quiet them in the game…</button></p>' : ''}
+      ${QUIET.stale ? '<p class="sw-quietnote warn">Your quiet parts mod was made for an older version of the game. <button class="link" type="button" data-a="quietredo">Make it again</button></p>' : QUIET.on ? `<p class="sw-quietnote">Quiet parts mod is on (${plural(Object.keys(QUIET.parts).length, 'part')}). <button class="link" type="button" data-a="quietmod">Change it</button> · <button class="link" type="button" data-a="modspage">All your mods</button></p>` : loud ? '<p class="sw-quietnote">Loud parts carry all over the ship. <button class="link" type="button" data-a="quietmod">Quiet them in the game…</button></p>' : ''}
       ${na ? `<div class="sw-sndrow"><span class="sw-snd always">All the time · ${na.toLocaleString()}</span>${chips(groups.always)}</div>` : ''}
       ${nu ? `<div class="sw-sndrow"><span class="sw-snd used">When used · ${nu.toLocaleString()}</span>${chips(groups.used)}</div>` : ''}
       ${some ? '<p class="dim small">* Only some of the shapes the game picks for this part make the sound.</p>' : ''}`;
@@ -9424,6 +9548,7 @@ PAGES.shipwright = (el) => {
       if (a === 'tune') { const objs = g(base, 'Objects'), next = tunedOrder(objs), moved = next.filter((o, k) => o !== objs[k]).length; if (!moved) { toast('Already in the right order'); return; } commit(next, `Tuned up: ${plural(moved, 'part')} moved`); }
       // Show them (owner 2026-11-22): open Parts, list only the duplicates and the parts under them, with the extra copies selected
       if (a === 'corvsample') { corvetteSample(b); return; }
+      if (a === 'modspage') { go('mods'); return; }
       if (a === 'quietmod') { if (await quietDialog(g(base, 'Objects'))) render(); return; }
       if (a === 'quietredo') { b.disabled = true; try { await saveQuiet(QUIET.parts); toast('Quiet parts mod made again from this version of the game.'); } catch (e) { toast(e.message, true); } render(); return; }
       if (a === 'showsnd') { const d = $m('details.sw-parts'); W.onlySnd = true; W.onlyDup = false; W.q = ''; W.sel = new Set(g(base, 'Objects').map((o, k) => partSoundOf(str(g(o, 'ObjectID'))) ? k : -1).filter((k) => k >= 0)); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlySnd'); if (c) { c.checked = true; c.closest('label').hidden = false; } const c2 = $m('#swOnlyDup'); if (c2) c2.checked = false; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
