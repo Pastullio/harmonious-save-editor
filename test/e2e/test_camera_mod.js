@@ -1,4 +1,4 @@
-// Camera mod (owner 2026-12-20): Settings › Camera mod… writes GAMEDATA/MODS/HarmoniousDryDock_Camera with this PC's own
+// Camera mod (owner 2026-12-20): the Mods page writes GAMEDATA/MODS/HarmoniousDryDock_Camera with this PC's own
 // GCCAMERAGLOBALS.GLOBAL.MBIN, changed as picked; Remove takes it away. The archive is a stand-in made by the test.
 // Usage: node test/e2e/test_camera_mod.js <fixture dir from make_fixture.py> <PCBANKS with gccameraglobals.global.mbin> <scratch>
 const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const path = require('path'); const fs = require('fs'); const { spawn } = require('child_process');
@@ -17,18 +17,24 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   try {
     await p.goto(url); await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#settingsBtn', { timeout: 60000 });
+    // another mod that also changes the camera, and one that doesn't
+    fs.mkdirSync(game + '/MODS/FarCam/GCDATA', { recursive: true }); fs.writeFileSync(game + '/MODS/FarCam/GCDATA/GCCAMERAGLOBALS.GLOBAL.MBIN', 'x');
+    fs.mkdirSync(game + '/MODS/Clouds', { recursive: true }); fs.writeFileSync(game + '/MODS/Clouds/a.mbin', 'x');
     await p.click('#settingsBtn'); await p.waitForSelector('#rsCam'); await p.click('#rsCam');
-    await p.waitForSelector('[data-cam="foot"]');
-    ok('the dialog lists the five choices', (await p.$$('[data-cam]')).length === 5);
-    ok('no Remove before there is a mod', !(await p.$('#dlgActs .btn.danger')));
+    await p.waitForSelector('#modCam [data-cam="foot"]');
+    ok('Settings opens the Mods page', await p.isVisible('[data-s="mods"][aria-current="page"]'));
+    ok('the page lists the five choices', (await p.$$('[data-cam]')).length === 5);
+    ok('no Remove before there is a mod', !(await p.$('[data-md="camoff"]')));
+    ok('the other mods are listed', /FarCam/.test(await p.textContent('#modsWrap')) && /Clouds/.test(await p.textContent('#modsWrap')));
+    ok('the clash with another camera mod is pointed out', /FarCam<\/b> also changes the camera/.test(await p.innerHTML('#modCam')));
     for (const k of ['foot', 'ship', 'film']) await p.check(`[data-cam="${k}"]`);
     await p.$eval('#cmTurn', (r) => { r.value = '60'; r.dispatchEvent(new Event('input')); });
     ok('the box follows the slider', (await p.inputValue('#cmTurnN')) === '60');
     await p.fill('#cmTurnN', '45'); ok('typing moves the slider', (await p.inputValue('#cmTurn')) === '45');
     await p.fill('#cmTurnN', '500'); await p.press('#cmTurnN', 'Tab'); ok('a number past 100 is held to 100', (await p.inputValue('#cmTurnN')) === '100' && (await p.inputValue('#cmTurn')) === '100');
     await p.fill('#cmTurnN', '60'); await p.press('#cmTurnN', 'Tab');
-    await p.screenshot({ path: path.join(SP, 'camera-dialog.png') });
-    await p.click('#dlgActs .btn.primary');
+    await p.evaluate(() => document.querySelectorAll('*').forEach((e) => { if (e.scrollTop) e.scrollTop = 0; })); await p.screenshot({ path: path.join(SP, 'mods-page.png') });
+    await p.click('[data-md="camsave"]');
     await p.waitForFunction(() => /Camera mod saved/.test(document.body.innerText), null, { timeout: 15000 });
     const file = mod + '/GCCAMERAGLOBALS.GLOBAL.MBIN';
     ok('the mod is written', fs.existsSync(file) && fs.existsSync(mod + '/cameramod.json'));
@@ -39,9 +45,18 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('photo mode left alone', Math.abs(f32(m, 0x4F38) - 150) < 1e-3);
     ok('the ship turns at 60%', Math.abs(f32(m, 0x4110 + 0x50) - 0.6 * 10) < 1e-3 && Math.abs(f32(m, 0x4FA4) - 0.6 * 8) < 1e-3);
     // the dialog remembers, and Remove takes it away
-    await p.click('#settingsBtn'); await p.waitForSelector('#rsCam'); await p.click('#rsCam'); await p.waitForSelector('[data-cam="foot"]');
+    await p.waitForSelector('[data-md="camoff"]');
+    ok('the page says it is on', /On/.test(await p.textContent('#modCam .mod-pill')));
+    await p.click('[data-s="overview"]'); await p.click('[data-s="mods"]'); await p.waitForSelector('#modCam [data-cam="foot"]');
     ok('the choices are remembered', await p.isChecked('[data-cam="ship"]') && !(await p.isChecked('[data-cam="photo"]')) && (await p.inputValue('#cmTurn')) === '60');
-    await p.click('#dlgActs .btn.danger');
+    // Turn off all, then back on
+    await p.click('[data-md="alloff"]'); await p.click('#dlgActs .btn.danger');
+    await p.waitForFunction(() => /mods are off/.test(document.body.innerText), null, { timeout: 15000 });
+    ok('Turn off all takes the camera mod away', !fs.existsSync(mod) && fs.existsSync(game + '/MODS/FarCam'));
+    await p.waitForSelector('[data-md="allback"]'); await p.click('[data-md="allback"]');
+    await p.waitForFunction(() => /back on/.test(document.body.innerText), null, { timeout: 15000 });
+    ok('Turn them back on puts it back as it was', fs.existsSync(file) && Math.abs(f32(fs.readFileSync(file), 0x4110 + 0x50) - 6) < 1e-3);
+    await p.waitForSelector('[data-md="camoff"]'); await p.click('[data-md="camoff"]');
     await p.waitForFunction(() => /Camera mod removed/.test(document.body.innerText), null, { timeout: 15000 });
     ok('Remove takes the folder away', !fs.existsSync(mod));
     // a folder DryDock didn't make is left alone
