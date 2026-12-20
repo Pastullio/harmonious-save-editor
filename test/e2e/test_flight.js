@@ -42,7 +42,12 @@ const [FX, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => {
     await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
     ok('put back restores the grid', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60; }, ids0));
     // Optimise: best class, boost within the limit found in flight tests
+    // the button sits on the folded bar: fold it shut first, Optimise must work without opening it
+    await p.evaluate(() => { document.querySelector('.sw-flight').open = false; });
     await p.click('[data-fl="opt"]');
+    ok('Optimise on the bar leaves the fold shut', await p.evaluate(() => !document.querySelector('.sw-flight').open));
+    await p.locator('.sw-flight > summary').screenshot({ path: require('path').join(process.argv[3], 'flight-bar.png') });
+    await p.evaluate(() => { document.querySelector('.sw-flight').open = true; });
     const o = await p.evaluate(() => { const sp = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')); return { b: chargedBoost(sp), c: sp.filter((x) => x.charged).length, best: sp.every((x) => x.n === x.L.best), first: sp.filter((x) => x.L.kind === 'Flight control').every((x) => x.charged), sum: document.querySelector('.sw-flight .bc-sum').textContent }; });
     console.log('     ' + JSON.stringify(o));
     ok('Optimise keeps boost within the limit, flight control supercharged', o.best && o.first && o.b <= 1.7301 && o.b > 1.5 && /% of the safe limit/.test(o.sum));

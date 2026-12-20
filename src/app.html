@@ -626,6 +626,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .bc-sec > summary:hover { background: color-mix(in srgb, var(--sec, var(--accent)) 8%, transparent); }
 .bc-t { font-weight: 600; flex: none; }
 .bc-sum { flex: 1; min-width: 0; font-size: 13.5px; }
+.bc-opt { flex: none; margin-left: auto; }
 .bc-sum.warn { color: #e08a3c; }
 .bc-sec > .bc-body, .bc-sec > ul { padding: 2px 12px 12px; }
 .bc-sec .sw-sndrow, .bc-sec li { background: var(--bg); }
@@ -8051,6 +8052,7 @@ function fillFlightCheck(body, i, rerender) {
   const log = flightStore('hse-flight-log') || [];
   const nm = (x) => { const d = dbItem('^' + x.base); return d ? d.name : x.L.kind; };
   if (!sp.length) {
+    { const ob = body.closest('details')?.querySelector('[data-fl="opt"]'); if (ob) ob.hidden = true; }
     body.innerHTML = '<p class="dim">No speed modules on this corvette. Boost and turning upgrades are Flight control (corvette), Pulse engine and Launch thruster modules.</p>';
     bcSummary(body, 'No speed modules'); return;
   }
@@ -8059,8 +8061,7 @@ function fillFlightCheck(body, i, rerender) {
     ${better.length ? `<div class="toolbar"><button class="btn small" type="button" data-fl="best">Use the best class (${better.length})</button>${hint('Swaps each speed module that isn\'t the best class for the best one of the same kind, on the same slot, with a new seed. The game rolls its numbers when it shows it.')}</div>` : ''}
     ${sp.some((x) => /^CV_PULSE/.test(x.base)) ? '<p class="dim small">The ship pulse engine upgrade, S class, can roll higher than the corvette pulse engine module (boost up to +25% against +20%).</p>' : ''}
     <div class="fl-opt"><div><b>Boost from supercharged speed modules: ${Math.round(load * 100)}% of the safe limit</b><span class="bc-bar${load > 1 ? ' over' : ''}"><i style="width:${Math.min(100, Math.round(load * 100))}%"></i></span></div>
-      <p class="dim small">${load > 1 ? 'Over the limit: past it, corvettes flipped end over end under boost in flight tests.' : 'Within the limit corvettes flew fine in flight tests, large and small alike.'} Turning can go as high as it likes; boost is what breaks the ship.</p>
-      <button class="btn primary small" type="button" data-fl="opt">Optimise</button>${hint('Sets every speed module to its best class, then supercharges them in order (flight control and pulse engines first, as they add turning) for as long as the boost stays within the limit found in flight tests. Other slots on the grid are left as they are.')}</div>
+      <p class="dim small">${load > 1 ? 'Over the limit: past it, corvettes flipped end over end under boost in flight tests.' : 'Within the limit corvettes flew fine in flight tests, large and small alike.'} Turning can go as high as it likes; boost is what breaks the ship.</p></div>
     <div class="sw-sndhead"><b>Flight test</b>${hint('Finds how much the speed modules can be pushed before flying goes haywire. Pick a level, Save to game, fly it with boost, then tell DryDock how it flew. Try a small and a large corvette; the safe level is then known for every size.')}</div>
     <p class="dim small">Supercharged: ${c} of ${plural(sp.length, 'speed module')}; ${grid} of ${slotsN} slots on the whole grid${grid > 4 ? ' (the game normally gives 4)' : ''}.</p>
     <div class="fl-levels" role="group" aria-label="Supercharged speed modules">${FLIGHT_LEVELS.map(([k, t]) => `<button class="btn small" type="button" data-lv="${k}" aria-pressed="${lv === k}">${t}${k === 'none' ? '' : ` <span class="dim">${flightLevelCount(k, sp.length)}</span>`}</button>`).join('')}</div>
@@ -8068,7 +8069,9 @@ function fillFlightCheck(body, i, rerender) {
     <div class="fl-ask"><span>How did it fly${lv ? ` at ${esc(FLIGHT_LEVELS.find((x) => x[0] === lv)[1])}` : ''}?</span><button class="btn small" type="button" data-fv="fine">Fine</button><button class="btn small" type="button" data-fv="haywire">Went haywire</button></div>
     ${log.length ? `<div class="sw-sndhead"><b>Your flight tests</b></div><ul class="bc-list fl-log">${log.slice(-12).reverse().map((e, j) => `<li><span>${esc(e.name)} <span class="dim">${e.size ? meters(e.size) + ' · ' : ''}${e.c} of ${e.n} supercharged</span></span><span class="${e.v === 'fine' ? 'ok' : 'bad'}-text">${e.v === 'fine' ? 'Fine' : 'Haywire'}</span><button class="btn small ghost" type="button" data-fx="${log.length - 1 - j}" aria-label="Remove">×</button></li>`).join('')}</ul>` : ''}`;
   const tech = () => g(g(ps(), 'ShipOwnership')[i], 'Inventory_TechOnly');
-  body.querySelector('[data-fl="opt"]')?.addEventListener('click', () => { flightSnapshot(i); const r = optimiseFlight(tech()); toast(`Optimised: ${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / SAFE_BOOST * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); });
+  const optBtn = body.closest('details')?.querySelector('[data-fl="opt"]');
+  if (optBtn) optBtn.hidden = !sp.length;
+  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech()); toast(`Optimised: ${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / SAFE_BOOST * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
   body.querySelector('[data-fl="best"]')?.addEventListener('click', () => { flightSnapshot(i); const n = bestSpeedModules(tech()); toast(`${plural(n, 'module')} set to the best class. Press Save to game to keep it.`); rerender(); });
   body.querySelector('[data-fl="back"]')?.addEventListener('click', async () => {
     if (!(await dialog('Put it back?', '<p>The technology grid goes back to how it was before the first flight-test change, from this PC\'s copy. Anything installed in the game since then is replaced too.</p>', [['Cancel', false, 'ghost'], ['Put it back', true, 'primary']]))) return;
@@ -9800,7 +9803,7 @@ PAGES.shipwright = (el) => {
       <details class="bc-sec sw-sound"${foldAttr('bc-sound')}><summary><span class="bc-t">Sounds</span><span class="bc-sum dim">Looking for parts that make sounds…</span></summary><div class="bc-body" data-keep></div></details>
       <details class="bc-sec sw-size"${foldAttr('bc-size')}><summary><span class="bc-t">Size and handling</span><span class="bc-sum dim">Measuring…</span></summary><div class="bc-body" data-keep></div></details>
       <details class="bc-sec sw-cost"${foldAttr('bc-cost')}><summary><span class="bc-t">Frame cost</span><span class="bc-sum dim">Measuring…</span></summary><div class="bc-body" data-keep></div></details>` : ''}${base ? `
-      <details class="bc-sec sw-flight"${foldAttr('bc-flight')}><summary><span class="bc-t">Speed modules</span><span class="bc-sum dim"></span></summary><div class="bc-body" data-keep></div></details>` : ''}</div></div></div>
+      <details class="bc-sec sw-flight"${foldAttr('bc-flight')}><summary><span class="bc-t">Speed modules</span><span class="bc-sum dim"></span><button class="btn primary small bc-opt" type="button" data-fl="opt" title="Sets every speed module to its best class, then supercharges them in order (flight control and pulse engines first, as they add turning) for as long as the boost stays within the limit found in flight tests. Other slots on the grid are left as they are.">Optimise</button></summary><div class="bc-body" data-keep></div></details>` : ''}</div></div></div>
     ${base ? `<details class="panel sw-parts"${foldAttr('sw-parts')}><summary>Parts <span class="dim sw-count">${plural(H.objs.length, 'part')}</span></summary><div class="sw-parts-head"><input class="input" id="swQ" type="search" placeholder="Search parts" value="${esc(W.q)}">
       <label class="check sw-onlysnd" title="Lists only the parts that play a sound in the game"${W.onlySnd ? '' : ' hidden'}><input type="checkbox" id="swOnlySnd"${W.onlySnd ? ' checked' : ''}> Only parts with sounds <span class="dim"></span></label>
       <label class="check sw-onlyidx" title="Lists only the parts Build check picked out"${W.onlyIdx ? '' : ' hidden'}><input type="checkbox" id="swOnlyIdx"${W.onlyIdx ? ' checked' : ''}> Only <span class="sw-onlyidx-what">${esc(W.onlyIdxWhat || 'picked parts')}</span> <span class="dim">${W.onlyIdx ? W.onlyIdx.size.toLocaleString() : ''}</span></label>
