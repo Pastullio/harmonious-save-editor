@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 43, 0),
+    "version": (1, 43, 1),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -2089,7 +2089,9 @@ def pick_ray(context, arm, origin, direction):
 # Body parts to pose (owner, 2026-11-11): each is the joint(s) it turns at and every stick that belongs to it, by the
 # game's joint names. A part shows only when the traveller has it (its joints move part of the body).
 BODY_PARTS = (
-    ("head", "Head", ("neck_01_01",), r"neck_.*|head_.*"),
+    # the races' heads hang on their own neck beside the standard one (owner 2026-12-20, a Gek: Head only moved the fin;
+    # the face, jaw, snout and eyes are on Gek_NeckJNT), so Head turns both, each at its own joint (2 cm apart)
+    ("head", "Head", ("neck_01_01", "Gek_NeckJNT", "Vyk_NeckJNT", "Kor_NeckJNT"), r"neck_.*|head_.*|(Gek|Vyk|Kor)_.*"),
     ("torso", "Torso", ("spine_01",), r"spine_.*"),
     ("r_arm", "Right arm", ("r_arm_Clavicle",), r"r_arm_(Clavicle|Shoulder|Elbow)"),
     ("l_arm", "Left arm", ("l_arm_Clavicle",), r"l_arm_(Clavicle|Shoulder|Elbow)"),
