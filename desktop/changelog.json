@@ -1,5 +1,13 @@
 [
  {
+  "version": "2026.12.20.1514",
+  "date": "2026-12-20",
+  "notes": [
+   "Copy to a new slot makes a separate save: the copy gets its own identity, so with cross-save on the game no longer shows SAVE CONFLICT for the original and the copy",
+   "Copies made by an older DryDock are marked on the save list (Same save as slot N) with Make it a separate save, which backs up the copy first and leaves the original alone"
+  ]
+ },
+ {
   "version": "2026.12.17.1738",
   "date": "2026-12-17",
   "notes": [
