@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.20.1556",
+  "version": "2026.12.20.1920",
   "date": "2026-12-20",
-  "size": 15729664,
-  "sha256": "ca69fc04a4d60546308cfe60cadaedc739ee3b74d729a1979f3fe63dbd7db42f",
-  "notes": "LiveLink 1.43.2: Body parts' Head turns the whole head on Gek, Korvax and Vy'keen travellers (their face, jaw and eyes hang on a neck of their own)\nLiveLink 1.43.2: pressing a body-part button lets go of bones you clicked on the body, so turning the head no longer swings an arm you picked before\nDryDock tells you when Blender has an older LiveLink add-on and offers to install the new one. Please update LiveLink for this release",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.20.1556/HarmoniousSaveEditor.exe",
+  "size": 15882752,
+  "sha256": "4003a00a8b741dcef911586276028aa9927ca6c7e9c613c56d4326526cfcddd0",
+  "notes": "New Mods page (under LiveLink): DryDock's game mods in one place, made from your own game files.\nCamera mod: look all the way up and down on foot, free look all the way round your starship, photo mode without its distance limit, a free camera for filming while the game runs, and a steady follow camera.\nThird-person turn speed: a slider (or type a number) to slow how fast the camera swings with the mouse, ship and on foot.\nQuiet parts are listed on the Mods page too, with Turn off all DryDock mods and Turn them back on.\nThe Mods page lists the other mods in your mods folder and warns when another one also changes the camera.\nMods change only your game, from its next start; the game shows its mod warning while loading.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.20.1920/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

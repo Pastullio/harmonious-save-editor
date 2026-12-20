@@ -1,5 +1,17 @@
 [
  {
+  "version": "2026.12.20.1920",
+  "date": "2026-12-20",
+  "notes": [
+   "New Mods page (under LiveLink): DryDock's game mods in one place, made from your own game files.",
+   "Camera mod: look all the way up and down on foot, free look all the way round your starship, photo mode without its distance limit, a free camera for filming while the game runs, and a steady follow camera.",
+   "Third-person turn speed: a slider (or type a number) to slow how fast the camera swings with the mouse, ship and on foot.",
+   "Quiet parts are listed on the Mods page too, with Turn off all DryDock mods and Turn them back on.",
+   "The Mods page lists the other mods in your mods folder and warns when another one also changes the camera.",
+   "Mods change only your game, from its next start; the game shows its mod warning while loading."
+  ]
+ },
+ {
   "version": "2026.12.20.1556",
   "date": "2026-12-20",
   "notes": [
