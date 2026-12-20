@@ -617,7 +617,27 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .cm-turn .cm-turn-num input { width: 64px; text-align: right; font: inherit; font-weight: 600; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg, transparent); color: inherit; }
 .cm-turn .cm-turn-ends { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; padding-right: 92px; }
 .sw-onlydup, .sw-onlysnd { font-size: 13px; }
-.sw-sound { margin-top: 10px; display: grid; gap: 6px; }
+.sw-sound .bc-body, .bc-body { display: grid; gap: 6px; }
+.bc-sec { margin-top: 8px; border-radius: var(--r-sm); background: var(--well); }
+.bc-sec > summary { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; list-style: none; border-radius: var(--r-sm); }
+.bc-sec > summary::-webkit-details-marker { display: none; }
+.bc-sec > summary::before { content: ""; flex: none; width: 7px; height: 7px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: rotate(-45deg); transition: transform .15s; margin-right: 2px; }
+.bc-sec[open] > summary::before { transform: rotate(45deg); }
+.bc-sec > summary:hover { background: color-mix(in srgb, var(--sec, var(--accent)) 8%, transparent); }
+.bc-t { font-weight: 600; flex: none; }
+.bc-sum { flex: 1; min-width: 0; font-size: 13.5px; }
+.bc-sum.warn { color: #e08a3c; }
+.bc-sec > .bc-body, .bc-sec > ul { padding: 2px 12px 12px; }
+.bc-sec .sw-sndrow, .bc-sec li { background: var(--bg); }
+.bc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bc-stat { padding: 8px 10px; border-radius: var(--r-sm); background: var(--bg); display: flex; flex-direction: column; gap: 2px; }
+.bc-stat b { font-size: 18px; } .bc-stat span { font-size: 12.5px; }
+.bc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bc-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--bg); }
+.bc-list li > span:first-child { flex: 1; min-width: 0; }
+.bc-bar { flex: none; width: 90px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bc-bar i { display: block; height: 100%; background: var(--sec, var(--accent)); }
+.bc-body > p { margin: 0; }
 .sw-sound p { margin: 0; }
 .sw-sndhead { display: flex; align-items: center; gap: 8px; }
 .sw-sndrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--well); }
@@ -7879,9 +7899,130 @@ PAGES.mods = (el) => {
   };
   modsLoad().then(draw);
 };
+// ------------------------------------------------------------------ Build check, kept short (owner 2026-12-20: "this
+// will start to REALLY fill up the Build Check section … simplified and then with a click it shows the details").
+// Each part of it is one line that says the gist; a click opens the details. Problems stay in sight.
+function bcSummary(body, text, kind) {
+  const d = body && body.closest('details'); if (!d) return;
+  const s = d.querySelector('.bc-sum'); if (!s) return;
+  s.textContent = text; s.className = 'bc-sum' + (kind ? ' ' + kind : '');
+}
+function buildRulesHtml(H) {
+  const row = ([k, t, fix]) => `<li class="${k}"><span class="sw-ic"></span><span>${esc(t)}</span>${fix === 'dedupe' ? '<span class="sw-fixes"><button class="btn small" type="button" data-a="showdup">Show them</button><button class="btn small" type="button" data-a="dedupe">Remove them</button></span>' : fix ? `<button class="btn small" type="button" data-a="${fix}">Tune up</button>` : ''}</li>`;
+  const ok = H.out.filter((x) => x[0] === 'ok'), bad = H.out.filter((x) => x[0] !== 'ok');
+  return (bad.length ? `<ul>${bad.map(row).join('')}</ul>` : '')
+    + (ok.length ? `<details class="bc-sec bc-rules"${foldAttr('bc-rules')}><summary><span class="ok bc-ic"><span class="sw-ic"></span></span><span class="bc-t">${bad.length ? 'The rest is fine' : 'Ready to fly'}</span><span class="bc-sum dim">${plural(ok.length, 'check')} passed</span></summary><ul>${ok.map(row).join('')}</ul></details>` : '');
+}
+// Size and handling, Frame cost: what each part costs, from the game files (desktop/corvetteweigh.go)
+const WEIGH = { parts: new Map(), handling: undefined, costs: false };
+async function loadWeigh(ids) {
+  const want = [...new Set(ids)].filter((id) => !WEIGH.parts.has(id));
+  if (!want.length && WEIGH.handling !== undefined) return WEIGH;
+  const d = await (await api('/api/model/corvette/weigh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: want.length ? want : ['B_COK_D'] }) })).json();
+  for (const id of want) WEIGH.parts.set(id, (d.parts || {})[id] || null);
+  WEIGH.handling = d.handling || null; WEIGH.costs = !!d.costs;
+  return WEIGH;
+}
+async function loadPartBoxes(ids) {
+  const want = [...new Set(ids)].filter((id) => !HOLO_BOXES.has(id)); if (!want.length) return;
+  const got = await (await api('/api/model/boxes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: want }) })).json();
+  for (const id of want) HOLO_BOXES.set(id, got[id] || null);
+}
+// every part's box in the corvette's space (as the hologram draws them), with the object index it came from
+function buildPartBoxes(objs) {
+  const out = [];
+  objs.forEach((o, k) => {
+    const id = str(g(o, 'ObjectID')).replace(/^\^/, ''), grp = holoGroup(id); if (grp === 'wire') return;
+    const p = g(o, 'Position'), u = g(o, 'Up'), at = g(o, 'At'); if (!Array.isArray(p) || p.length < 3) return;
+    const P = [num(p[0]), num(p[1]), num(p[2])]; if (!P.every(Number.isFinite)) return;
+    const sc0 = Array.isArray(u) ? Math.hypot(num(u[0]), num(u[1]), num(u[2])) : 1, sc = Number.isFinite(sc0) && sc0 > 0 ? Math.min(sc0, 6) : 1;
+    const A0 = Array.isArray(at) ? [num(at[0]), num(at[1]), num(at[2])] : [0, 0, 1], al = Math.hypot(...A0) || 1, A = A0.map((v) => v / al);
+    const U = Array.isArray(u) && sc0 > 0 ? [num(u[0]) / sc0, num(u[1]) / sc0, num(u[2]) / sc0] : [0, 1, 0];
+    const R = [U[1] * A[2] - U[2] * A[1], U[2] * A[0] - U[0] * A[2], U[0] * A[1] - U[1] * A[0]];
+    let b = HOLO_BOXES.get(id) || holoGuessBox(id, grp); if (b[3] - b[0] > 14 && b[5] - b[2] > 14) b = [-3, 0, -3, 3, 3, 3];
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let q = 0; q < 8; q++) {
+      const lx = (q & 1 ? b[3] : b[0]) * sc, ly = (q & 2 ? b[4] : b[1]) * sc, lz = (q & 4 ? b[5] : b[2]) * sc;
+      for (let d = 0; d < 3; d++) { const v = P[d] + R[d] * lx + U[d] * ly + A[d] * lz; if (Number.isFinite(v)) { lo[d] = Math.min(lo[d], v); hi[d] = Math.max(hi[d], v); } }
+    }
+    if (lo[0] < 1e8) out.push({ k, id, lo, hi });
+  });
+  return out;
+}
+const boundsOf = (bx, skip) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const b of bx) { if (skip && skip.has(b.k)) continue; for (let d = 0; d < 3; d++) { lo[d] = Math.min(lo[d], b.lo[d]); hi[d] = Math.max(hi[d], b.hi[d]); } } return { lo, hi, size: [0, 1, 2].map((d) => Math.max(0, hi[d] - lo[d])) }; };
+// the parts that stretch the build on each of its six sides: the few outermost parts whose removal shrinks it the most
+// per part (at least 2 m), so a lone spike or a stray decoration is named and the hull itself isn't
+function stretchParts(bx) {
+  const picked = new Set(), sides = [];
+  const lim = Math.min(10, 3 + Math.ceil(bx.length * 0.01));
+  for (let d = 0; d < 3; d++) for (const dir of [-1, 1]) {
+    const ext = bx.map((b) => ({ b, e: dir > 0 ? b.hi[d] : -b.lo[d] })).sort((x, y) => y.e - x.e);
+    let best = null;
+    for (let n = 1; n <= Math.min(lim, ext.length - 1); n++) { const gain = ext[0].e - ext[n].e; if (gain >= 2 && (!best || gain / n > best.gain / best.n + 1e-9)) best = { n, gain }; }
+    if (best) { const ks = ext.slice(0, best.n).map((x) => x.b.k); ks.forEach((k) => picked.add(k)); sides.push({ d, dir, gain: best.gain, ks }); }
+  }
+  return { picked, sides };
+}
+const STAT_KINDS = ['Corvette Main Engine', 'Corvette Rear Thruster', 'Corvette Light Thruster', 'Corvette Flight Stabiliser', 'Corvette Flight Stabliser', 'Corvette Reactor Module', 'Corvette Shield Generator', 'Corvette Weapon System'];
+const STAT_COUNTED = 3;   // players report only the first three of each kind add stats
+function extraStatParts(objs) {
+  const seen = {}, extra = [];
+  objs.forEach((o, k) => { const info = dbItem(str(g(o, 'ObjectID'))), sub = info && info.sub; if (!sub || !STAT_KINDS.includes(sub)) return; const n = (seen[sub] = (seen[sub] || 0) + 1); if (n > STAT_COUNTED) extra.push({ k, sub }); });
+  return extra;
+}
+const meters = (v) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString() + ' m';
+async function fillSizeCheck(body, objs, showIdx) {
+  const ids = objs.map((o) => str(g(o, 'ObjectID')).replace(/^\^/, ''));
+  try { await Promise.all([loadPartBoxes(ids), loadWeigh(ids)]); } catch (e) { body.innerHTML = `<p class="dim">DryDock couldn't measure the parts: ${esc(e.message)}. It needs the game installed on this PC.</p>`; bcSummary(body, 'Needs the game on this PC'); return; }
+  if (!body.isConnected) return;
+  const bx = buildPartBoxes(objs); if (!bx.length) { bcSummary(body, 'No parts to measure'); return; }
+  const all = boundsOf(bx), st = stretchParts(bx), without = boundsOf(bx, st.picked);
+  // length along the longer level axis (x or z), height is y
+  const lx = all.size[0] >= all.size[2] ? 0 : 2, wx = 2 - lx;
+  const L = all.size[lx], Wd = all.size[wx], Ht = all.size[1], L2 = without.size[lx], W2 = without.size[wx], H2 = without.size[1];
+  const longest = Math.max(L, Wd, Ht), h = WEIGH.handling;
+  const share = h && h.maxBounds > 0 ? Math.min(1, longest / h.maxBounds) : null;
+  const damp = h && h.maxTurnDamping > 0 ? (h.maxTurnDamping <= 1 ? h.maxTurnDamping * 100 : h.maxTurnDamping) : null;
+  const extra = extraStatParts(objs), name = (k) => { const id = str(g(objs[k], 'ObjectID')), i = dbItem(id); return i ? i.name : id.replace(/^\^/, ''); };
+  const sideName = (d, dir) => d === 1 ? (dir > 0 ? 'top' : 'bottom') : d === lx ? (dir > 0 ? 'one end' : 'the other end') : (dir > 0 ? 'one side' : 'the other side');
+  const shorter = Math.max(0, L - L2), sum = `${meters(L)} long × ${meters(Wd)} wide × ${meters(Ht)} tall`
+    + (st.picked.size ? ` · ${plural(st.picked.size, 'part')} ${st.picked.size === 1 ? 'stretches' : 'stretch'} it` : '') + (extra.length ? ` · ${plural(extra.length, 'stat part')} that don't count` : '');
+  const kinds = {}; extra.forEach((x) => { (kinds[x.sub] = kinds[x.sub] || []).push(x.k); });
+  body.innerHTML = `<div class="bc-grid"><div class="bc-stat"><b>${meters(L)}</b><span class="dim">long</span></div><div class="bc-stat"><b>${meters(Wd)}</b><span class="dim">wide</span></div><div class="bc-stat"><b>${meters(Ht)}</b><span class="dim">tall</span></div></div>
+    <p class="dim small">The game gives corvette parts no weight: it slows a corvette's turning by how big the build is${h && h.maxBounds > 0 ? `, up to its size limit of ${meters(h.maxBounds)}${damp != null ? ` (turning damped by up to ${Math.round(damp)}%)` : ''}. This one is about ${Math.round(share * 100)}% of that limit` : ''}. So the parts that cost you the most are the ones sticking out furthest. An estimate from the game's numbers, not yet checked in flight.</p>
+    ${st.picked.size ? `<div class="sw-sndhead"><b>Parts that stretch the ship</b><span class="sw-sndbtns"><button class="btn small" type="button" data-bc="stretch">Show them</button></span></div>
+      <ul class="bc-list">${st.sides.sort((a, b) => b.gain - a.gain).map((sd) => `<li><span>${esc([...new Set(sd.ks.map(name))].join(', '))} <span class="dim">on ${sideName(sd.d, sd.dir)}</span></span><span class="dim">${meters(sd.gain)} ${sd.d === 1 ? 'taller' : sd.d === lx ? 'longer' : 'wider'}</span><button class="btn small" type="button" data-bcs="${sd.ks.join(',')}">Show</button></li>`).join('')}</ul>
+      <p class="dim small">Without them: ${meters(L2)} × ${meters(W2)} × ${meters(H2)}${shorter > 0.05 ? `, ${meters(shorter)} shorter` : ''}.</p>` : '<p class="dim small">No part sticks out on its own: the size comes from the hull itself.</p>'}
+    ${extra.length ? `<div class="sw-sndhead"><b>Stat parts that don't count</b>${hint('Players report that only the first three of each kind of stat part (main engines, thrusters, stabilisers, reactors, shields, weapons), in the order the game reads them, add to the corvette\'s stats. The rest only add size.')}<span class="sw-sndbtns"><button class="btn small" type="button" data-bc="extra">Show them</button></span></div>
+      <ul class="bc-list">${Object.entries(kinds).map(([sub, ks]) => `<li><span>${esc(sub.replace(/^Corvette /, ''))} <span class="dim">×${ks.length} past the first ${STAT_COUNTED}</span></span><button class="btn small" type="button" data-bcs="${ks.join(',')}">Show</button></li>`).join('')}</ul>` : ''}`;
+  body.querySelector('[data-bc="stretch"]')?.addEventListener('click', () => showIdx([...st.picked], 'parts that stretch the ship'));
+  body.querySelector('[data-bc="extra"]')?.addEventListener('click', () => showIdx(extra.map((x) => x.k), "stat parts that don't count"));
+  body.querySelectorAll('[data-bcs]').forEach((b) => b.addEventListener('click', () => showIdx(b.dataset.bcs.split(',').map(Number), 'picked parts')));
+  bcSummary(body, sum, share != null && share >= 1 ? 'warn' : '');
+}
+async function fillCostCheck(body, objs, showIdx) {
+  const ids = objs.map((o) => str(g(o, 'ObjectID')).replace(/^\^/, ''));
+  try { await loadWeigh(ids); } catch (e) { body.innerHTML = `<p class="dim">DryDock couldn't measure the parts: ${esc(e.message)}. It needs the game installed on this PC.</p>`; bcSummary(body, 'Needs the game on this PC'); return; }
+  if (!body.isConnected) return;
+  const by = new Map();
+  ids.forEach((id, k) => { const w = WEIGH.parts.get(id); const r = by.get(id) || { id, n: 0, ks: [], w }; r.n++; r.ks.push(k); by.set(id, r); });
+  const rows = [...by.values()], tris = (r) => (r.w ? r.w.tris : 0) * r.n, total = rows.reduce((t, r) => t + tris(r), 0);
+  const name = (id) => { const i = dbItem('^' + id); return i ? i.name : id; };
+  const top = rows.filter((r) => tris(r) > 0).sort((a, b) => tris(b) - tris(a)).slice(0, 8);
+  const costed = rows.filter((r) => r.w && r.w.cost != null).sort((a, b) => b.w.cost * b.n - a.w.cost * a.n).slice(0, 5);
+  if (!top.length && !costed.length) { body.innerHTML = '<p class="dim">The game files have no drawing figures for these parts.</p>'; bcSummary(body, 'No figures for these parts'); return; }
+  const pct = (v) => total ? Math.round(v / total * 100) : 0;
+  const lead = top.slice(0, 3).filter((r) => pct(tris(r)) >= 5);
+  body.innerHTML = `<p class="dim small">What the game draws for each kind of part, most first: the triangles in its model at full detail, from your game files. This is for frame rate and loading, not flight. Corvette modules the game builds on the fly (cockpits, walls, hull shapes) aren't fully counted.</p>
+    <ul class="bc-list">${top.map((r) => `<li><span>${esc(name(r.id))} <span class="dim">×${r.n}</span></span><span class="dim">${Math.round(tris(r) / 1000).toLocaleString()}k triangles</span><span class="bc-bar"><i style="width:${pct(tris(r))}%"></i></span><span class="dim" style="width:34px;text-align:right">${pct(tris(r))}%</span><button class="btn small" type="button" data-bcs="${r.ks.join(',')}">Show</button></li>`).join('')}</ul>
+    ${costed.length ? `<div class="sw-sndhead"><b>The game's own cost table</b>${hint("The game keeps a frame-time figure for many base parts (\"Active 0\" in FuriousFurby's Asset Atlas). Its units aren't known, so it's only good for comparing parts. Corvette modules aren't in it.")}</div>
+      <ul class="bc-list">${costed.map((r) => `<li><span>${esc(name(r.id))} <span class="dim">×${r.n}</span></span><span class="dim">${r.w.cost.toFixed(3)} each</span><button class="btn small" type="button" data-bcs="${r.ks.join(',')}">Show</button></li>`).join('')}</ul>` : ''}`;
+  body.querySelectorAll('[data-bcs]').forEach((b) => b.addEventListener('click', () => showIdx(b.dataset.bcs.split(',').map(Number), 'picked parts')));
+  bcSummary(body, lead.length ? 'Heaviest: ' + lead.map((r) => `${name(r.id)} ×${r.n} (${pct(tris(r))}%)`).join(', ') : `${Math.round(total / 1000).toLocaleString()}k triangles, spread evenly`);
+}
 async function fillSoundCheck(box, objs, done) {
   try { await loadPartSounds(objs.map((o) => str(g(o, 'ObjectID')))); }
-  catch (e) { box.innerHTML = `<p class="dim">DryDock couldn't read which parts make sounds: ${esc(e.message)}. It needs the game installed on this PC.</p>`; return; }
+  catch (e) { box.innerHTML = `<p class="dim">DryDock couldn't read which parts make sounds: ${esc(e.message)}. It needs the game installed on this PC.</p>`; bcSummary(box, 'Needs the game on this PC'); return; }
   if (!box.isConnected) return;
   const groups = { always: new Map(), used: new Map() };
   for (const o of objs) { const id = str(g(o, 'ObjectID')), s = partSoundOf(id); if (!s) continue; const m = groups[s.kind] || groups.used, k = soundKey(id); m.set(k, { id, s, n: ((m.get(k) || {}).n || 0) + 1 }); }
@@ -7897,6 +8038,9 @@ async function fillSoundCheck(box, objs, done) {
       ${nu ? `<div class="sw-sndrow"><span class="sw-snd used">When used · ${nu.toLocaleString()}</span>${chips(groups.used)}</div>` : ''}
       ${some ? '<p class="dim small">* Only some of the shapes the game picks for this part make the sound.</p>' : ''}`;
   box.insertAdjacentHTML('beforeend', '<p class="dim small">A sound missing or wrong? <button class="link" type="button" data-a="corvsample">Save corvette files for the developer</button></p>');
+  { const loudN = [...groups.always.values()].filter((x) => (soundLevel(x.s) || {}).k === 'loud').reduce((t, x) => t + x.n, 0);
+    bcSummary(box, !na && !nu ? 'No part makes a sound of its own' : [na ? `${na.toLocaleString()} all the time${loudN ? ` (${loudN.toLocaleString()} loud)` : ''}` : '', nu ? `${nu.toLocaleString()} when used` : ''].filter(Boolean).join(' · ')
+      + (QUIET.stale ? ' · quiet mod needs remaking' : QUIET.on ? ' · quiet mod on' : ''), QUIET.stale || (loudN && !QUIET.on) ? 'warn' : ''); }
   done();
 }
 async function shipSample(btn) {
@@ -9517,9 +9661,13 @@ PAGES.shipwright = (el) => {
         ${APP ? '<button class="btn small" type="button" data-a="blend" title="Reads a Blender file through your Blender (with Charon Forge when it is installed) and puts its build on a corvette">Load from a .blend…</button>' : ''}
         <button class="btn small" type="button" data-a="saveas"${base ? '' : ' disabled'}>Save as…</button>
       </div></div>
-    <div class="panel sw-health"><h3>Build check</h3><ul>${H.out.map(([k, t, fix]) => `<li class="${k}"><span class="sw-ic"></span><span>${esc(t)}</span>${fix === 'dedupe' ? '<span class="sw-fixes"><button class="btn small" type="button" data-a="showdup">Show them</button><button class="btn small" type="button" data-a="dedupe">Remove them</button></span>' : fix ? `<button class="btn small" type="button" data-a="${fix}">Tune up</button>` : ''}</li>`).join('')}</ul>${APP && base ? '<div class="sw-sound" data-keep><p class="dim">Looking for parts that make sounds…</p></div>' : ''}</div></div></div>
+    <div class="panel sw-health"><h3>Build check</h3>${buildRulesHtml(H)}${APP && base ? `
+      <details class="bc-sec sw-sound"${foldAttr('bc-sound')}><summary><span class="bc-t">Sounds</span><span class="bc-sum dim">Looking for parts that make sounds…</span></summary><div class="bc-body" data-keep></div></details>
+      <details class="bc-sec sw-size"${foldAttr('bc-size')}><summary><span class="bc-t">Size and handling</span><span class="bc-sum dim">Measuring…</span></summary><div class="bc-body" data-keep></div></details>
+      <details class="bc-sec sw-cost"${foldAttr('bc-cost')}><summary><span class="bc-t">Frame cost</span><span class="bc-sum dim">Measuring…</span></summary><div class="bc-body" data-keep></div></details>` : ''}</div></div></div>
     ${base ? `<details class="panel sw-parts"${foldAttr('sw-parts')}><summary>Parts <span class="dim sw-count">${plural(H.objs.length, 'part')}</span></summary><div class="sw-parts-head"><input class="input" id="swQ" type="search" placeholder="Search parts" value="${esc(W.q)}">
       <label class="check sw-onlysnd" title="Lists only the parts that play a sound in the game"${W.onlySnd ? '' : ' hidden'}><input type="checkbox" id="swOnlySnd"${W.onlySnd ? ' checked' : ''}> Only parts with sounds <span class="dim"></span></label>
+      <label class="check sw-onlyidx" title="Lists only the parts Build check picked out"${W.onlyIdx ? '' : ' hidden'}><input type="checkbox" id="swOnlyIdx"${W.onlyIdx ? ' checked' : ''}> Only <span class="sw-onlyidx-what">${esc(W.onlyIdxWhat || 'picked parts')}</span> <span class="dim">${W.onlyIdx ? W.onlyIdx.size.toLocaleString() : ''}</span></label>
       ${dupN ? `<label class="check sw-onlydup" title="Lists only the parts that sit exactly on top of an identical part, and the parts they sit on"><input type="checkbox" id="swOnlyDup"${W.onlyDup ? ' checked' : ''}> Only duplicates <span class="dim">${dupN.toLocaleString()}</span></label>` : ''}
       <span class="sw-move"><button class="btn small" type="button" data-m="top" title="Move to the top">Top</button><button class="btn small" type="button" data-m="up" title="Move up">Up</button><button class="btn small" type="button" data-m="down" title="Move down">Down</button><button class="btn small" type="button" data-m="bottom" title="Move to the bottom">Bottom</button><button class="btn small" type="button" data-m="copy1" title="Copy the selected parts">Copy</button><button class="btn small danger" type="button" data-m="del">Delete</button></span></div>
       <p class="dim sw-hint">Click a part to select it; Ctrl-click and Shift-click select several. The game reads parts from the top down: the first cockpit is the camera, the second the boarding cockpit, and the first landing bay is where you beam up.</p>
@@ -9551,8 +9699,8 @@ PAGES.shipwright = (el) => {
       if (a === 'modspage') { go('mods'); return; }
       if (a === 'quietmod') { if (await quietDialog(g(base, 'Objects'))) render(); return; }
       if (a === 'quietredo') { b.disabled = true; try { await saveQuiet(QUIET.parts); toast('Quiet parts mod made again from this version of the game.'); } catch (e) { toast(e.message, true); } render(); return; }
-      if (a === 'showsnd') { const d = $m('details.sw-parts'); W.onlySnd = true; W.onlyDup = false; W.q = ''; W.sel = new Set(g(base, 'Objects').map((o, k) => partSoundOf(str(g(o, 'ObjectID'))) ? k : -1).filter((k) => k >= 0)); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlySnd'); if (c) { c.checked = true; c.closest('label').hidden = false; } const c2 = $m('#swOnlyDup'); if (c2) c2.checked = false; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
-      if (a === 'showdup') { const d = $m('details.sw-parts'); W.onlyDup = true; W.q = ''; W.sel = new Set(duplicateMap(g(base, 'Objects')).keys()); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlyDup'); if (c) c.checked = true; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+      if (a === 'showsnd') { const d = $m('details.sw-parts'); W.onlySnd = true; W.onlyIdx = null; { const x = $m('#swOnlyIdx'); if (x) { x.checked = false; x.closest('label').hidden = true; } } W.onlyDup = false; W.q = ''; W.sel = new Set(g(base, 'Objects').map((o, k) => partSoundOf(str(g(o, 'ObjectID'))) ? k : -1).filter((k) => k >= 0)); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlySnd'); if (c) { c.checked = true; c.closest('label').hidden = false; } const c2 = $m('#swOnlyDup'); if (c2) c2.checked = false; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+      if (a === 'showdup') { const d = $m('details.sw-parts'); W.onlyDup = true; W.onlyIdx = null; W.onlySnd = false; { const x = $m('#swOnlyIdx'); if (x) { x.checked = false; x.closest('label').hidden = true; } } W.q = ''; W.sel = new Set(duplicateMap(g(base, 'Objects')).keys()); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlyDup'); if (c) c.checked = true; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       if (a === 'dedupe') { const d = new Set(duplicateParts(g(base, 'Objects'))); commit(g(base, 'Objects').filter((o) => !d.has(o)), `${plural(d.size, 'duplicate')} removed`); }
       if (a === 'blend') { await loadCorvetteBlend(i); return; }
       if (a === 'copy') { await navigator.clipboard.writeText(plainBuild(base)); toast(`Copied the whole build (${plural(H.objs.length, 'part')})`); }
@@ -9593,6 +9741,7 @@ PAGES.shipwright = (el) => {
       if (W.onlyDup && !isDup && !n) return '';
       const snd = partSoundOf(id);
       if (W.onlySnd && !snd) return '';
+      if (W.onlyIdx && !W.onlyIdx.has(k)) return '';
       const mark = isDup ? `<span class="sw-dup" title="Same part, same place and same turn as part ${dupOf.get(k)}${stamp(o) === stamp(objs[dupOf.get(k)]) ? ', placed at the same moment too (same timestamp)' : ', placed at a different time'}. Remove them takes this one out.">Copy of ${dupOf.get(k)}</span>`
         : n ? `<span class="sw-dup first" title="${plural(n, 'identical part')} ${n === 1 ? 'sits' : 'sit'} exactly on top of this one. This one is kept.">${plural(n, 'copy', 'copies')} on top</span>` : '';
       return `<div class="sw-row g-${grp}${W.sel.has(k) ? ' sel' : ''}${isDup ? ' dup' : n ? ' dup-first' : ''}" data-k="${k}"><span class="mono n">${k}</span><span class="nm">${esc(nm)}${mark}${snd ? soundMark(snd) : ''}</span><span class="mono id">${esc(id.replace(/^\^/, ''))}</span><span class="grp">${esc(GROUP_NAME[grp])}</span><span class="mono sc">${partScale(o).toFixed(3)}</span></div>`;
@@ -9601,7 +9750,16 @@ PAGES.shipwright = (el) => {
   draw(); drawParts = draw;
   { const c = $m('#swOnlyDup'); if (c) c.onchange = () => { W.onlyDup = c.checked; draw(); }; }
   { const c = $m('#swOnlySnd'); if (c) c.onchange = () => { W.onlySnd = c.checked; draw(); }; }
-  { const box = $m('.sw-sound'); if (box) fillSoundCheck(box, objs, () => { if (!main.isConnected) return; box.querySelectorAll('[data-a]').forEach(actOn); const c = $m('#swOnlySnd'), n = objs.filter((o) => partSoundOf(str(g(o, 'ObjectID')))).length; if (c) { c.closest('label').hidden = !n; c.closest('label').querySelector('.dim').textContent = n.toLocaleString(); if (!n) W.onlySnd = false; } draw(); }); }
+  { const c = $m('#swOnlyIdx'); if (c) c.onchange = () => { if (!c.checked) { W.onlyIdx = null; c.closest('label').hidden = true; } draw(); }; }
+  // Build check's Show them for picked parts: open Parts, list only those, selected
+  const showIdx = (idx, what) => { const d = $m('details.sw-parts'); if (!d) return; W.onlyIdx = new Set(idx); W.onlyIdxWhat = what; W.onlySnd = false; W.onlyDup = false; W.q = ''; W.sel = new Set(idx);
+    if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = '';
+    const c = $m('#swOnlyIdx'); if (c) { c.checked = true; const l = c.closest('label'); l.hidden = false; l.querySelector('.sw-onlyidx-what').textContent = what; l.querySelector('.dim').textContent = idx.length.toLocaleString(); }
+    for (const q of ['#swOnlySnd', '#swOnlyDup']) { const x = $m(q); if (x) x.checked = false; }
+    draw(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  { const box = $m('.sw-size .bc-body'); if (box) fillSizeCheck(box, objs, showIdx); }
+  { const box = $m('.sw-cost .bc-body'); if (box) fillCostCheck(box, objs, showIdx); }
+  { const box = $m('.sw-sound .bc-body'); if (box) fillSoundCheck(box, objs, () => { if (!main.isConnected) return; box.querySelectorAll('[data-a]').forEach(actOn); const c = $m('#swOnlySnd'), n = objs.filter((o) => partSoundOf(str(g(o, 'ObjectID')))).length; if (c) { c.closest('label').hidden = !n; c.closest('label').querySelector('.dim').textContent = n.toLocaleString(); if (!n) W.onlySnd = false; } draw(); }); }
   let anchor = null;
   rows.onclick = (e) => {
     const r = e.target.closest('.sw-row'); if (!r) return; const k = +r.dataset.k;
