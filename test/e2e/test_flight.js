@@ -41,6 +41,14 @@ const [FX, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => {
     // Put it back
     await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
     ok('put back restores the grid', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60; }, ids0));
+    // Optimise: best class, boost within the limit found in flight tests
+    await p.click('[data-fl="opt"]');
+    const o = await p.evaluate(() => { const sp = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')); return { b: chargedBoost(sp), c: sp.filter((x) => x.charged).length, best: sp.every((x) => x.n === x.L.best), first: sp.filter((x) => x.L.kind === 'Flight control').every((x) => x.charged), sum: document.querySelector('.sw-flight .bc-sum').textContent }; });
+    console.log('     ' + JSON.stringify(o));
+    ok('Optimise keeps boost within the limit, flight control supercharged', o.best && o.first && o.b <= 1.7301 && o.b > 1.5 && /% of the safe limit/.test(o.sum));
+    // the owner's tested ships: test 8 within, test 9 over
+    ok('limit matches the flight tests', await p.evaluate(() => { const L = (id, n) => SPEED_LINES.find((x) => x.re.test(id)).boost[n]; const f8 = 3 * L('CV_FIT4', 4) + 2 * L('UP_PULSE4', 4) + 2 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3), s8 = 3 * L('CV_FIT4', 4) + L('UP_PULSE4', 4) + 3 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3); return f8 <= SAFE_BOOST + 1e-6 && s8 <= SAFE_BOOST && f8 + L('CV_LAUN3', 3) > SAFE_BOOST && s8 + L('CV_LAUN3', 3) > SAFE_BOOST; }));
+    await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
     // test copies of the smallest corvette
     const small = await p.evaluate(() => { let best = null; for (const { s, i } of ships()) { if (!isCorvetteEntry(s)) continue; const n = corvetteHealth(i).objs.length; if (!best || n < best.n) best = { i, n }; } S.wright.slot = best.i; render(); return best; });
     await p.click('[data-fl="copies"]'); await p.waitForSelector('.fl-pick');

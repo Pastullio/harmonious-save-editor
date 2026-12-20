@@ -635,7 +635,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .bc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .bc-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--bg); }
 .bc-list li > span:first-child { flex: 1; min-width: 0; }
-.fl-levels{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.fl-levels .btn[aria-pressed=true]{background:var(--sec,var(--accent));color:#fff;border-color:transparent}.fl-levels .btn[aria-pressed=true] .dim{color:inherit;opacity:.8}.fl-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.fl-pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.ok-text{color:var(--ok,#2bb673)}.bad-text{color:var(--bad,#e5484d)}
+.fl-levels{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.fl-levels .btn[aria-pressed=true]{background:var(--sec,var(--accent));color:#fff;border-color:transparent}.fl-levels .btn[aria-pressed=true] .dim{color:inherit;opacity:.8}.fl-opt{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sec,var(--accent)) 8%,transparent)}.fl-opt>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fl-opt .bc-bar{width:140px}.bc-bar.over i{background:var(--bad,#e5484d)}.fl-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.fl-pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.ok-text{color:var(--ok,#2bb673)}.bad-text{color:var(--bad,#e5484d)}
 .bc-bar { flex: none; width: 90px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .bc-bar i { display: block; height: 100%; background: var(--sec, var(--accent)); }
 .bc-body > p { margin: 0; }
@@ -7978,11 +7978,11 @@ const meters = (v) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLoc
 // module's numbers are rolled from its seed when the game shows it; that rule isn't in the files, so DryDock can pick
 // the class, not the roll. Where flight goes haywire isn't known either: the flight test finds it, one level at a time.
 const SPEED_LINES = [
-  { re: /^CV_FIT([1-4])$/, kind: 'Flight control', best: 4, id: (n) => 'CV_FIT' + n, top: 'boost +25%, boost turning +18%, turning +0.65%' },
-  { re: /^UP_PULSE([1-4])$/, kind: 'Pulse engine', best: 4, id: (n) => 'UP_PULSE' + n, top: 'boost +25%, boost turning +18%, turning +0.7%' },
-  { re: /^CV_PULSE([2-3])$/, kind: 'Corvette pulse engine', best: 3, id: (n) => 'CV_PULSE' + n, top: 'boost +20%, boost turning +16%, turning +0.5%' },
-  { re: /^UP_LAUN([1-4])$/, kind: 'Launch thruster', best: 4, id: (n) => 'UP_LAUN' + n, top: 'boost +10%' },
-  { re: /^CV_LAUN([2-3])$/, kind: 'Corvette launch thruster', best: 3, id: (n) => 'CV_LAUN' + n, top: 'boost +8%' },
+  { re: /^CV_FIT([1-4])$/, kind: 'Flight control', best: 4, boost: [0, .10, .15, .20, .25], id: (n) => 'CV_FIT' + n, top: 'boost +25%, boost turning +18%, turning +0.65%' },
+  { re: /^UP_PULSE([1-4])$/, kind: 'Pulse engine', best: 4, boost: [0, .10, .15, .20, .25], id: (n) => 'UP_PULSE' + n, top: 'boost +25%, boost turning +18%, turning +0.7%' },
+  { re: /^CV_PULSE([2-3])$/, kind: 'Corvette pulse engine', best: 3, boost: [0, 0, .15, .20], id: (n) => 'CV_PULSE' + n, top: 'boost +20%, boost turning +16%, turning +0.5%' },
+  { re: /^UP_LAUN([1-4])$/, kind: 'Launch thruster', best: 4, boost: [0, .01, .05, .08, .10], id: (n) => 'UP_LAUN' + n, top: 'boost +10%' },
+  { re: /^CV_LAUN([2-3])$/, kind: 'Corvette launch thruster', best: 3, boost: [0, 0, .05, .08], id: (n) => 'CV_LAUN' + n, top: 'boost +8%' },
 ];
 const CLASS_OF = ['', 'C', 'B', 'A', 'S'];
 const FLIGHT_LEVELS = [['none', 'None'], ['four', '4'], ['half', 'Half'], ['all', 'All']];
@@ -7996,6 +7996,20 @@ function speedSlots(inv) {
   }
   // the order supercharges go on: flight control first, then pulse engines, then launch thrusters, best class first
   return out.sort((a, b) => a.li - b.li || b.n - a.n);
+}
+// The boost limit, from the owner's flight tests (2026-12-20): Formula1c (553 parts) and Sharp Retort (3,628 parts) both
+// flew fine with the supercharged speed modules' top boost adding up to 1.68-1.73 and both flipped end over end under
+// boost at 1.76-1.81, the same line whatever the size. Each module counts its class's best boost roll (the game's
+// table), as its real roll isn't known. Turning isn't the trigger: one more launch thruster (boost only) tipped both.
+const SAFE_BOOST = 1.73;
+const boostOf = (x) => x.L.boost[x.n] || 0;
+const chargedBoost = (sp) => sp.filter((x) => x.charged).reduce((t, x) => t + boostOf(x), 0);
+// Optimise: best class everywhere, then supercharge speed modules in order (turning first) while the boost stays within the limit
+function optimiseFlight(inv) {
+  const up = bestSpeedModules(inv), sp = speedSlots(inv), on = new Set(); let t = 0;
+  for (const x of sp) { const b = boostOf(x); if (t + b <= SAFE_BOOST + 1e-6) { on.add(x.k); t += b; } }
+  setCharged(inv, on, true); setCharged(inv, new Set(sp.map((x) => x.k).filter((k) => !on.has(k))), false);
+  return { up, on: on.size, n: sp.length, boost: t };
 }
 function flightLevelCount(lv, n) { return lv === 'none' ? 0 : lv === 'four' ? Math.min(4, n) : lv === 'half' ? Math.ceil(n / 2) : n; }
 function flightLevelOf(sp) { const c = sp.filter((x) => x.charged).length; const want = (lv) => { const m = flightLevelCount(lv, sp.length); return sp.every((x, j) => x.charged === (j < m)); }; return (FLIGHT_LEVELS.find(([lv]) => want(lv)) || [null])[0]; }
@@ -8033,6 +8047,7 @@ function fillFlightCheck(body, i, rerender) {
   const grid = chargedSet(inv).size, slotsN = isInv(inv) ? (g(inv, 'ValidSlotIndices') || []).length : 0;
   const better = sp.filter((x) => x.n < x.L.best), lv = flightLevelOf(sp), c = sp.filter((x) => x.charged).length;
   const snap = (flightStore('hse-flight-orig') || {})[flightKey(i)];
+  const load = chargedBoost(sp) / SAFE_BOOST;
   const log = flightStore('hse-flight-log') || [];
   const nm = (x) => { const d = dbItem('^' + x.base); return d ? d.name : x.L.kind; };
   if (!sp.length) {
@@ -8043,6 +8058,9 @@ function fillFlightCheck(body, i, rerender) {
     <ul class="bc-list">${sp.map((x) => `<li><span>${esc(nm(x))} <span class="dim">${CLASS_OF[x.n]} class${x.charged ? ' · supercharged' : ''}</span></span><span class="dim">${x.n < x.L.best ? `best is ${CLASS_OF[x.L.best]}: ${esc(x.L.top)}` : 'best class'}</span></li>`).join('')}</ul>
     ${better.length ? `<div class="toolbar"><button class="btn small" type="button" data-fl="best">Use the best class (${better.length})</button>${hint('Swaps each speed module that isn\'t the best class for the best one of the same kind, on the same slot, with a new seed. The game rolls its numbers when it shows it.')}</div>` : ''}
     ${sp.some((x) => /^CV_PULSE/.test(x.base)) ? '<p class="dim small">The ship pulse engine upgrade, S class, can roll higher than the corvette pulse engine module (boost up to +25% against +20%).</p>' : ''}
+    <div class="fl-opt"><div><b>Boost from supercharged speed modules: ${Math.round(load * 100)}% of the safe limit</b><span class="bc-bar${load > 1 ? ' over' : ''}"><i style="width:${Math.min(100, Math.round(load * 100))}%"></i></span></div>
+      <p class="dim small">${load > 1 ? 'Over the limit: past it, corvettes flipped end over end under boost in flight tests.' : 'Within the limit corvettes flew fine in flight tests, large and small alike.'} Turning can go as high as it likes; boost is what breaks the ship.</p>
+      <button class="btn primary small" type="button" data-fl="opt">Optimise</button>${hint('Sets every speed module to its best class, then supercharges them in order (flight control and pulse engines first, as they add turning) for as long as the boost stays within the limit found in flight tests. Other slots on the grid are left as they are.')}</div>
     <div class="sw-sndhead"><b>Flight test</b>${hint('Finds how much the speed modules can be pushed before flying goes haywire. Pick a level, Save to game, fly it with boost, then tell DryDock how it flew. Try a small and a large corvette; the safe level is then known for every size.')}</div>
     <p class="dim small">Supercharged: ${c} of ${plural(sp.length, 'speed module')}; ${grid} of ${slotsN} slots on the whole grid${grid > 4 ? ' (the game normally gives 4)' : ''}.</p>
     <div class="fl-levels" role="group" aria-label="Supercharged speed modules">${FLIGHT_LEVELS.map(([k, t]) => `<button class="btn small" type="button" data-lv="${k}" aria-pressed="${lv === k}">${t}${k === 'none' ? '' : ` <span class="dim">${flightLevelCount(k, sp.length)}</span>`}</button>`).join('')}</div>
@@ -8050,6 +8068,7 @@ function fillFlightCheck(body, i, rerender) {
     <div class="fl-ask"><span>How did it fly${lv ? ` at ${esc(FLIGHT_LEVELS.find((x) => x[0] === lv)[1])}` : ''}?</span><button class="btn small" type="button" data-fv="fine">Fine</button><button class="btn small" type="button" data-fv="haywire">Went haywire</button></div>
     ${log.length ? `<div class="sw-sndhead"><b>Your flight tests</b></div><ul class="bc-list fl-log">${log.slice(-12).reverse().map((e, j) => `<li><span>${esc(e.name)} <span class="dim">${e.size ? meters(e.size) + ' · ' : ''}${e.c} of ${e.n} supercharged</span></span><span class="${e.v === 'fine' ? 'ok' : 'bad'}-text">${e.v === 'fine' ? 'Fine' : 'Haywire'}</span><button class="btn small ghost" type="button" data-fx="${log.length - 1 - j}" aria-label="Remove">×</button></li>`).join('')}</ul>` : ''}`;
   const tech = () => g(g(ps(), 'ShipOwnership')[i], 'Inventory_TechOnly');
+  body.querySelector('[data-fl="opt"]')?.addEventListener('click', () => { flightSnapshot(i); const r = optimiseFlight(tech()); toast(`Optimised: ${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / SAFE_BOOST * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); });
   body.querySelector('[data-fl="best"]')?.addEventListener('click', () => { flightSnapshot(i); const n = bestSpeedModules(tech()); toast(`${plural(n, 'module')} set to the best class. Press Save to game to keep it.`); rerender(); });
   body.querySelector('[data-fl="back"]')?.addEventListener('click', async () => {
     if (!(await dialog('Put it back?', '<p>The technology grid goes back to how it was before the first flight-test change, from this PC\'s copy. Anything installed in the game since then is replaced too.</p>', [['Cancel', false, 'ghost'], ['Put it back', true, 'primary']]))) return;
@@ -8063,7 +8082,7 @@ function fillFlightCheck(body, i, rerender) {
   }));
   body.querySelectorAll('[data-fx]').forEach((b) => b.addEventListener('click', () => { const L = flightStore('hse-flight-log') || []; L.splice(+b.dataset.fx, 1); flightStore('hse-flight-log', L); rerender(); }));
   body.querySelector('[data-fl="copies"]')?.addEventListener('click', () => flightCopies(i, rerender));
-  bcSummary(body, `${plural(sp.length, 'speed module')}${better.length ? ` · ${better.length} could be a better class` : ' · all best class'} · ${c} supercharged`, better.length ? 'warn' : '');
+  bcSummary(body, `${plural(sp.length, 'speed module')}${better.length ? ` · ${better.length} could be a better class` : ' · all best class'} · boost ${Math.round(load * 100)}% of the safe limit`, load > 1 ? 'bad' : better.length ? 'warn' : '');
 }
 // Test copies: the corvette copied into empty slots, one per level, so every level can be flown in one session
 async function flightCopies(i, rerender) {
