@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.20.1514",
+  "version": "2026.12.20.1556",
   "date": "2026-12-20",
-  "size": 15726592,
-  "sha256": "cd53ebe505f59e0a8e431ee04f31823b8d25c485acf366817fdcb8e7ce103278",
-  "notes": "Copy to a new slot makes a separate save: the copy gets its own identity, so with cross-save on the game no longer shows SAVE CONFLICT for the original and the copy\nCopies made by an older DryDock are marked on the save list (Same save as slot N) with Make it a separate save, which backs up the copy first and leaves the original alone",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.20.1514/HarmoniousSaveEditor.exe",
+  "size": 15729664,
+  "sha256": "ca69fc04a4d60546308cfe60cadaedc739ee3b74d729a1979f3fe63dbd7db42f",
+  "notes": "LiveLink 1.43.2: Body parts' Head turns the whole head on Gek, Korvax and Vy'keen travellers (their face, jaw and eyes hang on a neck of their own)\nLiveLink 1.43.2: pressing a body-part button lets go of bones you clicked on the body, so turning the head no longer swings an arm you picked before\nDryDock tells you when Blender has an older LiveLink add-on and offers to install the new one. Please update LiveLink for this release",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.20.1556/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

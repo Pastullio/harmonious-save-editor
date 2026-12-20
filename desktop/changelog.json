@@ -1,5 +1,14 @@
 [
  {
+  "version": "2026.12.20.1556",
+  "date": "2026-12-20",
+  "notes": [
+   "LiveLink 1.43.2: Body parts' Head turns the whole head on Gek, Korvax and Vy'keen travellers (their face, jaw and eyes hang on a neck of their own)",
+   "LiveLink 1.43.2: pressing a body-part button lets go of bones you clicked on the body, so turning the head no longer swings an arm you picked before",
+   "DryDock tells you when Blender has an older LiveLink add-on and offers to install the new one. Please update LiveLink for this release"
+  ]
+ },
+ {
   "version": "2026.12.20.1514",
   "date": "2026-12-20",
   "notes": [
