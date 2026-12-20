@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 43, 0),
+    "version": (1, 43, 2),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -2089,7 +2089,9 @@ def pick_ray(context, arm, origin, direction):
 # Body parts to pose (owner, 2026-11-11): each is the joint(s) it turns at and every stick that belongs to it, by the
 # game's joint names. A part shows only when the traveller has it (its joints move part of the body).
 BODY_PARTS = (
-    ("head", "Head", ("neck_01_01",), r"neck_.*|head_.*"),
+    # the races' heads hang on their own neck beside the standard one (owner 2026-12-20, a Gek: Head only moved the fin;
+    # the face, jaw, snout and eyes are on Gek_NeckJNT), so Head turns both, each at its own joint (2 cm apart)
+    ("head", "Head", ("neck_01_01", "Gek_NeckJNT", "Vyk_NeckJNT", "Kor_NeckJNT"), r"neck_.*|head_.*|(Gek|Vyk|Kor)_.*"),
     ("torso", "Torso", ("spine_01",), r"spine_.*"),
     ("r_arm", "Right arm", ("r_arm_Clavicle",), r"r_arm_(Clavicle|Shoulder|Elbow)"),
     ("l_arm", "Left arm", ("l_arm_Clavicle",), r"l_arm_(Clavicle|Shoulder|Elbow)"),
@@ -2187,6 +2189,15 @@ class HARMONIOUS_OT_body_part(bpy.types.Operator):
                 if b.name not in keep and not is_selected(arm, b):
                     set_hidden(arm, b, True)
         else:
+            # a bone picked by clicking the body stays selected otherwise, and R then turns it with this part (owner
+            # 2026-12-20: turning the head swung the arm he had clicked before); other parts that are on stay on
+            keep = {b.name for b in roots}
+            for other in BODY_PARTS:
+                if other is not part and part_on(arm, other):
+                    keep.update(b.name for b in part_bones(arm, other)[0])
+            for b in arm.data.bones:
+                if b.name not in keep and is_selected(arm, b):
+                    set_selected(arm, b, False)
             for b in sticks:
                 set_hidden(arm, b, False)
             for b in roots:

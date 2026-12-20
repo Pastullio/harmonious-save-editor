@@ -13071,6 +13071,28 @@ async function appInit() {
   await appLoadRoots();
   const shown = await whatsNew(false).catch(() => false);
   setTimeout(() => checkForUpdate(false), shown ? 1500 : 4000);
+  setTimeout(addonCheck, 9000); setInterval(addonCheck, 20000);
+}
+
+// A newer LiveLink add-on (owner 2026-12-20: "if there is a change to LiveLink, make sure we put a notification somewhere
+// in the updated version of DryDock"): Blender keeps the add-on it was given, so an update of DryDock alone leaves the
+// old one there. The version Blender reports is remembered (localStorage hse-addon-seen); when this DryDock carries a
+// newer one, it says so: once per new version from memory, and once per run while a Blender checks in with an older one.
+const ADDON = { told: false };
+async function addonCheck() {
+  if (!APP || ADDON.told || document.querySelector('dialog[open]')) return;
+  let st; try { st = await (await api('/api/live/status')).json(); } catch (_) { return; }
+  const latest = st.addonLatest || ''; if (!latest) return;
+  let seen = '', told = '';
+  try { if (st.addon && st.addon !== 'older') localStorage.setItem('hse-addon-seen', st.addon); seen = localStorage.getItem('hse-addon-seen') || ''; told = localStorage.getItem('hse-addon-told') || ''; } catch (_) {}
+  const live = st.addon && (st.addon === 'older' || llCmp(st.addon, latest) < 0);
+  const remembered = !st.addon && seen && llCmp(seen, latest) < 0 && told !== latest;
+  if (!live && !remembered) return;
+  ADDON.told = true; try { localStorage.setItem('hse-addon-told', latest); } catch (_) {}
+  const have = st.addon === 'older' ? 'an older version' : 'version ' + (st.addon || seen);
+  const go = await dialog('LiveLink has an update', `<p>This DryDock comes with LiveLink <b>${esc(latest)}</b>, and your Blender has ${esc(have)}.</p>
+    <p>Blender keeps the add-on it was given, so get the new one for the latest LiveLink changes. DryDock can put it into Blender for you (close Blender first).</p>`, [['Later', false, 'ghost'], ['Get the new LiveLink', true, 'primary']]);
+  if (go) getLiveAddon();
 }
 
 // What's new (owner, 2026-11-05): after an update, the editor shows the notes of every version since the one this window
