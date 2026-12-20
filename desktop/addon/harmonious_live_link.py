@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 43, 1),
+    "version": (1, 43, 2),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -2189,6 +2189,15 @@ class HARMONIOUS_OT_body_part(bpy.types.Operator):
                 if b.name not in keep and not is_selected(arm, b):
                     set_hidden(arm, b, True)
         else:
+            # a bone picked by clicking the body stays selected otherwise, and R then turns it with this part (owner
+            # 2026-12-20: turning the head swung the arm he had clicked before); other parts that are on stay on
+            keep = {b.name for b in roots}
+            for other in BODY_PARTS:
+                if other is not part and part_on(arm, other):
+                    keep.update(b.name for b in part_bones(arm, other)[0])
+            for b in arm.data.bones:
+                if b.name not in keep and is_selected(arm, b):
+                    set_selected(arm, b, False)
             for b in sticks:
                 set_hidden(arm, b, False)
             for b in roots:
