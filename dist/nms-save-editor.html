@@ -604,6 +604,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .cm-list { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
 .cm-row { align-items: flex-start; }
 .cm-row input { margin-top: 3px; }
+.cm-turn input[type=range] { width: 100%; margin-top: 6px; }
 .sw-onlydup, .sw-onlysnd { font-size: 13px; }
 .sw-sound { margin-top: 10px; display: grid; gap: 6px; }
 .sw-sound p { margin: 0; }
@@ -9514,7 +9515,8 @@ async function cameraModDialog() {
   const ch = st.choice || {};
   const html = `<p>Pick what the game's camera may do. DryDock makes a small mod from your own game files and puts it in the game's mods folder.</p>
     ${st.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since the mod was made. Save it again so it matches the new files.</p>' : ''}
-    <div class="cm-list">${CAMERA_CHOICES.map(([k, t, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${t}</b><br><span class="dim">${d}</span></span></label>`).join('')}</div>
+    <div class="cm-list">${CAMERA_CHOICES.map(([k, t, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${t}</b><br><span class="dim">${d}</span></span></label>`).join('')}
+      <label class="field cm-turn"><span><b>Third-person turn speed: <span id="cmTurnV">${Math.round((ch.turn || 1) * 100)}%</span></b><br><span class="dim">How fast the camera turns with the mouse behind your ship and your traveller. First person and aiming stay as they are.</span></span><input type="range" id="cmTurn" min="30" max="100" step="5" value="${Math.round((ch.turn || 1) * 100)}"></label></div>
     <ul class="qm-notes dim">
       <li>Only your game changes, from the next time it starts${st.running ? ' (it\'s running now: restart it)' : ''}. While mods are on, it shows its mod warning screen as it loads.</li>
       <li>Other mods that change the camera settings can't be used with this one: the game takes one copy of the file.</li>
@@ -9523,8 +9525,8 @@ async function cameraModDialog() {
     <p class="dim small">Folder: <span class="mono">${esc(st.folder || '')}</span> <button class="link" type="button" id="cmOpen">Open it</button></p>`;
   let picked = null;
   const act = await customDialog({ title: 'Camera mod', wide: true, html,
-    wire: (b) => { $('#cmOpen', b).onclick = () => api('/api/cameramod?reveal=1', { method: 'POST' }).catch(() => {}); },
-    actions: [['Cancel', null, 'ghost'], ...(st.on ? [['Remove the mod', 'remove', 'danger']] : []), ['Save the mod', () => { picked = {}; document.querySelectorAll('#dlgBody [data-cam]').forEach((c) => { picked[c.dataset.cam] = c.checked; }); return 'save'; }, 'primary']] });
+    wire: (b) => { $('#cmOpen', b).onclick = () => api('/api/cameramod?reveal=1', { method: 'POST' }).catch(() => {}); $('#cmTurn', b).oninput = (e) => { $('#cmTurnV', b).textContent = e.target.value + '%'; }; },
+    actions: [['Cancel', null, 'ghost'], ...(st.on ? [['Remove the mod', 'remove', 'danger']] : []), ['Save the mod', () => { picked = {}; document.querySelectorAll('#dlgBody [data-cam]').forEach((c) => { picked[c.dataset.cam] = c.checked; }); picked.turn = +$('#cmTurn').value / 100; return 'save'; }, 'primary']] });
   if (!act) return false;
   const body = act === 'remove' ? {} : picked;
   try {

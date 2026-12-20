@@ -21,7 +21,10 @@ func fakeCameraGlobals() []byte {
 		c.set(p+cfBackMinDistance, 2.5)
 		c.set(p+cfBackMaxDistance, 3)
 		c.set(p+cfVelocityAnticipate, 0.4)
+		c.set(p+cfHorizRotMaxFrame, 10)
+		c.set(p+cfVertRotationSpeed, 2)
 	}
+	c.set(cgShipCamLookInterp, 8)
 	c.set(cgBuildingModeMaxDistance, 60)
 	c.set(cgPhotoModeMaxDistance, 150)
 	c.set(cgPhotoModeMaxDistSpace, 150)
@@ -58,6 +61,14 @@ func TestPatchCameraGlobals(t *testing.T) {
 	only, _ := patchCameraGlobals(src, cameraChoice{Photo: true})
 	if !near(camFile{only}.f(run+cfVertRotationMax), 60) || !near(camFile{only}.f(cgBuildingModeMaxDistance), 60) {
 		t.Fatal("photo alone changed other things")
+	}
+	// turning slower scales every third-person camera's turn speed and the ship's free look, nothing else
+	slow, _ := patchCameraGlobals(src, cameraChoice{Turn: 0.6})
+	if !near(camFile{slow}.f(spaceship+cfHorizRotMaxFrame), 6) || !near(camFile{slow}.f(run+cfVertRotationSpeed), 1.2) || !near(camFile{slow}.f(cgShipCamLookInterp), 4.8) || !near(camFile{slow}.f(run+cfVertRotationMax), 60) {
+		t.Fatal("turn speed")
+	}
+	if !(cameraChoice{Turn: 0.6}).any() || (cameraChoice{Turn: 1}).any() {
+		t.Fatal("turn alone should make a mod; 100% should not")
 	}
 	// radians stay radians
 	r := fakeCameraGlobals()

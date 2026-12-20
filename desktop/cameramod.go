@@ -12,6 +12,10 @@ package main
 //   photo  photo mode flies 100 km from the traveller (150 m by default) at twice the speed
 //   film   the build camera flies 100 km out, a free camera while the game keeps running (the "film mode" trick)
 //   follow the on-foot camera sits centred behind the traveller, a little further back, without swinging ahead
+//   turn   (owner 2026-12-20: "make the 3rd person camera swing a little slower", turning with the mouse, ship and on
+//          foot) scales how fast the third-person cameras turn: each follow camera's HorizRotationAngleMaxPerFrame and
+//          VertRotationSpeed, and ShipCamLookInterp (the ship's free look). MouseSensitivity is left alone: it also
+//          drives first person and aiming
 
 import (
 	"encoding/binary"
@@ -37,6 +41,8 @@ const (
 // GcCameraFollowSettings fields used here
 const (
 	cfBackMaxDistance    = 0x1C
+	cfHorizRotMaxFrame   = 0x50
+	cfVertRotationSpeed  = 0xFC
 	cfBackMinDistance    = 0x20
 	cfLookStickLimit     = 0x5C
 	cfOffsetX            = 0x7C
@@ -51,6 +57,7 @@ const (
 	cgPhotoModeMaxDistance    = 0x4F38
 	cgPhotoModeMaxDistSpace   = 0x4F44
 	cgPhotoModeMoveSpeed      = 0x4F48
+	cgShipCamLookInterp       = 0x4FA4
 )
 
 // on-foot cameras, 0x1030 (CharacterAbandCam) to 0x3230 (CharacterUnderwaterJetpackCam), one every 0x110
@@ -73,10 +80,13 @@ type cameraChoice struct {
 	Ship   bool `json:"ship"`
 	Photo  bool `json:"photo"`
 	Film   bool `json:"film"`
-	Follow bool `json:"follow"`
+	Follow bool    `json:"follow"`
+	Turn   float64 `json:"turn,omitempty"` // 0.3-1 of the game's speed; 0 or 1 leaves it
 }
 
-func (c cameraChoice) any() bool { return c.Foot || c.Ship || c.Photo || c.Film || c.Follow }
+func (c cameraChoice) turning() bool { return c.Turn > 0 && c.Turn < 0.999 }
+
+func (c cameraChoice) any() bool { return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() }
 
 type cameraMod struct {
 	By     string            `json:"by"`
@@ -161,13 +171,13 @@ func patchCameraGlobals(b []byte, ch cameraChoice) ([]byte, error) {
 		if !followNameOK(c, p) {
 			return nil, errors.New("the game's camera settings aren't laid out as expected")
 		}
-		for _, f := range []int{cfBackMaxDistance, cfBackMinDistance, cfLookStickLimit, cfOffsetX, cfVelocityAnticipate, cfVertRotationMax, cfVertRotationMin} {
+		for _, f := range []int{cfHorizRotMaxFrame, cfVertRotationSpeed, cfBackMaxDistance, cfBackMinDistance, cfLookStickLimit, cfOffsetX, cfVelocityAnticipate, cfVertRotationMax, cfVertRotationMin} {
 			if !sane(c.f(p + f)) {
 				return nil, errors.New("the game's camera settings aren't laid out as expected")
 			}
 		}
 	}
-	for _, f := range []int{cgBuildingModeMaxDistance, cgPhotoModeMaxDistance, cgPhotoModeMaxDistSpace, cgPhotoModeMoveSpeed} {
+	for _, f := range []int{cgBuildingModeMaxDistance, cgPhotoModeMaxDistance, cgPhotoModeMaxDistSpace, cgPhotoModeMoveSpeed, cgShipCamLookInterp} {
 		if !sane(c.f(f)) {
 			return nil, errors.New("the game's camera settings aren't laid out as expected")
 		}
@@ -206,6 +216,14 @@ func patchCameraGlobals(b []byte, ch cameraChoice) ([]byte, error) {
 			c.set(p+cfBackMaxDistance, c.f(p+cfBackMaxDistance)*1.4)
 			c.set(p+cfVelocityAnticipate, 0)
 		}
+	}
+	if ch.turning() {
+		k := math.Max(0.3, ch.Turn)
+		for _, p := range append(footCams(), shipCams...) {
+			c.set(p+cfHorizRotMaxFrame, c.f(p+cfHorizRotMaxFrame)*k)
+			c.set(p+cfVertRotationSpeed, c.f(p+cfVertRotationSpeed)*k)
+		}
+		c.set(cgShipCamLookInterp, c.f(cgShipCamLookInterp)*k)
 	}
 	return c.b, nil
 }
