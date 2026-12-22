@@ -17,7 +17,8 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
     await p.addInitScript(() => { localStorage.setItem('hse-find-asked', '1'); });
     await p.goto(url); await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)');
     await p.evaluate(() => go('mods'));
-    await p.waitForSelector('#modEmotes [data-md="emo"]:not([disabled])', { timeout: 120000 });
+    await p.waitForSelector('[data-mod="emo"]'); await p.click('[data-mod="emo"]');
+    await p.waitForSelector('#modEmotes #emoList li[data-a]', { timeout: 120000 });
     const card = await p.textContent('#modEmotes');
     console.log('     ' + card.replace(/\s+/g, ' ').slice(0, 220));
     ok('the card counts the animations', /537 animations on your traveller, 32 of them/.test(card));
@@ -34,8 +35,6 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
     ok('the traveller is skinned', rest && rest.skinned > 0);
     ok('skinning at rest matches the model', rest && rest.d < 0.002);
     ok('the idle stands the traveller up at its height', rest && rest.height > 1.5 && rest.height < 2.4);
-    await p.click('#modEmotes [data-md="emo"]');
-    await p.waitForSelector('#emoList li[data-a]');
     ok('the ones under a second are hidden', (await p.$$('#emoList li[data-a]')).length === 468);
     await p.check('#emoShort'); await p.waitForTimeout(100);
     ok('and come back when asked', (await p.$$('#emoList li[data-a]')).length === 537);
@@ -49,7 +48,7 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
     await p.waitForTimeout(1500);
     const lit = await p.evaluate(() => { const c = document.querySelector('#emoCv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; });
     ok('the traveller is drawn', lit > 5000);
-    await p.locator('#dlg').screenshot({ path: path.join(SP, 'emotes-sit.png') });
+    await p.locator('#modsWrap').screenshot({ path: path.join(SP, 'emotes-sit.png') });
     const a1 = await p.evaluate(() => document.querySelector('#emoCv').toDataURL()); await p.waitForTimeout(700);
     const a2 = await p.evaluate(() => document.querySelector('#emoCv').toDataURL());
     ok('it moves', a1 !== a2);
@@ -66,10 +65,12 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
     const pk = await p.evaluate(() => JSON.parse(localStorage.getItem('hse-emote-picks')));
     console.log('     picks: ' + JSON.stringify(pk));
     ok('picks kept in order with names and loops', pk.length === 3 && pk[0].anim === '0H_SIT_HAPPY_01' && pk[0].loop === true && pk[1].title === 'Chit chat');
-    await p.locator('#dlg').screenshot({ path: path.join(SP, 'emotes-picks.png') });
+    ok('the gesture tiles show their pose icons', await p.waitForFunction(() => [...document.querySelectorAll('#emoPicks img')].filter((i) => i.src.startsWith('data:image/png')).length === 3, null, { timeout: 60000 }).then(() => true, () => false));
+    ok('unsaved changes are pointed out', await p.isVisible('#emoDirty'));
+    await p.locator('#modsWrap').screenshot({ path: path.join(SP, 'emotes-picks.png') });
     // make it
     const msgs = []; await p.exposeFunction('noteToast', (m) => msgs.push(m)); await p.evaluate(() => { const t = window.toast; window.toast = (m, e) => { noteToast(String(m)); return t(m, e); }; });
-    await p.click('#dlgActs .btn.primary');
+    await p.click('[data-md="emosave"]');
     await p.waitForFunction(() => document.querySelector('#modEmotes .mod-pill.on'), null, { timeout: 120000 });
     console.log('     ' + msgs.join(' / '));
     const dir = path.join(mods, 'HarmoniousDryDock_Emotes');
@@ -84,8 +85,8 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
     let opaque = 0; for (let i = 128 + 3; i < dds.length; i += 4) if (dds[i] > 0) opaque++;
     ok('an icon shows the traveller', dds.slice(0, 4).toString() === 'DDS ' && dds.length === 128 + 128 * 128 * 4 && opaque > 1500);
     const card2 = await p.textContent('#modEmotes'); console.log('     ' + card2.replace(/\s+/g, ' ').slice(0, 220));
-    ok('the card lists them', /Chit chat/.test(card2) && /keeps going/.test(card2));
-    await p.locator('#modEmotes').screenshot({ path: path.join(SP, 'emotes-card.png') });
+    ok('the list says how many and the pane keeps them', /Way of Motion\s*3 gestures/.test(await p.innerText('[data-mod="emo"]')) && await p.$eval('[data-title="1"]', (x) => x.value) === 'Chit chat' && !(await p.isVisible('#emoDirty')));
+    await p.locator('#modsWrap').screenshot({ path: path.join(SP, 'emotes-card.png') });
     // remove
     await p.click('#modEmotes [data-md="emooff"]'); await p.click('#dlgActs .btn.danger');
     await p.waitForFunction(() => !document.querySelector('#modEmotes .mod-pill.on'), null, { timeout: 30000 });

@@ -80,7 +80,7 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
       const mod = path.join(game, 'MODS', 'HarmoniousDryDock_QuietParts');
       const man = fs.existsSync(path.join(mod, 'quietparts.json')) && JSON.parse(fs.readFileSync(path.join(mod, 'quietparts.json'), 'utf8'));
       ok('Save the mod writes the mod folder with the crystal kept close', man && man.parts.STA_22 === 'near' && fs.existsSync(path.join(mod, 'MODELS/SPACE/POI/CRYSTAL/ENTITIES/CRYSTALDATA.ENTITY.MBIN')));
-      await p.waitForSelector('.sw-quietnote'); ok('Build check says the mod is on and the chip says quiet', /mod is on/.test(await p.innerText('.sw-quietnote')) && /quiet/.test(await p.evaluate(() => document.querySelector('.sw-sndrow .sw-sndchip').innerText)));
+      await p.waitForSelector('.sw-quietnote'); ok('Build check says the mod is on and the chip says quiet', /Silent Meditation is on/.test(await p.innerText('.sw-quietnote')) && /quiet/.test(await p.evaluate(() => document.querySelector('.sw-sndrow .sw-sndchip').innerText)));
       await p.screenshot({ path: path.join(SP, 'sw-quiet.png') });
       // the Mods page lists the same parts and can take the mod away and put it back (owner 2026-12-20)
       await p.click('.sw-quietnote [data-a="modspage"]'); await p.waitForSelector('#modQuiet .mod-parts li');
