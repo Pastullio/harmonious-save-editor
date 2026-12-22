@@ -47,6 +47,31 @@ const [FX, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => {
     ok('Select deletes the picked ones', names().join() === 'Test_D.ship.json');
     ok('picking ends after deleting', await p.evaluate(() => !S.shipLib.picking && document.querySelector('.dy-pickbar').hidden));
     ok('the linked file stays', fs.existsSync(path.join(linked, 'Linked one.ship.json')));
+    // the corner box starts picking by itself, and deleting keeps the page where it was (owner 2026-12-22)
+    for (let k = 0; k < 24; k++) await p.evaluate(async ([n, t]) => { const m = C.parseJSON(t); g(m, 'Ship').set('Name', n); await ShipLib.add('library', n.replace(' ', '_') + '.ship.json', new TextEncoder().encode(C.stringifyJSON(m, '  '))); }, ['More ' + String(k).padStart(2, '0'), text]);
+    await p.evaluate(() => { S.shipLib.src = 'library'; render(); });
+    await p.waitForFunction(() => document.querySelectorAll('.lib-card').length >= 25, null, { timeout: 15000 });
+    const low = p.locator('.lib-card', { hasText: 'More 20' }); await low.scrollIntoViewIfNeeded(); await low.hover();
+    const before = await p.evaluate(() => $('#main').scrollTop || window.scrollY);
+    ok('the page is scrolled down', before > 300);
+    await low.locator('.lib-pick').click();
+    ok('the corner box picks without Select to delete', await p.evaluate(() => S.shipLib.picking && S.shipLib.picking.size === 1 && !document.querySelector('.dy-pickbar').hidden && /1 ship picked/.test(document.querySelector('.dy-pickbar').textContent)));
+    const mid = await p.evaluate(() => $('#main').scrollTop || window.scrollY);
+    await p.locator('.lib-card', { hasText: 'More 21' }).click();
+    ok('then a click on a card picks it too', /2 ships picked/.test(await p.textContent('.dy-pickbar')));
+    console.log('    scroll', before, mid); ok('picking does not move the page', Math.abs(mid - before) < 5);
+    await p.click('.dy-pickbar [data-pk=del]'); await p.waitForFunction(() => document.querySelector('#dlg').open); await p.click('#dlgActs button:has-text("Delete")');
+    await p.waitForFunction(() => !/More 20/.test(document.querySelector('.lib-grid').textContent), null, { timeout: 8000 });
+    const after = await p.evaluate(() => $('#main').scrollTop || window.scrollY);
+    console.log('    after', after); ok('deleting several keeps the page where it was', Math.abs(after - before) < 300 && after > 300);
+    const c22 = p.locator('.lib-card', { hasText: 'More 22' }); await c22.hover(); const b2 = await p.evaluate(() => $('#main').scrollTop || window.scrollY);
+    await c22.locator('.lib-del').click(); await p.waitForFunction(() => document.querySelector('#dlg').open); await p.click('#dlgActs button:has-text("Delete")');
+    await p.waitForFunction(() => !/More 22/.test(document.querySelector('.lib-grid').textContent), null, { timeout: 8000 });
+    const a2 = await p.evaluate(() => $('#main').scrollTop || window.scrollY);
+    ok('the trash button keeps the page where it was', Math.abs(a2 - b2) < 300 && a2 > 300);
+    const tabsTxt = await p.textContent('.dy-tabs'); console.log('    tabs', tabsTxt.replace(/\s+/g, ' ').slice(0, 200)); ok('the count follows', /2[0-9] ships/.test(tabsTxt));
+    await p.screenshot({ path: path.join(SP, 'dock-delete-scroll.png') });
+    for (const f of names()) if (/^More/.test(f)) await p.evaluate(async (f) => { const fs0 = await ShipLib.files(); const x = fs0.find((y) => y.path === f); if (x) await api(ShipLib.url(x), { method: 'DELETE' }); }, f);
     // Cover Flow's bar
     await p.evaluate(() => { localStorage.setItem('hse-cover-view', 'flow'); S.shipLib.src = 'library'; render(); });
     await p.waitForSelector('.dy-acts [data-da=del]', { timeout: 10000 }); await p.click('.dy-acts [data-da=del]');

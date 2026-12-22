@@ -792,10 +792,14 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .lib-card .lib-del { position: absolute; top: 44px; left: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(4, 16, 22, .55); color: rgba(255, 255, 255, .75); cursor: pointer; display: grid; place-items: center; opacity: 0; transition: opacity .15s, background .15s; }
 .lib-card .lib-del svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lib-card:hover .lib-del, .lib-card:focus-within .lib-del { opacity: 1; } .lib-card .lib-del:hover { background: var(--danger); color: #fff; }
-.lib-card .lib-pick { position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 7px; border: 2px solid #fff; background: rgba(4, 16, 22, .45); display: grid; place-items: center; color: #fff; font-size: 15px; line-height: 1; pointer-events: none; }
-.lib-grid.picking .lib-card .fav, .lib-grid.picking .lib-card .lib-del, .lib-grid.picking .lib-card .lib-in { display: none; }
+.lib-card .lib-pick { position: absolute; top: 10px; left: 46px; width: 26px; height: 26px; border-radius: 7px; border: 2px solid rgba(255, 255, 255, .85); background: rgba(4, 16, 22, .45); display: grid; place-items: center; color: #fff; font: 600 15px/1 inherit; cursor: pointer; padding: 0; opacity: 0; transition: opacity .15s; }
+.lib-card:hover .lib-pick, .lib-card:focus-within .lib-pick, .lib-grid.picking .lib-card .lib-pick { opacity: 1; }
+.lib-grid.picking .lib-card .lib-pick { left: 8px; }
+.lib-grid.picking .lib-card .fav, .lib-grid.picking .lib-card .lib-del { display: none; }
+.lib-grid.picking .lib-card .lib-in { opacity: .35; pointer-events: none; }   /* kept in place, so the cards don't change size */
 .lib-card.picked { box-shadow: 0 0 0 3px var(--danger); } .lib-card.picked .lib-pick { background: var(--danger); border-color: var(--danger); }
-.dy-pickbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; }
+.dy-pickbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; padding: 10px 14px; position: sticky; bottom: 14px; z-index: 5; box-shadow: 0 10px 30px rgba(0, 0, 0, .22); }
+/* it sits at the bottom of the window while you scroll, so nothing above it moves when it appears */
 .dy-pickbar[hidden] { display: none; } .dy-pickbar .dim { margin-right: auto; }
 .lib-where { font-size: 11.5px; }
 .pet-top { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: start; margin-bottom: 18px; }
@@ -7204,7 +7208,7 @@ function dockActions(host, x, slots, refresh) {
     if (a === 'edit') editShipAt(slot, false);
     else if (a === 'build') editShipAt(slot, true);
     else if (a === 'details') libDetail(x, refresh);
-    else if (a === 'del') await dockDelete([x], render);
+    else if (a === 'del') await dockDelete([x], keepRender);
     else if (a === 'fav') { const mm = ShipLib.meta(x.id); mm.fav = !mm.fav; ShipLib.saveIndex(); refresh(); }
     else if (a === 'put') {
       try {
@@ -7251,12 +7255,14 @@ PAGES.library = (el) => {
   const status = document.createElement('p'); status.className = 'dim lib-status head-sub'; status.textContent = 'Reading your ships…';
   head.firstElementChild.appendChild(status);
   if (L.openKey) Object.assign(L, { src: 'garage', fav: false });
-  const pickBar = document.createElement('div'); pickBar.className = 'panel dy-pickbar'; pickBar.hidden = !L.picking; el.appendChild(pickBar);
+  const pickBar = document.createElement('div'); pickBar.className = 'panel dy-pickbar'; pickBar.hidden = !L.picking;
+  let pickUI = () => {}, showNow = () => {}; L.pickUI = null; L.onDeleted = null;
+  const backToScroll = () => { const k = L.keepScroll; if (!k) return; L.keepScroll = null; const m = $('#main'); if (m) m.scrollTop = k.top; if (k.y) window.scrollTo(0, k.y); };
   const grid = document.createElement('div'); grid.className = 'lib-grid' + (L.picking ? ' picking' : ''); el.appendChild(grid);
   const flowHost = document.createElement('div'); el.insertBefore(flowHost, grid);
   const acts = document.createElement('div'); acts.className = 'panel dy-acts'; el.insertBefore(acts, flowHost);
   const slots = saveShipSlots();
-  const more = document.createElement('div'); more.className = 'lib-more'; el.appendChild(more);
+  const more = document.createElement('div'); more.className = 'lib-more'; el.appendChild(more); el.appendChild(pickBar);
   const alive = () => el.isConnected && S.section === 'library';
   const pick = (v) => { if (v === 'fav') L.fav = true; else { L.fav = false; L.src = v; } L.shown = 60; render(); };
   tabs.onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) pick(b.dataset.v); };
@@ -7274,8 +7280,11 @@ PAGES.library = (el) => {
     if (!alive()) return;
     const items = garageGroups(read);
     if (items.some((x) => x.versions)) ShipLib.saveIndex();
-    const counts = { library: 0, garage: 0, linked: 0, fav: 0, all: items.length }; items.forEach((x) => { counts[x.f.src]++; if ((I.meta[x.id] || {}).fav) counts.fav++; });
-    el.querySelectorAll('[data-n]').forEach((n) => { const c = counts[n.dataset.n]; n.textContent = n.dataset.n === 'linked' ? `(${c})` : plural(c, 'ship'); });
+    const recount = () => {
+      const counts = { library: 0, garage: 0, linked: 0, fav: 0, all: items.length }; items.forEach((x) => { counts[x.f.src]++; if ((I.meta[x.id] || {}).fav) counts.fav++; });
+      el.querySelectorAll('[data-n]').forEach((n) => { const c = counts[n.dataset.n]; n.textContent = n.dataset.n === 'linked' ? `(${c})` : plural(c, 'ship'); });
+    };
+    recount();
     const types = [...new Set(items.map((x) => x.sum.type).filter(Boolean))].sort(), tags = [...new Set(items.flatMap((x) => (I.meta[x.id] && I.meta[x.id].tags) || []))].sort();
     $('#libType', filt).innerHTML += types.map((t) => `<option${L.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
     $('#libTag', filt).innerHTML += tags.map((t) => `<option${L.tag === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -7306,17 +7315,7 @@ PAGES.library = (el) => {
       status.textContent = list.length ? `${plural(list.length, 'ship')} in ${where}${q || L.type !== 'all' || L.tag ? ' matching your search' : ''}` : q || L.type !== 'all' || L.tag ? 'No ships match your search here.' : empty[L.fav ? 'fav' : L.src];
       if (L.openKey) { const want = list.find((x) => x.id === L.openKey); L.openKey = null; if (want) setTimeout(() => libDetail(want, show), 300); else toast('This ship has no copy in the Dock Yard yet. The Hangar keeps one the next time the save is opened.'); }
       if (L.picking) {   // picking ships to delete works in the grid, whatever the view
-        const P = L.picking, inList = () => list.filter((x) => P.has(x.id));
-        P.onChange = () => { const n = inList().length; pickBar.querySelector('.dim').textContent = n ? plural(n, 'ship') + ' picked' : 'Click ships to pick them.'; pickBar.querySelector('[data-pk=del]').disabled = !n; };
-        pickBar.innerHTML = `<span class="dim"></span><button class="btn small" type="button" data-pk="all">Pick all shown</button><button class="btn small" type="button" data-pk="none">Pick none</button><button class="btn small danger" type="button" data-pk="del">Delete</button><button class="btn small ghost" type="button" data-pk="done">Done</button>`;
-        pickBar.onclick = async (e) => {
-          const b = e.target.closest('[data-pk]'); if (!b) return; const a = b.dataset.pk;
-          if (a === 'all') { list.forEach((x) => { if (x.f.src !== 'linked') P.add(x.id); }); show(); }
-          else if (a === 'none') { P.clear(); show(); }
-          else if (a === 'done') { L.picking = null; render(); }
-          else if (a === 'del') { if (await dockDelete(inList(), null)) { L.picking = null; render(); } }
-        };
-        P.onChange();
+        pickUI();
         flowHost.replaceChildren(); acts.hidden = true;
         grid.replaceChildren(...list.slice(0, L.shown).map((x) => libCard(x, show, slots)));
         more.innerHTML = list.length > L.shown ? `<button class="btn" type="button">Show ${Math.min(60, list.length - L.shown)} more</button>` : '';
@@ -7328,6 +7327,33 @@ PAGES.library = (el) => {
       grid.replaceChildren(...list.slice(0, L.shown).map((x) => libCard(x, show, slots)));
       more.innerHTML = list.length > L.shown ? `<button class="btn" type="button">Show ${Math.min(60, list.length - L.shown)} more</button>` : '';
       if (more.firstChild) more.firstChild.onclick = () => { L.shown += 60; show(); };
+      backToScroll();
+    };
+    // the bar for picking several ships: updated in place, so picking never moves the page
+    pickUI = () => {
+      const P = L.picking, on = !!P; pickBar.hidden = !on; grid.classList.toggle('picking', on);
+      const sel = $('#libSelect', sub); if (sel) sel.setAttribute('aria-pressed', on);
+      if (!on) { grid.querySelectorAll('.lib-card.picked').forEach((c) => paintPick(c, false)); return; }
+      if (coverView() === 'flow' && !grid.children.length) { show(); return; }   // picking happens in the grid
+      const inList = () => current.filter((x) => P.has(x.id)), n = inList().length;
+      if (!pickBar.firstChild) {
+        pickBar.innerHTML = `<span class="dim"></span><button class="btn small" type="button" data-pk="all">Pick all shown</button><button class="btn small" type="button" data-pk="none">Pick none</button><button class="btn small danger" type="button" data-pk="del">Delete</button><button class="btn small ghost" type="button" data-pk="done">Done</button>`;
+        pickBar.onclick = async (e) => {
+          const b = e.target.closest('[data-pk]'); if (!b || !L.picking) return; const a = b.dataset.pk;
+          if (a === 'all') { current.forEach((x) => { if (x.f.src !== 'linked') L.picking.add(x.id); }); grid.querySelectorAll('.lib-card').forEach((c, k) => current[k] && current[k].f.src !== 'linked' && paintPick(c, true)); pickUI(); }
+          else if (a === 'none') { L.picking.clear(); pickUI(); grid.querySelectorAll('.lib-card').forEach((c) => paintPick(c, false)); }
+          else if (a === 'done') { L.picking = null; pickUI(); if (coverView() === 'flow') show(); }
+          else if (a === 'del') { if (await dockDelete(inList(), null)) { L.picking = null; pickUI(); if (coverView() === 'flow') show(); } }
+        };
+      }
+      pickBar.querySelector('.dim').textContent = n ? plural(n, 'ship') + ' picked' : 'Click ships, or the box in their corner, to pick them.';
+      pickBar.querySelector('[data-pk=del]').disabled = !n;
+    };
+    L.pickUI = pickUI; showNow = show;
+    // deleted ships leave the list where they are; the page doesn't scroll
+    L.onDeleted = (gone) => {
+      for (let k = items.length - 1; k >= 0; k--) if (gone.has(items[k].id)) items.splice(k, 1);
+      recount(); show();
     };
     $('#libQ', head).oninput = (e) => { L.q = e.target.value; L.shown = 60; show(); };
     $('#libType', filt).onchange = (e) => { L.type = e.target.value; show(); };
@@ -7342,7 +7368,7 @@ PAGES.library = (el) => {
   const addSave = $('#libAddSave', bar);
   if (addSave) addSave.onclick = async () => { let n = 0; for (const { i } of ships()) { await saveShipToLibrary(i, true); n++; } toast(`${plural(n, 'ship')} added to Ship storage`); render(); };
   $('#libFolders', sub).onclick = () => libFoldersDialog();
-  $('#libSelect', sub).onclick = () => { L.picking = L.picking ? null : new Set(); render(); };
+  $('#libSelect', sub).onclick = () => { L.picking = L.picking ? null : new Set(); pickUI(); if (!L.picking && coverView() === 'flow') showNow(); };
   // first visit in the app: offer to look for ships other editors saved (owner 2026-12-08), asked once
   if (APP) { let asked = '1'; try { asked = localStorage.getItem('hse-find-asked'); } catch (_) {} if (!asked) { try { localStorage.setItem('hse-find-asked', '1'); } catch (_) {} setTimeout(() => { if (alive()) findOldFiles(true); }, 900); } }
   // render every corvette shown here with Blender + Charon Forge (renders are cached by build, so repeats are instant)
@@ -7386,6 +7412,7 @@ function libFlow(host, list, refresh, onPick, slots) {
     for (let k = 0; k < order.length; k += 3) { if (!host.isConnected) return; await Promise.all(order.slice(k, k + 3).map(fill)); }
   })();
 }
+function paintPick(card, on) { card.classList.toggle('picked', on); const b = card.querySelector('.lib-pick'); if (b) { b.textContent = on ? '✓' : ''; b.setAttribute('aria-pressed', on); } }
 function libCard(x, refresh, slots) {
   const m = ShipLib.index.meta[x.id] || {}, s = x.sum, slot = slots ? dockSlotOf(x, slots) : null;
   const card = document.createElement('div'); card.className = 'tc lib-card' + (s.error ? ' bad' : ''); card.tabIndex = 0;
@@ -7394,7 +7421,7 @@ function libCard(x, refresh, slots) {
   const where = x.f.src === 'linked' ? x.f.root.split(/[\\/]/).filter(Boolean).pop() + sub : LIB_SRC[x.f.src];
   card.innerHTML = `<div class="tc-art">${s.error ? '<span class="dim">?</span>' : ''}</div>
     <button class="fav${m.fav ? ' on' : ''}" type="button" title="${m.fav ? 'Remove from favourites' : 'Add to favourites'}" aria-pressed="${!!m.fav}">★</button>
-    ${x.f.src !== 'linked' ? `<button class="lib-del" type="button" title="Delete (moves it to the Deleted folder)" aria-label="Delete">${TRASH_SVG}</button>` : ''}
+    ${x.f.src !== 'linked' ? `<button class="lib-del" type="button" title="Delete (moves it to the Deleted folder)" aria-label="Delete">${TRASH_SVG}</button><button class="lib-pick" type="button" title="Pick to delete several at once" aria-label="Pick" aria-pressed="false"></button>` : ''}
     <div class="tc-cap"><b title="${esc(s.name)}">${esc(s.name)}</b><span>${esc(s.error ? 'Not readable yet' : [s.type, s.cls && s.cls + ' class', s.parts && plural(s.parts, 'part')].filter(Boolean).join(', '))}</span>
     <span class="lib-where">${esc(where)}${x.f.src === 'garage' ? ' · ' + new Date(x.f.mtime).toLocaleDateString() : ''}${x.versions && x.versions.length > 1 ? ' · ' + plural(x.versions.length, 'version') : ''}</span>
     ${(m.tags || []).length ? `<span class="lib-tags">${m.tags.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}
@@ -7406,9 +7433,18 @@ function libCard(x, refresh, slots) {
     catch (err) { toast(err.message, true); }
   };
   card.querySelector('.fav').onclick = (e) => { e.stopPropagation(); const mm = ShipLib.meta(x.id); mm.fav = !mm.fav; ShipLib.saveIndex(); refresh(); };
-  const db = card.querySelector('.lib-del'); if (db) db.onclick = (e) => { e.stopPropagation(); dockDelete([x], render); };
-  card.onclick = () => { const P = S.shipLib && S.shipLib.picking; if (P) { if (x.f.src === 'linked') { toast('Ships in linked folders can\'t be deleted here.', true); return; } P.has(x.id) ? P.delete(x.id) : P.add(x.id); card.classList.toggle('picked', P.has(x.id)); const pk = card.querySelector('.lib-pick'); if (pk) pk.textContent = P.has(x.id) ? '✓' : ''; if (P.onChange) P.onChange(); return; } libDetail(x, refresh); };
-  if (S.shipLib && S.shipLib.picking && x.f.src !== 'linked') { const on = S.shipLib.picking.has(x.id); card.classList.toggle('picked', on); card.insertAdjacentHTML('beforeend', `<span class="lib-pick">${on ? '✓' : ''}</span>`); }
+  const db = card.querySelector('.lib-del'); if (db) db.onclick = (e) => { e.stopPropagation(); dockDelete([x], keepRender); };
+  const togglePick = () => {
+    const L = S.shipLib; if (!L) return;
+    if (x.f.src === 'linked') { toast('Ships in linked folders can\'t be deleted here.', true); return; }
+    const P = L.picking || (L.picking = new Set());
+    P.has(x.id) ? P.delete(x.id) : P.add(x.id);
+    paintPick(card, P.has(x.id));
+    if (L.pickUI) L.pickUI();
+  };
+  const pk = card.querySelector('.lib-pick'); if (pk) pk.onclick = (e) => { e.stopPropagation(); togglePick(); };
+  card.onclick = () => { if (S.shipLib && S.shipLib.picking) { togglePick(); return; } libDetail(x, refresh); };
+  if (S.shipLib && S.shipLib.picking) paintPick(card, S.shipLib.picking.has(x.id));
   card.onkeydown = (e) => { if (e.key === 'Enter') libDetail(x, refresh); };
   if (!s.error) {
     // the cover is drawn only once the card scrolls into view: corvette files can be large
@@ -7423,6 +7459,8 @@ function libCard(x, refresh, slots) {
 // every file behind a Dock Yard item: a Hangar ship is all its versions and copies (owner 2026-12-22)
 const TRASH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
 const dockFiles = (x) => x.all || [x];
+// the Dock Yard fills in after it reads the ships, so a plain render lands at the top: remember where it was
+function keepRender() { const m = $('#main'); if (S.shipLib && m) S.shipLib.keepScroll = { top: m.scrollTop, y: window.scrollY }; render(); }
 async function dockDelete(list, refresh) {
   list = list.filter((x) => x.f.src !== 'linked');
   if (!list.length) { toast('Ships in linked folders are only shown here, so they can\'t be deleted from the Dock Yard.', true); return false; }
@@ -7440,7 +7478,11 @@ async function dockDelete(list, refresh) {
   for (const x of list) delete ShipLib.index.meta[x.id];
   ShipLib.saveIndex();
   toast(bad ? `${plural(n, 'file')} moved to Deleted, ${bad} couldn't be moved` : `${list.length === 1 ? 'Moved' : plural(list.length, 'ship') + ' moved'} to Deleted`, !!bad);
-  if (refresh) refresh();
+  // the page stays where it was (owner 2026-12-22: it jumped back to the top after every delete)
+  const L = S.shipLib;
+  if (L && L.picking) list.forEach((x) => L.picking.delete(x.id));
+  if (L && L.onDeleted && S.section === 'library') L.onDeleted(new Set(list.map((x) => x.id)));
+  else if (refresh) refresh();
   return true;
 }
 async function libDetail(x, refresh, vi = 0) {
@@ -7485,7 +7527,7 @@ async function libDetail(x, refresh, vi = 0) {
   if (typeof v === 'string' && v.startsWith('ver:')) { libDetail(x, refresh, +v.slice(4)); return; }
   if (v === 'tidy') {
     let n = 0; for (const c of x.extras) { try { await api(ShipLib.url(c.f), { method: 'DELETE' }); n++; } catch (e) { toast(e.message, true); } }
-    toast(`${plural(n, 'copy', 'copies')} moved to the Deleted folder in your Dock Yard`); render(); return;
+    toast(`${plural(n, 'copy', 'copies')} moved to the Deleted folder in your Dock Yard`); keepRender(); return;
   }
   if (v === 'put') { await putShipInSave(p, s); return; }
   if (v === 'blender') {   // this version, as shown, into the open Blender scene as a backdrop (add-on 1.40.0)
@@ -7515,13 +7557,13 @@ async function libDetail(x, refresh, vi = 0) {
   if (v === 'so') { downloadBlob(safeFile(s.name) + '.so', new Blob([soJSON(toPlain(cloneJSON(p.ship)))])); return; }
   if (v === 'reveal') { api(ShipLib.url(f, '&reveal=1')).catch((e) => toast(e.message, true)); }
   if (v === 'copy') { await ShipLib.add('library', f.path.split('/').pop(), await ShipLib.read(f)); toast('Copied to Ship storage'); render(); return; }
-  if (v === 'delall') { await dockDelete([x], render); return; }
+  if (v === 'delall') { await dockDelete([x], keepRender); return; }
   if (v === 'delete') {
     const gone = V ? [V[vi].x, ...V[vi].copies] : [x], last = !V || V.length === 1;
     const what = V && !last ? `This version of <b>${esc(s.name)}</b> (${esc(when(vx.f.mtime))})` : 'The file';
     if (await dialog((V && !last ? 'Delete this version of ' : 'Delete ') + s.name + '?', `<p>${what} moves to the <b>Deleted</b> folder in your Dock Yard, so you can bring it back.</p>`, [['Cancel', false, 'ghost'], ['Delete', true, 'danger']])) {
       for (const g0 of gone) await api(ShipLib.url(g0.f), { method: 'DELETE' });
-      if (last) delete ShipLib.index.meta[x.id]; ShipLib.saveIndex(); toast('Moved to Deleted'); render();
+      if (last) delete ShipLib.index.meta[x.id]; ShipLib.saveIndex(); toast('Moved to Deleted'); keepRender();
     }
     return;
   }
