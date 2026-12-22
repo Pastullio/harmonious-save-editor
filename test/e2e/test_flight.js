@@ -24,9 +24,15 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
     ok('lists the speed modules', t.rows === pick.n && /speed module/.test(t.sum));
     await p.locator('.sw-health').screenshot({ path: path.join(SP, 'flight-1.png') });
     const ids0 = await p.evaluate(() => slotsOf(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')).map((s) => str(idOf(s))));
+    // an installed upgrade one class down, so there is something to raise
+    await p.evaluate(() => { const x = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')).find((x) => !x.auto); set(x.s, 'Id', '^' + x.L.id(x.L.best - 1) + '#12345'); render(); });
+    await p.waitForSelector('[data-fl="best"]');
+    const ids1 = await p.evaluate(() => slotsOf(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')).map((s) => str(idOf(s))));
+    ok('only the installed one could be better', /1 could be a better class/.test(await p.textContent('.sw-flight .bc-sum')));
     await p.click('[data-fl="best"]');
-    const after = await p.evaluate(() => speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')).map((x) => x.base + ':' + x.n + '/' + x.L.best));
-    ok('every speed module is now the best class', after.every((x) => { const [, a] = x.split(':'); const [n, m] = a.split('/'); return n === m; }));
+    const after = await p.evaluate(() => speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')).map((x) => ({ id: str(idOf(x.s)), n: x.n, best: x.L.best, auto: x.auto })));
+    ok('installed speed modules are now the best class', after.filter((x) => !x.auto).every((x) => x.n === x.best));
+    ok('modules from the build\'s parts keep their class and seed', after.some((x) => x.auto) && after.filter((x) => x.auto).every((x) => ids1.includes(x.id)));
     ok('others untouched', await p.evaluate((ids0) => { const ids = slotsOf(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')).map((s) => str(idOf(s))); return ids.length === ids0.length && ids.every((x, k) => x === ids0[k] || /CV_FIT|CV_LAUN|CV_PULSE|UP_PULSE|UP_LAUN/.test(x)); }, ids0));
     for (const [lv, want] of [['none', 0], ['four', 4], ['half', Math.ceil(pick.n / 2)], ['all', pick.n]]) {
       await p.click(`[data-lv="${lv}"]`);
@@ -40,7 +46,7 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
     await p.locator('.sw-health').screenshot({ path: path.join(SP, 'flight-2.png') });
     // Put it back
     await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
-    ok('put back restores the grid', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60; }, ids0));
+    ok('put back restores the grid', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60; }, ids1));
     // Optimise with "raises the class too" off: classes and seeds stay, supercharges within the limit
     {
       const cls0 = await p.evaluate(() => speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')).map((x) => str(idOf(x.s))).join());
@@ -56,7 +62,7 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
       await p.evaluate(() => { document.querySelector('.sw-flight').open = false; });
       ok('Revert shows on the bar after Optimise', await p.evaluate(() => { const b = document.querySelector('.sw-flight > summary [data-fl="revert"]'); return b && !b.hidden && b.offsetWidth > 0; }));
       await p.click('[data-fl="revert"]'); await p.click('#dlgActs .btn.primary');
-      ok('Revert puts the grid back, fold stays shut, button gone', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); const b = document.querySelector('[data-fl="revert"]'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60 && !document.querySelector('.sw-flight').open && b.hidden; }, ids0));
+      ok('Revert puts the grid back, fold stays shut, button gone', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); const b = document.querySelector('[data-fl="revert"]'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60 && !document.querySelector('.sw-flight').open && b.hidden; }, ids1));
       await p.evaluate(() => { document.querySelector('.sw-flight').open = true; });
       // the corvette for the developer
       const dev = await p.evaluate(async () => {
@@ -66,7 +72,7 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
         return { name: got.n, files: Object.keys(z).sort().join(), n: r.speedModules.length, lim: r.boostLimit, stats: Object.keys(r.stats).length, parts: r.parts, so: JSON.parse(new TextDecoder().decode(z['so.json'])).Name };
       });
       console.log('     developer file ' + JSON.stringify(dev));
-      ok('developer zip has the corvette and the check', /corvette for the developer\.zip$/.test(dev.name) && dev.files === 'about.txt,ccd.json,flight-check.json,objects.json,so.json' && dev.n > 0 && dev.lim > 1.7 && dev.stats === 3 && dev.parts > 0 && typeof dev.so === 'string');
+      ok('developer zip has the corvette and the check', /corvette for the developer\.zip$/.test(dev.name) && dev.files === 'about.txt,ccd.json,flight-check.json,objects.json,so.json' && dev.n > 0 && dev.lim === 1.3 && dev.stats === 3 && dev.parts > 0 && typeof dev.so === 'string');
       await p.locator('.sw-livebox').screenshot({ path: path.join(SP, 'livebox.png') });
       ok('the button sits under Get LiveLink', await p.evaluate(() => { const a = document.querySelector('.sw-livebox #liveAddon'), b = document.querySelector('.sw-livebox #liveDevFile'); return !!a && !!b && a.nextElementSibling === b && !document.querySelector('.sw-flight [data-fl="dev"]'); }));
       await p.check('[data-fl="raise"]');
@@ -78,20 +84,22 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
     ok('Optimise on the bar leaves the fold shut', await p.evaluate(() => !document.querySelector('.sw-flight').open));
     await p.locator('.sw-flight > summary').screenshot({ path: require('path').join(process.argv[3], 'flight-bar.png') });
     await p.evaluate(() => { document.querySelector('.sw-flight').open = true; });
-    const o = await p.evaluate(() => { const sp = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')); return { b: chargedBoost(sp), c: sp.filter((x) => x.charged).length, best: sp.every((x) => x.n === x.L.best), first: sp.filter((x) => x.L.kind === 'Flight control').every((x) => x.charged), sum: document.querySelector('.sw-flight .bc-sum').textContent }; });
+    const o = await p.evaluate(() => { const sp = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')); return { b: chargedBoost(sp), c: sp.filter((x) => x.charged).length, best: sp.every((x) => x.auto || x.n === x.L.best), autoKept: sp.filter((x) => x.auto).every((x) => x.n < 4 || x.L.best === x.n), first: sp.filter((x) => x.L.kind === 'Flight control').every((x) => x.charged), sum: document.querySelector('.sw-flight .bc-sum').textContent }; });
     console.log('     ' + JSON.stringify(o));
-    const lim = await p.evaluate(() => ({ l: boostLimit(S.wright.slot), w: wingParts(corvetteHealth(S.wright.slot).objs) }));
-    console.log('     wings ' + lim.w + ', limit ' + lim.l);
-    ok('Optimise keeps boost within the limit, flight control supercharged', o.best && o.first && o.b <= lim.l + 1e-4 && o.b > 1.5 && /% of the safe limit/.test(o.sum));
-    ok('limit follows the wings', lim.l === (lim.w ? 1.73 : 1.84));
-    // a build without wing modules: every speed module goes on
-    const nw = await p.evaluate(() => { const objs = corvetteHealth(S.wright.slot).objs; const keep = objs.filter((o) => !/B_WNG_/.test(str(g(o, 'ObjectID')))); objs.length = 0; keep.forEach((o) => objs.push(o)); render(); return boostLimit(S.wright.slot); });
-    await p.click('[data-fl="opt"]');
-    const nwc = await p.evaluate(() => { const sp = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')); return { c: sp.filter((x) => x.charged).length, n: sp.length, b: chargedBoost(sp), note: document.querySelector('.fl-opt').innerText }; });
-    console.log('     no wings: ' + JSON.stringify(nwc));
-    ok('without wings Optimise uses the higher limit', nw === 1.84 && nwc.b <= 1.8401 && /no wing modules/.test(nwc.note) && nwc.c < nwc.n);
+    const lim = await p.evaluate(() => ({ l: boostLimit(S.wright.slot) }));
+    console.log('     limit ' + lim.l);
+    ok('Optimise keeps boost within the limit, flight control supercharged', o.best && o.first && o.b <= lim.l + 1e-4 && o.b > 1.0 && /% of the safe limit/.test(o.sum));
+    ok('one limit, 1.30', lim.l === 1.3);
+    // which part adds each module (item library stech), shown under Modules from the build's parts
+    const pl = await p.evaluate(() => {
+      const keep = S.db; const list = [{ id: '^B_COK_D', name: 'Test cockpit', stech: 'CV_FIT1' }, { id: '^B_GEN_1', name: 'Test reactor', stech: 'CV_FIT3' }, { id: '^B_GEN_9', name: 'Fast reactor', stech: 'CV_FIT4' }, { id: '^B_LND_B', name: 'Test gear', stech: 'CV_LAUN2' }, { id: '^B_WNG_A', name: 'Test wing', stech: 'CV_PULSE3' }];
+      S.db = { list, byId: new Map(list.map((x) => [x.id, x])) }; render();
+      const t = document.querySelector('.sw-flight .fl-parts')?.innerText || ''; S.db = keep; render(); return t;
+    });
+    console.log('     parts: ' + pl.replace(/\n/g, ' / '));
+    ok('lists the modules each part adds, and the part for a better one', /Flight control/.test(pl) && /Test cockpit/.test(pl) && /S class from: Fast reactor/.test(pl) && /Test wing/.test(pl));
     // the owner's tested ships: test 8 within, test 9 over
-    ok('limit matches the flight tests', await p.evaluate(() => { const SAFE_BOOST = 1.73; const L = (id, n) => SPEED_LINES.find((x) => x.re.test(id)).boost[n]; const f8 = 3 * L('CV_FIT4', 4) + 2 * L('UP_PULSE4', 4) + 2 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3), s8 = 3 * L('CV_FIT4', 4) + L('UP_PULSE4', 4) + 3 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3); return f8 <= SAFE_BOOST + 1e-6 && s8 <= SAFE_BOOST && f8 + L('CV_LAUN3', 3) > SAFE_BOOST && s8 + L('CV_LAUN3', 3) > SAFE_BOOST; }));
+    ok('limit matches the flight tests', await p.evaluate(() => { const L = (id, n) => SPEED_LINES.find((x) => x.re.test(id)).boost[n]; const fc = L('CV_FIT3', 3) + 2 * L('CV_FIT1', 1); const s8 = fc + L('UP_PULSE4', 4) + 3 * L('CV_PULSE3', 3) + L('CV_LAUN2', 2), s9 = s8 + L('CV_LAUN2', 2), f9 = fc + 2 * L('UP_PULSE4', 4) + 2 * L('CV_PULSE3', 3) + 2 * L('CV_LAUN2', 2); return s8 <= SAFE_BOOST + 1e-6 && s9 > SAFE_BOOST && f9 > SAFE_BOOST; }));
     await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
     // Flight control modules side by side (owner 2026-12-22, Pointed Remark): marked in red, Optimise moves them apart
     if (TOUCH) {
