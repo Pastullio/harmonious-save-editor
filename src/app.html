@@ -788,6 +788,15 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .lib-card.bad .tc-art { color: var(--dim); font-size: 40px; }
 .lib-card .fav { position: absolute; top: 8px; left: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(4, 16, 22, .55); color: rgba(255, 255, 255, .55); font-size: 16px; cursor: pointer; line-height: 1; }
 .lib-card .fav.on { color: #fff; background: var(--accent); }
+/* delete from the Dock Yard (owner 2026-12-22) */
+.lib-card .lib-del { position: absolute; top: 44px; left: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(4, 16, 22, .55); color: rgba(255, 255, 255, .75); cursor: pointer; display: grid; place-items: center; opacity: 0; transition: opacity .15s, background .15s; }
+.lib-card .lib-del svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lib-card:hover .lib-del, .lib-card:focus-within .lib-del { opacity: 1; } .lib-card .lib-del:hover { background: var(--danger); color: #fff; }
+.lib-card .lib-pick { position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 7px; border: 2px solid #fff; background: rgba(4, 16, 22, .45); display: grid; place-items: center; color: #fff; font-size: 15px; line-height: 1; pointer-events: none; }
+.lib-grid.picking .lib-card .fav, .lib-grid.picking .lib-card .lib-del, .lib-grid.picking .lib-card .lib-in { display: none; }
+.lib-card.picked { box-shadow: 0 0 0 3px var(--danger); } .lib-card.picked .lib-pick { background: var(--danger); border-color: var(--danger); }
+.dy-pickbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; }
+.dy-pickbar[hidden] { display: none; } .dy-pickbar .dim { margin-right: auto; }
 .lib-where { font-size: 11.5px; }
 .pet-top { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: start; margin-bottom: 18px; }
 .pet-top .pet-pic .pic-card { margin: 0; }
@@ -7187,6 +7196,7 @@ function dockActions(host, x, slots, refresh) {
     <div class="dy-act-btns">
       ${slot != null ? `<button class="btn primary" type="button" data-da="edit">Edit ship</button>${corv ? '<button class="btn" type="button" data-da="build">Edit build</button>' : ''}` : canPut ? `<button class="btn primary" type="button" data-da="put">${s.buildOnly || s.shipOnly ? 'Copy corvette' : 'Load ship into game…'}</button>` : ''}
       <button class="btn${slot == null && !canPut ? ' primary' : ''}" type="button" data-da="details">Details</button>
+      ${x.f.src !== 'linked' ? `<button class="btn ghost danger-text" type="button" data-da="del" title="Move to the Deleted folder in your Dock Yard">Delete</button>` : ''}
       <button class="fav-star dy-star" type="button" data-da="fav" aria-pressed="${!!m.fav}" title="${m.fav ? 'A favourite (click to remove)' : 'Add to favourites'}" aria-label="Favourite">${STAR_SVG}</button>
     </div>`;
   host.querySelectorAll('[data-da]').forEach((b) => b.onclick = async () => {
@@ -7194,6 +7204,7 @@ function dockActions(host, x, slots, refresh) {
     if (a === 'edit') editShipAt(slot, false);
     else if (a === 'build') editShipAt(slot, true);
     else if (a === 'details') libDetail(x, refresh);
+    else if (a === 'del') await dockDelete([x], render);
     else if (a === 'fav') { const mm = ShipLib.meta(x.id); mm.fav = !mm.fav; ShipLib.saveIndex(); refresh(); }
     else if (a === 'put') {
       try {
@@ -7229,7 +7240,7 @@ PAGES.library = (el) => {
   // one row of buttons (owner 2026-11-12): the other views, then what you can do here
   const sub = document.createElement('div'); sub.className = 'dy-sub';
   sub.innerHTML = `<button type="button" class="btn small" data-v="all" aria-pressed="${isOn('all')}">All ships</button><button type="button" class="btn small" data-v="linked" aria-pressed="${isOn('linked')}">Linked folders <span data-n="linked"></span></button><button type="button" class="btn small" id="libFolders">Manage folders</button>
-    <label class="btn small">Import files<input type="file" id="libImport" multiple accept=".json,.txt,.nmsship,.so,.sh0" hidden></label>${S.save ? '<button class="btn small" id="libAddSave" type="button">Add this save\'s ships</button>' : ''}`;
+    <label class="btn small">Import files<input type="file" id="libImport" multiple accept=".json,.txt,.nmsship,.so,.sh0" hidden></label>${S.save ? '<button class="btn small" id="libAddSave" type="button">Add this save\'s ships</button>' : ''}<button class="btn small" id="libSelect" type="button" aria-pressed="${!!L.picking}">Select to delete</button>`;
   el.appendChild(sub);
   const bar = sub;
   // the filters beside the Cover Flow / Grid switch
@@ -7240,7 +7251,8 @@ PAGES.library = (el) => {
   const status = document.createElement('p'); status.className = 'dim lib-status head-sub'; status.textContent = 'Reading your ships…';
   head.firstElementChild.appendChild(status);
   if (L.openKey) Object.assign(L, { src: 'garage', fav: false });
-  const grid = document.createElement('div'); grid.className = 'lib-grid'; el.appendChild(grid);
+  const pickBar = document.createElement('div'); pickBar.className = 'panel dy-pickbar'; pickBar.hidden = !L.picking; el.appendChild(pickBar);
+  const grid = document.createElement('div'); grid.className = 'lib-grid' + (L.picking ? ' picking' : ''); el.appendChild(grid);
   const flowHost = document.createElement('div'); el.insertBefore(flowHost, grid);
   const acts = document.createElement('div'); acts.className = 'panel dy-acts'; el.insertBefore(acts, flowHost);
   const slots = saveShipSlots();
@@ -7293,6 +7305,24 @@ PAGES.library = (el) => {
       const where = L.fav ? 'Favourites' : L.src === 'all' ? 'the Dock Yard' : L.src === 'linked' ? 'linked folders' : LIB_SRC[L.src];
       status.textContent = list.length ? `${plural(list.length, 'ship')} in ${where}${q || L.type !== 'all' || L.tag ? ' matching your search' : ''}` : q || L.type !== 'all' || L.tag ? 'No ships match your search here.' : empty[L.fav ? 'fav' : L.src];
       if (L.openKey) { const want = list.find((x) => x.id === L.openKey); L.openKey = null; if (want) setTimeout(() => libDetail(want, show), 300); else toast('This ship has no copy in the Dock Yard yet. The Hangar keeps one the next time the save is opened.'); }
+      if (L.picking) {   // picking ships to delete works in the grid, whatever the view
+        const P = L.picking, inList = () => list.filter((x) => P.has(x.id));
+        P.onChange = () => { const n = inList().length; pickBar.querySelector('.dim').textContent = n ? plural(n, 'ship') + ' picked' : 'Click ships to pick them.'; pickBar.querySelector('[data-pk=del]').disabled = !n; };
+        pickBar.innerHTML = `<span class="dim"></span><button class="btn small" type="button" data-pk="all">Pick all shown</button><button class="btn small" type="button" data-pk="none">Pick none</button><button class="btn small danger" type="button" data-pk="del">Delete</button><button class="btn small ghost" type="button" data-pk="done">Done</button>`;
+        pickBar.onclick = async (e) => {
+          const b = e.target.closest('[data-pk]'); if (!b) return; const a = b.dataset.pk;
+          if (a === 'all') { list.forEach((x) => { if (x.f.src !== 'linked') P.add(x.id); }); show(); }
+          else if (a === 'none') { P.clear(); show(); }
+          else if (a === 'done') { L.picking = null; render(); }
+          else if (a === 'del') { if (await dockDelete(inList(), null)) { L.picking = null; render(); } }
+        };
+        P.onChange();
+        flowHost.replaceChildren(); acts.hidden = true;
+        grid.replaceChildren(...list.slice(0, L.shown).map((x) => libCard(x, show, slots)));
+        more.innerHTML = list.length > L.shown ? `<button class="btn" type="button">Show ${Math.min(60, list.length - L.shown)} more</button>` : '';
+        if (more.firstChild) more.firstChild.onclick = () => { L.shown += 60; show(); };
+        return;
+      }
       if (coverView() === 'flow' && list.length) { grid.replaceChildren(); more.innerHTML = ''; acts.hidden = false; libFlow(flowHost, list, show, (x) => dockActions(acts, x, slots, show), slots); return; }
       flowHost.replaceChildren(); acts.hidden = true;
       grid.replaceChildren(...list.slice(0, L.shown).map((x) => libCard(x, show, slots)));
@@ -7312,6 +7342,7 @@ PAGES.library = (el) => {
   const addSave = $('#libAddSave', bar);
   if (addSave) addSave.onclick = async () => { let n = 0; for (const { i } of ships()) { await saveShipToLibrary(i, true); n++; } toast(`${plural(n, 'ship')} added to Ship storage`); render(); };
   $('#libFolders', sub).onclick = () => libFoldersDialog();
+  $('#libSelect', sub).onclick = () => { L.picking = L.picking ? null : new Set(); render(); };
   // first visit in the app: offer to look for ships other editors saved (owner 2026-12-08), asked once
   if (APP) { let asked = '1'; try { asked = localStorage.getItem('hse-find-asked'); } catch (_) {} if (!asked) { try { localStorage.setItem('hse-find-asked', '1'); } catch (_) {} setTimeout(() => { if (alive()) findOldFiles(true); }, 900); } }
   // render every corvette shown here with Blender + Charon Forge (renders are cached by build, so repeats are instant)
@@ -7363,6 +7394,7 @@ function libCard(x, refresh, slots) {
   const where = x.f.src === 'linked' ? x.f.root.split(/[\\/]/).filter(Boolean).pop() + sub : LIB_SRC[x.f.src];
   card.innerHTML = `<div class="tc-art">${s.error ? '<span class="dim">?</span>' : ''}</div>
     <button class="fav${m.fav ? ' on' : ''}" type="button" title="${m.fav ? 'Remove from favourites' : 'Add to favourites'}" aria-pressed="${!!m.fav}">★</button>
+    ${x.f.src !== 'linked' ? `<button class="lib-del" type="button" title="Delete (moves it to the Deleted folder)" aria-label="Delete">${TRASH_SVG}</button>` : ''}
     <div class="tc-cap"><b title="${esc(s.name)}">${esc(s.name)}</b><span>${esc(s.error ? 'Not readable yet' : [s.type, s.cls && s.cls + ' class', s.parts && plural(s.parts, 'part')].filter(Boolean).join(', '))}</span>
     <span class="lib-where">${esc(where)}${x.f.src === 'garage' ? ' · ' + new Date(x.f.mtime).toLocaleDateString() : ''}${x.versions && x.versions.length > 1 ? ' · ' + plural(x.versions.length, 'version') : ''}</span>
     ${(m.tags || []).length ? `<span class="lib-tags">${m.tags.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}
@@ -7374,7 +7406,9 @@ function libCard(x, refresh, slots) {
     catch (err) { toast(err.message, true); }
   };
   card.querySelector('.fav').onclick = (e) => { e.stopPropagation(); const mm = ShipLib.meta(x.id); mm.fav = !mm.fav; ShipLib.saveIndex(); refresh(); };
-  card.onclick = () => libDetail(x, refresh);
+  const db = card.querySelector('.lib-del'); if (db) db.onclick = (e) => { e.stopPropagation(); dockDelete([x], render); };
+  card.onclick = () => { const P = S.shipLib && S.shipLib.picking; if (P) { if (x.f.src === 'linked') { toast('Ships in linked folders can\'t be deleted here.', true); return; } P.has(x.id) ? P.delete(x.id) : P.add(x.id); card.classList.toggle('picked', P.has(x.id)); const pk = card.querySelector('.lib-pick'); if (pk) pk.textContent = P.has(x.id) ? '✓' : ''; if (P.onChange) P.onChange(); return; } libDetail(x, refresh); };
+  if (S.shipLib && S.shipLib.picking && x.f.src !== 'linked') { const on = S.shipLib.picking.has(x.id); card.classList.toggle('picked', on); card.insertAdjacentHTML('beforeend', `<span class="lib-pick">${on ? '✓' : ''}</span>`); }
   card.onkeydown = (e) => { if (e.key === 'Enter') libDetail(x, refresh); };
   if (!s.error) {
     // the cover is drawn only once the card scrolls into view: corvette files can be large
@@ -7385,6 +7419,29 @@ function libCard(x, refresh, slots) {
     io.observe(card);
   }
   return card;
+}
+// every file behind a Dock Yard item: a Hangar ship is all its versions and copies (owner 2026-12-22)
+const TRASH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
+const dockFiles = (x) => x.all || [x];
+async function dockDelete(list, refresh) {
+  list = list.filter((x) => x.f.src !== 'linked');
+  if (!list.length) { toast('Ships in linked folders are only shown here, so they can\'t be deleted from the Dock Yard.', true); return false; }
+  const files = list.flatMap(dockFiles), slots = S.save ? saveShipSlots() : null;
+  const loaded = slots ? list.filter((x) => dockSlotOf(x, slots) != null).length : 0;
+  const hangar = list.some((x) => x.f.src === 'garage');
+  const name = list.length === 1 ? esc(list[0].sum.name || 'this ship') : plural(list.length, 'ship');
+  const ok = await dialog(list.length === 1 ? `Delete ${list[0].sum.name || 'this ship'}?` : `Delete ${plural(list.length, 'ship')}?`,
+    `<p><b>${name}</b>${files.length > list.length ? ` (${plural(files.length, 'file')}, every version)` : ''} ${list.length === 1 && files.length === 1 ? 'moves' : 'move'} to the <b>Deleted</b> folder in your Dock Yard, so you can bring ${list.length === 1 ? 'it' : 'them'} back.</p>`
+    + (loaded ? `<p class="dim">Your save isn't changed: ${loaded === 1 && list.length === 1 ? 'the ship stays' : 'ships stay'} in your game.${hangar ? ' A ship that is still in a save comes back to the Hangar the next time that save is opened.' : ''}</p>` : hangar ? '<p class="dim">A ship that is still in a save comes back to the Hangar the next time that save is opened.</p>' : ''),
+    [['Cancel', false, 'ghost'], ['Delete', true, 'danger']]);
+  if (ok !== true) return false;
+  let n = 0, bad = 0;
+  for (const f of files) { try { await api(ShipLib.url(f.f), { method: 'DELETE' }); n++; } catch (e) { bad++; console.warn(e); } }
+  for (const x of list) delete ShipLib.index.meta[x.id];
+  ShipLib.saveIndex();
+  toast(bad ? `${plural(n, 'file')} moved to Deleted, ${bad} couldn't be moved` : `${list.length === 1 ? 'Moved' : plural(list.length, 'ship') + ' moved'} to Deleted`, !!bad);
+  if (refresh) refresh();
+  return true;
 }
 async function libDetail(x, refresh, vi = 0) {
   // a Garage ship shows one of its versions (the newest unless picked); everything below acts on that version's file
@@ -7403,7 +7460,7 @@ async function libDetail(x, refresh, vi = 0) {
     ['Use', [canPut && S.save && [s.buildOnly || s.shipOnly ? 'Copy corvette' : 'Load ship into game…', 'put', 'primary'], APP && !p.error && p.ship && s.whole && s.type !== 'Corvette' && ['Send to Blender', 'blender'], f.src !== 'library' && ['Copy to Ship storage', 'copy']]],
     ['Picture', [APP && !p.error && s.type === 'Corvette' && p.objects && ['Render with Blender', 'render'], APP && m.link && ['Get art from the link', 'meta']]],
     ['Export', [!p.error && p.ship && p.objects && ['.nmsship', 'nmsship'], !p.error && p.ship && ['.so', 'so']]],
-    ['File', [['Show in folder', 'reveal'], f.src !== 'linked' && [V && V.length > 1 ? 'Delete this version' : 'Delete', 'delete', 'danger-text']]],
+    ['File', [['Show in folder', 'reveal'], f.src !== 'linked' && [V && V.length > 1 ? 'Delete this version' : 'Delete', 'delete', 'danger-text'], f.src !== 'linked' && V && V.length > 1 && ['Delete every version', 'delall', 'danger-text']]],
   ].map(([t, l]) => [t, l.filter(Boolean)]).filter(([, l]) => l.length);
   const actsHtml = `<div class="ld-acts">${groups.map(([t, l]) => `<div class="ld-grp"><span class="k">${t}</span><div class="ld-btns">${l.map(([lb, v, cls]) => `<button type="button" class="btn small ${cls || ''}" data-ld="${v}">${lb}</button>`).join('')}</div></div>`).join('')}</div>`;
   const shown = customDialog({ title: s.name, actions: [], wire: (body, finish) => { body.querySelectorAll('[data-ld]').forEach((b) => b.onclick = () => finish(b.dataset.ld)); body.querySelectorAll('[data-ver]').forEach((b) => b.onclick = () => finish('ver:' + b.dataset.ver)); }, html: `<div class="lib-detail">
@@ -7458,6 +7515,7 @@ async function libDetail(x, refresh, vi = 0) {
   if (v === 'so') { downloadBlob(safeFile(s.name) + '.so', new Blob([soJSON(toPlain(cloneJSON(p.ship)))])); return; }
   if (v === 'reveal') { api(ShipLib.url(f, '&reveal=1')).catch((e) => toast(e.message, true)); }
   if (v === 'copy') { await ShipLib.add('library', f.path.split('/').pop(), await ShipLib.read(f)); toast('Copied to Ship storage'); render(); return; }
+  if (v === 'delall') { await dockDelete([x], render); return; }
   if (v === 'delete') {
     const gone = V ? [V[vi].x, ...V[vi].copies] : [x], last = !V || V.length === 1;
     const what = V && !last ? `This version of <b>${esc(s.name)}</b> (${esc(when(vx.f.mtime))})` : 'The file';

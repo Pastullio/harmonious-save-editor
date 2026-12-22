@@ -624,7 +624,29 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .cm-turn .cm-turn-num input { width: 64px; text-align: right; font: inherit; font-weight: 600; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg, transparent); color: inherit; }
 .cm-turn .cm-turn-ends { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; padding-right: 92px; }
 .sw-onlydup, .sw-onlysnd { font-size: 13px; }
-.sw-sound { margin-top: 10px; display: grid; gap: 6px; }
+.sw-sound .bc-body, .bc-body { display: grid; gap: 6px; }
+.bc-sec { margin-top: 8px; border-radius: var(--r-sm); background: var(--well); }
+.bc-sec > summary { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; list-style: none; border-radius: var(--r-sm); }
+.bc-sec > summary::-webkit-details-marker { display: none; }
+.bc-sec > summary::before { content: ""; flex: none; width: 7px; height: 7px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: rotate(-45deg); transition: transform .15s; margin-right: 2px; }
+.bc-sec[open] > summary::before { transform: rotate(45deg); }
+.bc-sec > summary:hover { background: color-mix(in srgb, var(--sec, var(--accent)) 8%, transparent); }
+.bc-t { font-weight: 600; flex: none; }
+.bc-sum { flex: 1; min-width: 0; font-size: 13.5px; }
+.bc-opt { flex: none; margin-left: auto; }
+.bc-sum.warn { color: #e08a3c; }
+.bc-sec > .bc-body, .bc-sec > ul { padding: 2px 12px 12px; }
+.bc-sec .sw-sndrow, .bc-sec li { background: var(--bg); }
+.bc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bc-stat { padding: 8px 10px; border-radius: var(--r-sm); background: var(--bg); display: flex; flex-direction: column; gap: 2px; }
+.bc-stat b { font-size: 18px; } .bc-stat span { font-size: 12.5px; }
+.bc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bc-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--bg); }
+.bc-list li > span:first-child { flex: 1; min-width: 0; }
+.fl-levels{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.fl-levels .btn[aria-pressed=true]{background:var(--sec,var(--accent));color:#fff;border-color:transparent}.fl-levels .btn[aria-pressed=true] .dim{color:inherit;opacity:.8}.fl-opt{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sec,var(--accent)) 8%,transparent)}.fl-opt>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fl-opt .bc-bar{width:140px}.bc-bar.over i{background:var(--bad,#e5484d)}.fl-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.fl-pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.ok-text{color:var(--ok,#2bb673)}.bad-text{color:var(--bad,#e5484d)}
+.bc-bar { flex: none; width: 90px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bc-bar i { display: block; height: 100%; background: var(--sec, var(--accent)); }
+.bc-body > p { margin: 0; }
 .sw-sound p { margin: 0; }
 .sw-sndhead { display: flex; align-items: center; gap: 8px; }
 .sw-sndrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--well); }
@@ -687,6 +709,23 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 @keyframes zap-once { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes arc-run { to { stroke-dashoffset: -276; } }
 @keyframes arc-flicker { 0%, 100% { opacity: 1; } 35% { opacity: .35; } 60% { opacity: .9; } 80% { opacity: .55; } }
+/* a corvette's Maneuverability over the flight-tested limit: the supercharge lightning in red (owner 2026-12-22) */
+:root { --overload: #e5484d; --overload-2: #ff3d6e; --overload-hot: #ffb4b4; }
+.agile-box { position: relative; display: block; }
+.agile-box .arcs, .agile-box .bolt { display: none; }
+.agile-box.over .input { border-color: transparent; box-shadow: 0 0 12px -3px var(--overload), inset 0 0 14px -8px var(--overload); position: relative; }
+.agile-box.over::before { content: ""; position: absolute; inset: -1px; border-radius: var(--r-sm, 10px); padding: 2px; pointer-events: none; z-index: 2;
+  background: conic-gradient(from var(--spin), var(--overload) 0deg, var(--overload-hot) 40deg, var(--overload-2) 120deg, var(--overload) 200deg, var(--overload-hot) 250deg, var(--overload-2) 320deg, var(--overload) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: charge-spin 3s linear infinite; }
+.agile-box.over .arcs { display: block; position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); pointer-events: none; z-index: 3; overflow: visible; filter: drop-shadow(0 0 2px var(--overload)) drop-shadow(0 0 6px var(--overload)) drop-shadow(0 0 10px var(--overload-2)); }
+.agile-box.over .arcs path { fill: none; stroke: var(--overload-hot); stroke-width: 1.9; vector-effect: non-scaling-stroke; stroke-linejoin: miter; stroke-linecap: round; }
+.agile-box.over .arcs .a1 { stroke-dasharray: 26 95; animation: arc-run 1.9s linear infinite, arc-flicker 1.3s steps(2) infinite; }
+.agile-box.over .arcs .a2 { stroke-dasharray: 14 60 20 70; stroke: var(--overload); animation: arc-run 2.7s linear infinite reverse, arc-flicker 1.7s steps(3) infinite; }
+.agile-box.over .bolt { display: inline-block; position: absolute; top: 50%; right: 9px; translate: 0 -50%; z-index: 4; width: 13px; height: 13px; background: var(--overload); filter: drop-shadow(0 0 3px var(--overload));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 1 4 13.5h6.5L9 23l11-13.5h-6.8z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 1 4 13.5h6.5L9 23l11-13.5h-6.8z'/%3E%3C/svg%3E") center / contain no-repeat; }
+@media (prefers-reduced-motion: reduce) { .agile-box.over::before, .agile-box.over .arcs path { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .cell.charged::before, .cell.charged:hover::before, .cell .arcs path, .cell .bolt, .cell.charged.zap .arcs { animation: none; } }
 /* Dock Yard: big tabs and the "new" spotlight */
 .new-pill { font-size: 9.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--dot, var(--accent)); color: #fff; margin-left: 6px; }
@@ -756,6 +795,15 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .lib-card.bad .tc-art { color: var(--dim); font-size: 40px; }
 .lib-card .fav { position: absolute; top: 8px; left: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(4, 16, 22, .55); color: rgba(255, 255, 255, .55); font-size: 16px; cursor: pointer; line-height: 1; }
 .lib-card .fav.on { color: #fff; background: var(--accent); }
+/* delete from the Dock Yard (owner 2026-12-22) */
+.lib-card .lib-del { position: absolute; top: 44px; left: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(4, 16, 22, .55); color: rgba(255, 255, 255, .75); cursor: pointer; display: grid; place-items: center; opacity: 0; transition: opacity .15s, background .15s; }
+.lib-card .lib-del svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lib-card:hover .lib-del, .lib-card:focus-within .lib-del { opacity: 1; } .lib-card .lib-del:hover { background: var(--danger); color: #fff; }
+.lib-card .lib-pick { position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 7px; border: 2px solid #fff; background: rgba(4, 16, 22, .45); display: grid; place-items: center; color: #fff; font-size: 15px; line-height: 1; pointer-events: none; }
+.lib-grid.picking .lib-card .fav, .lib-grid.picking .lib-card .lib-del, .lib-grid.picking .lib-card .lib-in { display: none; }
+.lib-card.picked { box-shadow: 0 0 0 3px var(--danger); } .lib-card.picked .lib-pick { background: var(--danger); border-color: var(--danger); }
+.dy-pickbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; }
+.dy-pickbar[hidden] { display: none; } .dy-pickbar .dim { margin-right: auto; }
 .lib-where { font-size: 11.5px; }
 .pet-top { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: start; margin-bottom: 18px; }
 .pet-top .pet-pic .pic-card { margin: 0; }
@@ -4162,6 +4210,10 @@ const TOOL_MODELS = [['Standard', W + 'MULTITOOL.SCENE.MBIN'], ['Royal', W + 'RO
   ['Pillar of Titan', W + 'STAFFMULTITOOLRUIN.SCENE.MBIN'], ['Basilisk Crown', W + 'STAFFMULTITOOLBONE.SCENE.MBIN'], ['Staff (NPC)', W + 'STAFFNPCMULTITOOL.SCENE.MBIN']];
 const F = 'MODELS/COMMON/SPACECRAFT/INDUSTRIAL/';
 const FREIGHTER_MODELS = [['Capital', F + 'CAPITALFREIGHTER_PROC.SCENE.MBIN'], ['Regular', F + 'FREIGHTER_PROC.SCENE.MBIN'], ['Small', F + 'FREIGHTERSMALL_PROC.SCENE.MBIN'], ['Tiny', F + 'FREIGHTERTINY_PROC.SCENE.MBIN'], ['Pirate dreadnought', F + 'PIRATEFREIGHTER.SCENE.MBIN']];
+// Corvette Maneuverability (owner's flight tests 2026-12-22, Pointed Remark/Sharp Retort with wings): 15, 18 and 22 flew
+// fine; 25 went out of control a few seconds into turning, 100 at once, boosting or not. Normal corvettes sit at 12-14.
+const AGILE_SAFE = 22;
+const AGILE_TIP = `Over ${AGILE_SAFE}, corvettes went out of control in flight tests: at 25 a few seconds into a turn, at 100 straight away. ${AGILE_SAFE} was the highest that flew fine.`;
 const STATS = { freighter: [['^FREI_HYPERDRIVE', 'Hyperdrive'], ['^FREI_FLEET', 'Fleet coordination']], ship: [['^SHIP_DAMAGE', 'Damage'], ['^SHIP_SHIELD', 'Shields'], ['^SHIP_HYPERDRIVE', 'Hyperdrive'], ['^SHIP_AGILE', 'Maneuverability']],
   tool: [['^WEAPON_DAMAGE', 'Damage'], ['^WEAPON_MINING', 'Mining'], ['^WEAPON_SCAN', 'Scanning']] };
 const entityInvs = (o, kind) => (kind === 'tool' ? [g(o, 'Store')] : kind === 'freighter' ? [g(o, 'FreighterInventory'), g(o, 'FreighterInventory_TechOnly'), g(o, 'FreighterInventory_Cargo')] : [g(o, 'Inventory'), g(o, 'Inventory_TechOnly'), g(o, 'Inventory_Cargo')]).filter(isInv);
@@ -4194,7 +4246,7 @@ function entityDetails(ed, o, i, kind) {
       ${hasLegacy ? `<label class="check"><input type="checkbox" data-k="legacy"${legacy ? ' checked' : ''}> Use old colours</label>` : ''}
     </div>
     <h3 class="sub-h">Base stats</h3>
-    <div class="details-grid">${STATS[kind].map(([id, label]) => `<label class="field"><span>${label}</span><input class="input mono" inputmode="decimal" data-stat="${id}" value="${fmtStat(statOf(o, kind, id))}"></label>`).join('')}
+    <div class="details-grid">${STATS[kind].map(([id, label]) => `<label class="field"><span>${label}</span>${id === '^SHIP_AGILE' && isShip && isCorvetteEntry(o) ? `<span class="agile-box${statOf(o, kind, id) > AGILE_SAFE ? ' over' : ''}"${statOf(o, kind, id) > AGILE_SAFE ? ` title="${AGILE_TIP}"` : ''}><input class="input mono" inputmode="decimal" data-stat="${id}" value="${fmtStat(statOf(o, kind, id))}">${boltArcs(7, 3)}</span>` : `<input class="input mono" inputmode="decimal" data-stat="${id}" value="${fmtStat(statOf(o, kind, id))}">`}</label>`).join('')}
       ${isShip ? `<label class="field"><span>Ship health <i class="dim">(all ships)</i></span><input class="input mono" inputmode="numeric" data-k="shealth" value="${num(g(p, 'ShipHealth'))}"></label>
       <label class="field"><span>Ship shield <i class="dim">(all ships)</i></span><input class="input mono" inputmode="numeric" data-k="sshield" value="${num(g(p, 'ShipShield'))}"></label>` : ''}</div>
     <div class="toolbar details-acts">
@@ -4229,7 +4281,7 @@ function entityDetails(ed, o, i, kind) {
     $k('gen').onclick = () => apply(randomSeed());
   }
   const lg = $k('legacy'); if (lg) lg.onchange = () => { if (isShip) legacyArr[i] = lg.checked; else set(o, 'UseLegacyColours', lg.checked); markDirty(); };
-  panel.querySelectorAll('[data-stat]').forEach((inp) => inp.onchange = () => { const v = Number(inp.value); if (!isFinite(v) || v < 0) { toast('Stats are numbers of 0 or more.', true); inp.value = fmtStat(statOf(o, kind, inp.dataset.stat)); return; } setStat(o, kind, inp.dataset.stat, v); });
+  panel.querySelectorAll('[data-stat]').forEach((inp) => inp.onchange = () => { const v = Number(inp.value); if (!isFinite(v) || v < 0) { toast('Stats are numbers of 0 or more.', true); inp.value = fmtStat(statOf(o, kind, inp.dataset.stat)); return; } setStat(o, kind, inp.dataset.stat, v); const w = inp.closest('.agile-box'); if (w) { w.classList.toggle('over', v > AGILE_SAFE); if (v > AGILE_SAFE) w.title = AGILE_TIP; else w.removeAttribute('title'); } });
   for (const [k, key] of [['shealth', 'ShipHealth'], ['sshield', 'ShipShield']]) { const inp = $k(k); if (inp) inp.onchange = () => { const v = clampU32(inp.value); inp.value = v; set(p, key, N(v)); }; }
   $k('saveprof').onclick = () => saveProfileDialog(o, i, kind);
   if ($k('staff')) $k('staff').onclick = () => staffEditDialog(i);
@@ -8882,6 +8934,7 @@ function dockActions(host, x, slots, refresh) {
     <div class="dy-act-btns">
       ${slot != null ? `<button class="btn primary" type="button" data-da="edit">Edit ship</button>${corv ? '<button class="btn" type="button" data-da="build">Edit build</button>' : ''}` : canPut ? `<button class="btn primary" type="button" data-da="put">${s.buildOnly || s.shipOnly ? 'Copy corvette' : 'Load ship into game…'}</button>` : ''}
       <button class="btn${slot == null && !canPut ? ' primary' : ''}" type="button" data-da="details">Details</button>
+      ${x.f.src !== 'linked' ? `<button class="btn ghost danger-text" type="button" data-da="del" title="Move to the Deleted folder in your Dock Yard">Delete</button>` : ''}
       <button class="fav-star dy-star" type="button" data-da="fav" aria-pressed="${!!m.fav}" title="${m.fav ? 'A favourite (click to remove)' : 'Add to favourites'}" aria-label="Favourite">${STAR_SVG}</button>
     </div>`;
   host.querySelectorAll('[data-da]').forEach((b) => b.onclick = async () => {
@@ -8889,6 +8942,7 @@ function dockActions(host, x, slots, refresh) {
     if (a === 'edit') editShipAt(slot, false);
     else if (a === 'build') editShipAt(slot, true);
     else if (a === 'details') libDetail(x, refresh);
+    else if (a === 'del') await dockDelete([x], render);
     else if (a === 'fav') { const mm = ShipLib.meta(x.id); mm.fav = !mm.fav; ShipLib.saveIndex(); refresh(); }
     else if (a === 'put') {
       try {
@@ -8924,7 +8978,7 @@ PAGES.library = (el) => {
   // one row of buttons (owner 2026-11-12): the other views, then what you can do here
   const sub = document.createElement('div'); sub.className = 'dy-sub';
   sub.innerHTML = `<button type="button" class="btn small" data-v="all" aria-pressed="${isOn('all')}">All ships</button><button type="button" class="btn small" data-v="linked" aria-pressed="${isOn('linked')}">Linked folders <span data-n="linked"></span></button><button type="button" class="btn small" id="libFolders">Manage folders</button>
-    <label class="btn small">Import files<input type="file" id="libImport" multiple accept=".json,.txt,.nmsship,.so,.sh0" hidden></label>${S.save ? '<button class="btn small" id="libAddSave" type="button">Add this save\'s ships</button>' : ''}`;
+    <label class="btn small">Import files<input type="file" id="libImport" multiple accept=".json,.txt,.nmsship,.so,.sh0" hidden></label>${S.save ? '<button class="btn small" id="libAddSave" type="button">Add this save\'s ships</button>' : ''}<button class="btn small" id="libSelect" type="button" aria-pressed="${!!L.picking}">Select to delete</button>`;
   el.appendChild(sub);
   const bar = sub;
   // the filters beside the Cover Flow / Grid switch
@@ -8935,7 +8989,8 @@ PAGES.library = (el) => {
   const status = document.createElement('p'); status.className = 'dim lib-status head-sub'; status.textContent = 'Reading your ships…';
   head.firstElementChild.appendChild(status);
   if (L.openKey) Object.assign(L, { src: 'garage', fav: false });
-  const grid = document.createElement('div'); grid.className = 'lib-grid'; el.appendChild(grid);
+  const pickBar = document.createElement('div'); pickBar.className = 'panel dy-pickbar'; pickBar.hidden = !L.picking; el.appendChild(pickBar);
+  const grid = document.createElement('div'); grid.className = 'lib-grid' + (L.picking ? ' picking' : ''); el.appendChild(grid);
   const flowHost = document.createElement('div'); el.insertBefore(flowHost, grid);
   const acts = document.createElement('div'); acts.className = 'panel dy-acts'; el.insertBefore(acts, flowHost);
   const slots = saveShipSlots();
@@ -8988,6 +9043,24 @@ PAGES.library = (el) => {
       const where = L.fav ? 'Favourites' : L.src === 'all' ? 'the Dock Yard' : L.src === 'linked' ? 'linked folders' : LIB_SRC[L.src];
       status.textContent = list.length ? `${plural(list.length, 'ship')} in ${where}${q || L.type !== 'all' || L.tag ? ' matching your search' : ''}` : q || L.type !== 'all' || L.tag ? 'No ships match your search here.' : empty[L.fav ? 'fav' : L.src];
       if (L.openKey) { const want = list.find((x) => x.id === L.openKey); L.openKey = null; if (want) setTimeout(() => libDetail(want, show), 300); else toast('This ship has no copy in the Dock Yard yet. The Hangar keeps one the next time the save is opened.'); }
+      if (L.picking) {   // picking ships to delete works in the grid, whatever the view
+        const P = L.picking, inList = () => list.filter((x) => P.has(x.id));
+        P.onChange = () => { const n = inList().length; pickBar.querySelector('.dim').textContent = n ? plural(n, 'ship') + ' picked' : 'Click ships to pick them.'; pickBar.querySelector('[data-pk=del]').disabled = !n; };
+        pickBar.innerHTML = `<span class="dim"></span><button class="btn small" type="button" data-pk="all">Pick all shown</button><button class="btn small" type="button" data-pk="none">Pick none</button><button class="btn small danger" type="button" data-pk="del">Delete</button><button class="btn small ghost" type="button" data-pk="done">Done</button>`;
+        pickBar.onclick = async (e) => {
+          const b = e.target.closest('[data-pk]'); if (!b) return; const a = b.dataset.pk;
+          if (a === 'all') { list.forEach((x) => { if (x.f.src !== 'linked') P.add(x.id); }); show(); }
+          else if (a === 'none') { P.clear(); show(); }
+          else if (a === 'done') { L.picking = null; render(); }
+          else if (a === 'del') { if (await dockDelete(inList(), null)) { L.picking = null; render(); } }
+        };
+        P.onChange();
+        flowHost.replaceChildren(); acts.hidden = true;
+        grid.replaceChildren(...list.slice(0, L.shown).map((x) => libCard(x, show, slots)));
+        more.innerHTML = list.length > L.shown ? `<button class="btn" type="button">Show ${Math.min(60, list.length - L.shown)} more</button>` : '';
+        if (more.firstChild) more.firstChild.onclick = () => { L.shown += 60; show(); };
+        return;
+      }
       if (coverView() === 'flow' && list.length) { grid.replaceChildren(); more.innerHTML = ''; acts.hidden = false; libFlow(flowHost, list, show, (x) => dockActions(acts, x, slots, show), slots); return; }
       flowHost.replaceChildren(); acts.hidden = true;
       grid.replaceChildren(...list.slice(0, L.shown).map((x) => libCard(x, show, slots)));
@@ -9007,6 +9080,7 @@ PAGES.library = (el) => {
   const addSave = $('#libAddSave', bar);
   if (addSave) addSave.onclick = async () => { let n = 0; for (const { i } of ships()) { await saveShipToLibrary(i, true); n++; } toast(`${plural(n, 'ship')} added to Ship storage`); render(); };
   $('#libFolders', sub).onclick = () => libFoldersDialog();
+  $('#libSelect', sub).onclick = () => { L.picking = L.picking ? null : new Set(); render(); };
   // first visit in the app: offer to look for ships other editors saved (owner 2026-12-08), asked once
   if (APP) { let asked = '1'; try { asked = localStorage.getItem('hse-find-asked'); } catch (_) {} if (!asked) { try { localStorage.setItem('hse-find-asked', '1'); } catch (_) {} setTimeout(() => { if (alive()) findOldFiles(true); }, 900); } }
   // render every corvette shown here with Blender + Charon Forge (renders are cached by build, so repeats are instant)
@@ -9058,6 +9132,7 @@ function libCard(x, refresh, slots) {
   const where = x.f.src === 'linked' ? x.f.root.split(/[\\/]/).filter(Boolean).pop() + sub : LIB_SRC[x.f.src];
   card.innerHTML = `<div class="tc-art">${s.error ? '<span class="dim">?</span>' : ''}</div>
     <button class="fav${m.fav ? ' on' : ''}" type="button" title="${m.fav ? 'Remove from favourites' : 'Add to favourites'}" aria-pressed="${!!m.fav}">★</button>
+    ${x.f.src !== 'linked' ? `<button class="lib-del" type="button" title="Delete (moves it to the Deleted folder)" aria-label="Delete">${TRASH_SVG}</button>` : ''}
     <div class="tc-cap"><b title="${esc(s.name)}">${esc(s.name)}</b><span>${esc(s.error ? 'Not readable yet' : [s.type, s.cls && s.cls + ' class', s.parts && plural(s.parts, 'part')].filter(Boolean).join(', '))}</span>
     <span class="lib-where">${esc(where)}${x.f.src === 'garage' ? ' · ' + new Date(x.f.mtime).toLocaleDateString() : ''}${x.versions && x.versions.length > 1 ? ' · ' + plural(x.versions.length, 'version') : ''}</span>
     ${(m.tags || []).length ? `<span class="lib-tags">${m.tags.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}
@@ -9069,7 +9144,9 @@ function libCard(x, refresh, slots) {
     catch (err) { toast(err.message, true); }
   };
   card.querySelector('.fav').onclick = (e) => { e.stopPropagation(); const mm = ShipLib.meta(x.id); mm.fav = !mm.fav; ShipLib.saveIndex(); refresh(); };
-  card.onclick = () => libDetail(x, refresh);
+  const db = card.querySelector('.lib-del'); if (db) db.onclick = (e) => { e.stopPropagation(); dockDelete([x], render); };
+  card.onclick = () => { const P = S.shipLib && S.shipLib.picking; if (P) { if (x.f.src === 'linked') { toast('Ships in linked folders can\'t be deleted here.', true); return; } P.has(x.id) ? P.delete(x.id) : P.add(x.id); card.classList.toggle('picked', P.has(x.id)); const pk = card.querySelector('.lib-pick'); if (pk) pk.textContent = P.has(x.id) ? '✓' : ''; if (P.onChange) P.onChange(); return; } libDetail(x, refresh); };
+  if (S.shipLib && S.shipLib.picking && x.f.src !== 'linked') { const on = S.shipLib.picking.has(x.id); card.classList.toggle('picked', on); card.insertAdjacentHTML('beforeend', `<span class="lib-pick">${on ? '✓' : ''}</span>`); }
   card.onkeydown = (e) => { if (e.key === 'Enter') libDetail(x, refresh); };
   if (!s.error) {
     // the cover is drawn only once the card scrolls into view: corvette files can be large
@@ -9080,6 +9157,29 @@ function libCard(x, refresh, slots) {
     io.observe(card);
   }
   return card;
+}
+// every file behind a Dock Yard item: a Hangar ship is all its versions and copies (owner 2026-12-22)
+const TRASH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
+const dockFiles = (x) => x.all || [x];
+async function dockDelete(list, refresh) {
+  list = list.filter((x) => x.f.src !== 'linked');
+  if (!list.length) { toast('Ships in linked folders are only shown here, so they can\'t be deleted from the Dock Yard.', true); return false; }
+  const files = list.flatMap(dockFiles), slots = S.save ? saveShipSlots() : null;
+  const loaded = slots ? list.filter((x) => dockSlotOf(x, slots) != null).length : 0;
+  const hangar = list.some((x) => x.f.src === 'garage');
+  const name = list.length === 1 ? esc(list[0].sum.name || 'this ship') : plural(list.length, 'ship');
+  const ok = await dialog(list.length === 1 ? `Delete ${list[0].sum.name || 'this ship'}?` : `Delete ${plural(list.length, 'ship')}?`,
+    `<p><b>${name}</b>${files.length > list.length ? ` (${plural(files.length, 'file')}, every version)` : ''} ${list.length === 1 && files.length === 1 ? 'moves' : 'move'} to the <b>Deleted</b> folder in your Dock Yard, so you can bring ${list.length === 1 ? 'it' : 'them'} back.</p>`
+    + (loaded ? `<p class="dim">Your save isn't changed: ${loaded === 1 && list.length === 1 ? 'the ship stays' : 'ships stay'} in your game.${hangar ? ' A ship that is still in a save comes back to the Hangar the next time that save is opened.' : ''}</p>` : hangar ? '<p class="dim">A ship that is still in a save comes back to the Hangar the next time that save is opened.</p>' : ''),
+    [['Cancel', false, 'ghost'], ['Delete', true, 'danger']]);
+  if (ok !== true) return false;
+  let n = 0, bad = 0;
+  for (const f of files) { try { await api(ShipLib.url(f.f), { method: 'DELETE' }); n++; } catch (e) { bad++; console.warn(e); } }
+  for (const x of list) delete ShipLib.index.meta[x.id];
+  ShipLib.saveIndex();
+  toast(bad ? `${plural(n, 'file')} moved to Deleted, ${bad} couldn't be moved` : `${list.length === 1 ? 'Moved' : plural(list.length, 'ship') + ' moved'} to Deleted`, !!bad);
+  if (refresh) refresh();
+  return true;
 }
 async function libDetail(x, refresh, vi = 0) {
   // a Garage ship shows one of its versions (the newest unless picked); everything below acts on that version's file
@@ -9098,7 +9198,7 @@ async function libDetail(x, refresh, vi = 0) {
     ['Use', [canPut && S.save && [s.buildOnly || s.shipOnly ? 'Copy corvette' : 'Load ship into game…', 'put', 'primary'], APP && !p.error && p.ship && s.whole && s.type !== 'Corvette' && ['Send to Blender', 'blender'], f.src !== 'library' && ['Copy to Ship storage', 'copy']]],
     ['Picture', [APP && !p.error && s.type === 'Corvette' && p.objects && ['Render with Blender', 'render'], APP && m.link && ['Get art from the link', 'meta']]],
     ['Export', [!p.error && p.ship && p.objects && ['.nmsship', 'nmsship'], !p.error && p.ship && ['.so', 'so']]],
-    ['File', [['Show in folder', 'reveal'], f.src !== 'linked' && [V && V.length > 1 ? 'Delete this version' : 'Delete', 'delete', 'danger-text']]],
+    ['File', [['Show in folder', 'reveal'], f.src !== 'linked' && [V && V.length > 1 ? 'Delete this version' : 'Delete', 'delete', 'danger-text'], f.src !== 'linked' && V && V.length > 1 && ['Delete every version', 'delall', 'danger-text']]],
   ].map(([t, l]) => [t, l.filter(Boolean)]).filter(([, l]) => l.length);
   const actsHtml = `<div class="ld-acts">${groups.map(([t, l]) => `<div class="ld-grp"><span class="k">${t}</span><div class="ld-btns">${l.map(([lb, v, cls]) => `<button type="button" class="btn small ${cls || ''}" data-ld="${v}">${lb}</button>`).join('')}</div></div>`).join('')}</div>`;
   const shown = customDialog({ title: s.name, actions: [], wire: (body, finish) => { body.querySelectorAll('[data-ld]').forEach((b) => b.onclick = () => finish(b.dataset.ld)); body.querySelectorAll('[data-ver]').forEach((b) => b.onclick = () => finish('ver:' + b.dataset.ver)); }, html: `<div class="lib-detail">
@@ -9153,6 +9253,7 @@ async function libDetail(x, refresh, vi = 0) {
   if (v === 'so') { downloadBlob(safeFile(s.name) + '.so', new Blob([soJSON(toPlain(cloneJSON(p.ship)))])); return; }
   if (v === 'reveal') { api(ShipLib.url(f, '&reveal=1')).catch((e) => toast(e.message, true)); }
   if (v === 'copy') { await ShipLib.add('library', f.path.split('/').pop(), await ShipLib.read(f)); toast('Copied to Ship storage'); render(); return; }
+  if (v === 'delall') { await dockDelete([x], render); return; }
   if (v === 'delete') {
     const gone = V ? [V[vi].x, ...V[vi].copies] : [x], last = !V || V.length === 1;
     const what = V && !last ? `This version of <b>${esc(s.name)}</b> (${esc(when(vx.f.mtime))})` : 'The file';
@@ -9617,9 +9718,274 @@ PAGES.mods = (el) => {
   };
   modsLoad().then(draw);
 };
+// ------------------------------------------------------------------ Build check, kept short (owner 2026-12-20: "this
+// will start to REALLY fill up the Build Check section … simplified and then with a click it shows the details").
+// Each part of it is one line that says the gist; a click opens the details. Problems stay in sight.
+function bcSummary(body, text, kind) {
+  const d = body && body.closest('details'); if (!d) return;
+  const s = d.querySelector('.bc-sum'); if (!s) return;
+  s.textContent = text; s.className = 'bc-sum' + (kind ? ' ' + kind : '');
+}
+function buildRulesHtml(H) {
+  const row = ([k, t, fix]) => `<li class="${k}"><span class="sw-ic"></span><span>${esc(t)}</span>${fix === 'dedupe' ? '<span class="sw-fixes"><button class="btn small" type="button" data-a="showdup">Show them</button><button class="btn small" type="button" data-a="dedupe">Remove them</button></span>' : fix ? `<button class="btn small" type="button" data-a="${fix}">Tune up</button>` : ''}</li>`;
+  const ok = H.out.filter((x) => x[0] === 'ok'), bad = H.out.filter((x) => x[0] !== 'ok');
+  return (bad.length ? `<ul>${bad.map(row).join('')}</ul>` : '')
+    + (ok.length ? `<details class="bc-sec bc-rules"${foldAttr('bc-rules')}><summary><span class="ok bc-ic"><span class="sw-ic"></span></span><span class="bc-t">${bad.length ? 'The rest is fine' : 'Ready to fly'}</span><span class="bc-sum dim">${plural(ok.length, 'check')} passed</span></summary><ul>${ok.map(row).join('')}</ul></details>` : '');
+}
+// Size and handling, Frame cost: what each part costs, from the game files (desktop/corvetteweigh.go)
+const WEIGH = { parts: new Map(), handling: undefined, costs: false };
+async function loadWeigh(ids) {
+  const want = [...new Set(ids)].filter((id) => !WEIGH.parts.has(id));
+  if (!want.length && WEIGH.handling !== undefined) return WEIGH;
+  const d = await (await api('/api/model/corvette/weigh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: want.length ? want : ['B_COK_D'] }) })).json();
+  for (const id of want) WEIGH.parts.set(id, (d.parts || {})[id] || null);
+  WEIGH.handling = d.handling || null; WEIGH.costs = !!d.costs;
+  return WEIGH;
+}
+async function loadPartBoxes(ids) {
+  const want = [...new Set(ids)].filter((id) => !HOLO_BOXES.has(id)); if (!want.length) return;
+  const got = await (await api('/api/model/boxes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: want }) })).json();
+  for (const id of want) HOLO_BOXES.set(id, got[id] || null);
+}
+// every part's box in the corvette's space (as the hologram draws them), with the object index it came from
+function buildPartBoxes(objs) {
+  const out = [];
+  objs.forEach((o, k) => {
+    const id = str(g(o, 'ObjectID')).replace(/^\^/, ''), grp = holoGroup(id); if (grp === 'wire') return;
+    const p = g(o, 'Position'), u = g(o, 'Up'), at = g(o, 'At'); if (!Array.isArray(p) || p.length < 3) return;
+    const P = [num(p[0]), num(p[1]), num(p[2])]; if (!P.every(Number.isFinite)) return;
+    const sc0 = Array.isArray(u) ? Math.hypot(num(u[0]), num(u[1]), num(u[2])) : 1, sc = Number.isFinite(sc0) && sc0 > 0 ? Math.min(sc0, 6) : 1;
+    const A0 = Array.isArray(at) ? [num(at[0]), num(at[1]), num(at[2])] : [0, 0, 1], al = Math.hypot(...A0) || 1, A = A0.map((v) => v / al);
+    const U = Array.isArray(u) && sc0 > 0 ? [num(u[0]) / sc0, num(u[1]) / sc0, num(u[2]) / sc0] : [0, 1, 0];
+    const R = [U[1] * A[2] - U[2] * A[1], U[2] * A[0] - U[0] * A[2], U[0] * A[1] - U[1] * A[0]];
+    let b = HOLO_BOXES.get(id) || holoGuessBox(id, grp); if (b[3] - b[0] > 14 && b[5] - b[2] > 14) b = [-3, 0, -3, 3, 3, 3];
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let q = 0; q < 8; q++) {
+      const lx = (q & 1 ? b[3] : b[0]) * sc, ly = (q & 2 ? b[4] : b[1]) * sc, lz = (q & 4 ? b[5] : b[2]) * sc;
+      for (let d = 0; d < 3; d++) { const v = P[d] + R[d] * lx + U[d] * ly + A[d] * lz; if (Number.isFinite(v)) { lo[d] = Math.min(lo[d], v); hi[d] = Math.max(hi[d], v); } }
+    }
+    if (lo[0] < 1e8) out.push({ k, id, lo, hi });
+  });
+  return out;
+}
+const boundsOf = (bx, skip) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const b of bx) { if (skip && skip.has(b.k)) continue; for (let d = 0; d < 3; d++) { lo[d] = Math.min(lo[d], b.lo[d]); hi[d] = Math.max(hi[d], b.hi[d]); } } return { lo, hi, size: [0, 1, 2].map((d) => Math.max(0, hi[d] - lo[d])) }; };
+// the parts that stretch the build on each of its six sides: the few outermost parts whose removal shrinks it the most
+// per part (at least 2 m), so a lone spike or a stray decoration is named and the hull itself isn't
+function stretchParts(bx) {
+  const picked = new Set(), sides = [];
+  const lim = Math.min(10, 3 + Math.ceil(bx.length * 0.01));
+  for (let d = 0; d < 3; d++) for (const dir of [-1, 1]) {
+    const ext = bx.map((b) => ({ b, e: dir > 0 ? b.hi[d] : -b.lo[d] })).sort((x, y) => y.e - x.e);
+    let best = null;
+    for (let n = 1; n <= Math.min(lim, ext.length - 1); n++) { const gain = ext[0].e - ext[n].e; if (gain >= 2 && (!best || gain / n > best.gain / best.n + 1e-9)) best = { n, gain }; }
+    if (best) { const ks = ext.slice(0, best.n).map((x) => x.b.k); ks.forEach((k) => picked.add(k)); sides.push({ d, dir, gain: best.gain, ks }); }
+  }
+  return { picked, sides };
+}
+const STAT_KINDS = ['Corvette Main Engine', 'Corvette Rear Thruster', 'Corvette Light Thruster', 'Corvette Flight Stabiliser', 'Corvette Flight Stabliser', 'Corvette Reactor Module', 'Corvette Shield Generator', 'Corvette Weapon System'];
+const STAT_COUNTED = 3;   // players report only the first three of each kind add stats
+function extraStatParts(objs) {
+  const seen = {}, extra = [];
+  objs.forEach((o, k) => { const info = dbItem(str(g(o, 'ObjectID'))), sub = info && info.sub; if (!sub || !STAT_KINDS.includes(sub)) return; const n = (seen[sub] = (seen[sub] || 0) + 1); if (n > STAT_COUNTED) extra.push({ k, sub }); });
+  return extra;
+}
+const meters = (v) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString() + ' m';
+// ---- Speed modules and flight tests (owner 2026-12-20: "a completely optimized corvette … the fastest and most
+// manoeuvrable ship possible without making the game go crazy"). From the game's procedural technology table (read
+// on the owner's files): Boost, Manoeuvrability and Boost manoeuvrability come only from these module lines. A
+// module's numbers are rolled from its seed when the game shows it; that rule isn't in the files, so DryDock can pick
+// the class, not the roll. Where flight goes haywire isn't known either: the flight test finds it, one level at a time.
+const SPEED_LINES = [
+  { re: /^CV_FIT([1-4])$/, kind: 'Flight control', best: 4, boost: [0, .10, .15, .20, .25], id: (n) => 'CV_FIT' + n, top: 'boost +25%, boost turning +18%, turning +0.65%' },
+  { re: /^UP_PULSE([1-4])$/, kind: 'Pulse engine', best: 4, boost: [0, .10, .15, .20, .25], id: (n) => 'UP_PULSE' + n, top: 'boost +25%, boost turning +18%, turning +0.7%' },
+  { re: /^CV_PULSE([2-3])$/, kind: 'Corvette pulse engine', best: 3, boost: [0, 0, .15, .20], id: (n) => 'CV_PULSE' + n, top: 'boost +20%, boost turning +16%, turning +0.5%' },
+  { re: /^UP_LAUN([1-4])$/, kind: 'Launch thruster', best: 4, boost: [0, .01, .05, .08, .10], id: (n) => 'UP_LAUN' + n, top: 'boost +10%' },
+  { re: /^CV_LAUN([2-3])$/, kind: 'Corvette launch thruster', best: 3, boost: [0, 0, .05, .08], id: (n) => 'CV_LAUN' + n, top: 'boost +8%' },
+];
+const CLASS_OF = ['', 'C', 'B', 'A', 'S'];
+const FLIGHT_LEVELS = [['none', 'None'], ['four', '4'], ['half', 'Half'], ['all', 'All']];
+const SHIP_SIZE = {}; // slot -> longest side in metres, from Size and handling
+function speedSlots(inv) {
+  if (!isInv(inv)) return [];
+  const ch = chargedSet(inv), out = [];
+  for (const s of slotsOf(inv)) {
+    const full = str(idOf(s)).replace(/^\^/, ''), base = full.split('#')[0];
+    SPEED_LINES.forEach((L, li) => { const m = base.match(L.re); if (m) { const k = num(g(s, 'Index', 'X')) + ',' + num(g(s, 'Index', 'Y')); out.push({ s, k, base, li, L, n: +m[1], charged: ch.has(k) }); } });
+  }
+  // the order supercharges go on: flight control first, then pulse engines, then launch thrusters, best class first
+  return out.sort((a, b) => a.li - b.li || b.n - a.n);
+}
+// The boost limit, from the owner's flight tests (2026-12-20): Formula1c (553 parts) and Sharp Retort (3,628 parts) both
+// flew fine with the supercharged speed modules' top boost adding up to 1.68-1.73 and both flipped end over end under
+// boost at 1.76-1.81, the same line whatever the size. Each module counts its class's best boost roll (the game's
+// table), as its real roll isn't known. Turning isn't the trigger: one more launch thruster (boost only) tipped both.
+// Wing modules (owner's tests 2026-12-22): Cavill (1,909 parts, no B_WNG parts) flew fine at 1.76 and with every speed
+// module supercharged (1.84), and Sharp Retort's flipping test 9 flew fine with its 10 wing modules taken off, so the
+// build's wing / stabiliser modules add boost of their own. Raising Maneuverability (SHIP_AGILE) to 22 changed nothing.
+// A build with any wing module keeps the winged limit (1, 2 or 3 wings weren't tested); without wings the limit is the
+// most that was flown (1.84), not a known edge.
+const SAFE_BOOST = 1.73, SAFE_BOOST_NO_WINGS = 1.84;
+const wingParts = (objs) => (objs || []).filter((o) => /^\^?B_WNG_/.test(str(g(o, 'ObjectID')))).length;
+const boostLimit = (i) => wingParts(corvetteHealth(i).objs) ? SAFE_BOOST : SAFE_BOOST_NO_WINGS;
+const boostOf = (x) => x.L.boost[x.n] || 0;
+const chargedBoost = (sp) => sp.filter((x) => x.charged).reduce((t, x) => t + boostOf(x), 0);
+// Optimise: best class everywhere, then supercharge speed modules in order (turning first) while the boost stays within the limit
+function optimiseFlight(inv, limit = SAFE_BOOST) {
+  const up = bestSpeedModules(inv), sp = speedSlots(inv), on = new Set(); let t = 0;
+  for (const x of sp) { const b = boostOf(x); if (t + b <= limit + 1e-6) { on.add(x.k); t += b; } }
+  setCharged(inv, on, true); setCharged(inv, new Set(sp.map((x) => x.k).filter((k) => !on.has(k))), false);
+  return { up, on: on.size, n: sp.length, boost: t };
+}
+function flightLevelCount(lv, n) { return lv === 'none' ? 0 : lv === 'four' ? Math.min(4, n) : lv === 'half' ? Math.ceil(n / 2) : n; }
+function flightLevelOf(sp) { const c = sp.filter((x) => x.charged).length; const want = (lv) => { const m = flightLevelCount(lv, sp.length); return sp.every((x, j) => x.charged === (j < m)); }; return (FLIGHT_LEVELS.find(([lv]) => want(lv)) || [null])[0]; }
+function setFlightLevel(inv, lv) {
+  const sp = speedSlots(inv), m = flightLevelCount(lv, sp.length);
+  setCharged(inv, new Set(sp.slice(0, m).map((x) => x.k)), true);
+  setCharged(inv, new Set(sp.slice(m).map((x) => x.k)), false);
+}
+function bestSpeedModules(inv) {
+  let n = 0;
+  for (const x of speedSlots(inv)) if (x.n < x.L.best) { set(x.s, 'Id', '^' + x.L.id(x.L.best) + '#' + String(Math.floor(Math.random() * 90000) + 10000)); n++; }
+  if (n) markDirty(); return n;
+}
+// Put it back: the technology grid as it was before the first flight-test change, kept on this PC per corvette
+const flightKey = (i) => i + '|' + str(g(g(ps(), 'ShipOwnership')[i], 'Name'));
+function flightStore(name, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(name) || 'null'); localStorage.setItem(name, JSON.stringify(v)); } catch (_) { return null; } }
+function flightSnapshot(i) {
+  const all = flightStore('hse-flight-orig') || {}, k = flightKey(i); if (all[k]) return;
+  const inv = g(g(ps(), 'ShipOwnership')[i], 'Inventory_TechOnly');
+  all[k] = { at: Date.now(), slots: C.stringifyJSON(toPlain(cloneJSON(g(inv, 'Slots')))), special: C.stringifyJSON(toPlain(cloneJSON(g(inv, 'SpecialSlots')))) };
+  flightStore('hse-flight-orig', all);
+}
+function flightPutBack(i) {
+  const all = flightStore('hse-flight-orig') || {}, k = flightKey(i), o = all[k]; if (!o) return false;
+  const inv = g(g(ps(), 'ShipOwnership')[i], 'Inventory_TechOnly');
+  set(inv, 'Slots', fromPlain(C.parseJSON(o.slots))); set(inv, 'SpecialSlots', fromPlain(C.parseJSON(o.special)));
+  delete all[k]; flightStore('hse-flight-orig', all); markDirty(); return true;
+}
+function speedSummary(sp) {
+  const by = new Map(); sp.forEach((x) => { const t = x.L.kind + ' ' + CLASS_OF[x.n]; by.set(t, (by.get(t) || 0) + 1); });
+  return [...by].map(([t, c]) => t + (c > 1 ? ' ×' + c : '')).join(', ');
+}
+function fillFlightCheck(body, i, rerender) {
+  const ship = g(ps(), 'ShipOwnership')[i], inv = g(ship, 'Inventory_TechOnly'), sp = speedSlots(inv);
+  const grid = chargedSet(inv).size, slotsN = isInv(inv) ? (g(inv, 'ValidSlotIndices') || []).length : 0;
+  const better = sp.filter((x) => x.n < x.L.best), lv = flightLevelOf(sp), c = sp.filter((x) => x.charged).length;
+  const snap = (flightStore('hse-flight-orig') || {})[flightKey(i)];
+  const limit = boostLimit(i), wings = wingParts(corvetteHealth(i).objs), load = chargedBoost(sp) / limit;
+  const log = flightStore('hse-flight-log') || [];
+  const nm = (x) => { const d = dbItem('^' + x.base); return d ? d.name : x.L.kind; };
+  if (!sp.length) {
+    { const ob = body.closest('details')?.querySelector('[data-fl="opt"]'); if (ob) ob.hidden = true; }
+    body.innerHTML = '<p class="dim">No speed modules on this corvette. Boost and turning upgrades are Flight control (corvette), Pulse engine and Launch thruster modules.</p>';
+    bcSummary(body, 'No speed modules'); return;
+  }
+  body.innerHTML = `<p class="dim small">Only these modules add boost and turning. A module's exact numbers are rolled from its seed when the game shows it, so DryDock can choose the class, not the roll. Supercharged slots raise whatever sits on them.</p>
+    <ul class="bc-list">${sp.map((x) => `<li><span>${esc(nm(x))} <span class="dim">${CLASS_OF[x.n]} class${x.charged ? ' · supercharged' : ''}</span></span><span class="dim">${x.n < x.L.best ? `best is ${CLASS_OF[x.L.best]}: ${esc(x.L.top)}` : 'best class'}</span></li>`).join('')}</ul>
+    ${better.length ? `<div class="toolbar"><button class="btn small" type="button" data-fl="best">Use the best class (${better.length})</button>${hint('Swaps each speed module that isn\'t the best class for the best one of the same kind, on the same slot, with a new seed. The game rolls its numbers when it shows it.')}</div>` : ''}
+    ${sp.some((x) => /^CV_PULSE/.test(x.base)) ? '<p class="dim small">The ship pulse engine upgrade, S class, can roll higher than the corvette pulse engine module (boost up to +25% against +20%).</p>' : ''}
+    <div class="fl-opt"><div><b>Boost from supercharged speed modules: ${Math.round(load * 100)}% of the safe limit</b><span class="bc-bar${load > 1 ? ' over' : ''}"><i style="width:${Math.min(100, Math.round(load * 100))}%"></i></span></div>
+      <p class="dim small">${load > 1 ? 'Over the limit: past it, corvettes flipped end over end under boost in flight tests.' : 'Within the limit corvettes flew fine in flight tests, large and small alike.'} Turning can go as high as it likes; boost is what breaks the ship.</p>
+      <p class="dim small">${wings ? `This build has ${plural(wings, 'wing module')}. Wing modules add boost of their own, so the limit is lower than for a build without them.` : 'This build has no wing modules, which add boost of their own, so the limit is higher: a corvette without wings flew fine with all ten of its speed modules supercharged.'}</p></div>
+    <div class="sw-sndhead"><b>Flight test</b>${hint('Finds how much the speed modules can be pushed before flying goes haywire. Pick a level, Save to game, fly it with boost, then tell DryDock how it flew. Try a small and a large corvette; the safe level is then known for every size.')}</div>
+    <p class="dim small">Supercharged: ${c} of ${plural(sp.length, 'speed module')}; ${grid} of ${slotsN} slots on the whole grid${grid > 4 ? ' (the game normally gives 4)' : ''}.</p>
+    <div class="fl-levels" role="group" aria-label="Supercharged speed modules">${FLIGHT_LEVELS.map(([k, t]) => `<button class="btn small" type="button" data-lv="${k}" aria-pressed="${lv === k}">${t}${k === 'none' ? '' : ` <span class="dim">${flightLevelCount(k, sp.length)}</span>`}</button>`).join('')}</div>
+    <div class="toolbar"><button class="btn small" type="button" data-fl="copies">Make test copies…</button>${snap ? `<button class="btn small" type="button" data-fl="back">Put it back</button><span class="dim small">as it was ${new Date(snap.at).toLocaleString()}</span>` : ''}</div>
+    <div class="fl-ask"><span>How did it fly${lv ? ` at ${esc(FLIGHT_LEVELS.find((x) => x[0] === lv)[1])}` : ''}?</span><button class="btn small" type="button" data-fv="fine">Fine</button><button class="btn small" type="button" data-fv="haywire">Went haywire</button></div>
+    ${log.length ? `<div class="sw-sndhead"><b>Your flight tests</b></div><ul class="bc-list fl-log">${log.slice(-12).reverse().map((e, j) => `<li><span>${esc(e.name)} <span class="dim">${e.size ? meters(e.size) + ' · ' : ''}${e.c} of ${e.n} supercharged</span></span><span class="${e.v === 'fine' ? 'ok' : 'bad'}-text">${e.v === 'fine' ? 'Fine' : 'Haywire'}</span><button class="btn small ghost" type="button" data-fx="${log.length - 1 - j}" aria-label="Remove">×</button></li>`).join('')}</ul>` : ''}`;
+  const tech = () => g(g(ps(), 'ShipOwnership')[i], 'Inventory_TechOnly');
+  const optBtn = body.closest('details')?.querySelector('[data-fl="opt"]');
+  if (optBtn) optBtn.hidden = !sp.length;
+  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech(), limit); toast(`Optimised: ${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / limit * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
+  body.querySelector('[data-fl="best"]')?.addEventListener('click', () => { flightSnapshot(i); const n = bestSpeedModules(tech()); toast(`${plural(n, 'module')} set to the best class. Press Save to game to keep it.`); rerender(); });
+  body.querySelector('[data-fl="back"]')?.addEventListener('click', async () => {
+    if (!(await dialog('Put it back?', '<p>The technology grid goes back to how it was before the first flight-test change, from this PC\'s copy. Anything installed in the game since then is replaced too.</p>', [['Cancel', false, 'ghost'], ['Put it back', true, 'primary']]))) return;
+    if (flightPutBack(i)) toast('Put back. Press Save to game to keep it.'); rerender();
+  });
+  body.querySelectorAll('[data-lv]').forEach((b) => b.addEventListener('click', () => { flightSnapshot(i); setFlightLevel(tech(), b.dataset.lv); toast('Level set. Press Save to game, then fly it with boost.'); rerender(); }));
+  body.querySelectorAll('[data-fv]').forEach((b) => b.addEventListener('click', () => {
+    const H = corvetteHealth(i), L = flightStore('hse-flight-log') || [];
+    L.push({ name: str(g(ship, 'Name')) || 'Corvette', slot: i, parts: H.objs.length, size: SHIP_SIZE[i] || null, c, n: sp.length, lv, mods: speedSummary(sp), grid, v: b.dataset.fv, at: Date.now() });
+    flightStore('hse-flight-log', L.slice(-200)); toast('Noted.'); rerender();
+  }));
+  body.querySelectorAll('[data-fx]').forEach((b) => b.addEventListener('click', () => { const L = flightStore('hse-flight-log') || []; L.splice(+b.dataset.fx, 1); flightStore('hse-flight-log', L); rerender(); }));
+  body.querySelector('[data-fl="copies"]')?.addEventListener('click', () => flightCopies(i, rerender));
+  bcSummary(body, `${plural(sp.length, 'speed module')}${better.length ? ` · ${better.length} could be a better class` : ' · all best class'} · boost ${Math.round(load * 100)}% of the safe limit`, load > 1 ? 'bad' : better.length ? 'warn' : '');
+}
+// Test copies: the corvette copied into empty slots, one per level, so every level can be flown in one session
+async function flightCopies(i, rerender) {
+  const list = g(ps(), 'ShipOwnership') || [], free = list.map((s, k) => !str(g(s, 'Resource', 'Filename')) ? k : -1).filter((k) => k >= 0);
+  const name = str(g(list[i], 'Name')) || 'Corvette', parts = corvetteHealth(i).objs.length;
+  if (!free.length) { toast('Every ship slot is taken. Delete a ship first, or test the levels on this corvette.', true); return; }
+  const picked = await customDialog({
+    title: 'Make test copies', html: `<p>Copies of ${esc(name)} go into empty slots, one for each level ticked, named after their level, so you can fly them all in one session. ${plural(free.length, 'empty slot')} free.</p>
+      <div class="fl-pick">${FLIGHT_LEVELS.map(([k, t]) => `<label class="check"><input type="checkbox" value="${k}" checked> ${t}</label>`).join('')}</div>
+      <p class="dim small fl-parts"></p>`,
+    actions: [['Cancel', null, 'ghost'], ['Make copies', () => [...$('#dlgBody').querySelectorAll('.fl-pick input:checked')].map((x) => x.value), 'primary']],
+    wire: (b) => { const upd = () => { const n = b.querySelectorAll('input:checked').length; b.querySelector('.fl-parts').textContent = `${plural(n * parts, 'part')} more in the save` + (n > free.length ? `; only ${free.length} fit` : '') + (n * parts > 6000 ? '. That\'s a lot of parts: delete the copies when you\'re done testing.' : '.'); }; b.querySelectorAll('input').forEach((x) => x.onchange = upd); upd(); },
+  });
+  if (!Array.isArray(picked) || !picked.length) return;
+  const made = [];
+  for (const lv of picked.slice(0, free.length)) {
+    const slot = free[made.length]; duplicateShip(i, slot);
+    const e = list[slot], label = FLIGHT_LEVELS.find((x) => x[0] === lv)[1];
+    const nn = `${name} test ${label}`; set(e, 'Name', nn); const b = shipBuild(slot); if (b) set(b, 'Name', nn);
+    setFlightLevel(g(e, 'Inventory_TechOnly'), lv); made.push(slot + 1);
+  }
+  renderSide(); toast(`Test copies in slot${made.length > 1 ? 's' : ''} ${made.join(', ')}. Press Save to game, then fly each one.`); rerender();
+}
+async function fillSizeCheck(body, objs, showIdx) {
+  const ids = objs.map((o) => str(g(o, 'ObjectID')).replace(/^\^/, ''));
+  try { await Promise.all([loadPartBoxes(ids), loadWeigh(ids)]); } catch (e) { body.innerHTML = `<p class="dim">DryDock couldn't measure the parts: ${esc(e.message)}. It needs the game installed on this PC.</p>`; bcSummary(body, 'Needs the game on this PC'); return; }
+  if (!body.isConnected) return;
+  const bx = buildPartBoxes(objs); if (!bx.length) { bcSummary(body, 'No parts to measure'); return; }
+  const all = boundsOf(bx), st = stretchParts(bx), without = boundsOf(bx, st.picked);
+  // length along the longer level axis (x or z), height is y
+  const lx = all.size[0] >= all.size[2] ? 0 : 2, wx = 2 - lx;
+  const L = all.size[lx], Wd = all.size[wx], Ht = all.size[1], L2 = without.size[lx], W2 = without.size[wx], H2 = without.size[1];
+  const longest = Math.max(L, Wd, Ht), h = WEIGH.handling; if (body.dataset.slot) SHIP_SIZE[body.dataset.slot] = longest;
+  const share = h && h.maxBounds > 0 ? Math.min(1, longest / h.maxBounds) : null;
+  const damp = h && h.maxTurnDamping > 0 ? (h.maxTurnDamping <= 1 ? h.maxTurnDamping * 100 : h.maxTurnDamping) : null;
+  const extra = extraStatParts(objs), name = (k) => { const id = str(g(objs[k], 'ObjectID')), i = dbItem(id); return i ? i.name : id.replace(/^\^/, ''); };
+  const sideName = (d, dir) => d === 1 ? (dir > 0 ? 'top' : 'bottom') : d === lx ? (dir > 0 ? 'one end' : 'the other end') : (dir > 0 ? 'one side' : 'the other side');
+  const shorter = Math.max(0, L - L2), sum = `${meters(L)} long × ${meters(Wd)} wide × ${meters(Ht)} tall`
+    + (st.picked.size ? ` · ${plural(st.picked.size, 'part')} ${st.picked.size === 1 ? 'stretches' : 'stretch'} it` : '') + (extra.length ? ` · ${plural(extra.length, 'stat part')} that don't count` : '');
+  const kinds = {}; extra.forEach((x) => { (kinds[x.sub] = kinds[x.sub] || []).push(x.k); });
+  body.innerHTML = `<div class="bc-grid"><div class="bc-stat"><b>${meters(L)}</b><span class="dim">long</span></div><div class="bc-stat"><b>${meters(Wd)}</b><span class="dim">wide</span></div><div class="bc-stat"><b>${meters(Ht)}</b><span class="dim">tall</span></div></div>
+    <p class="dim small">The game gives corvette parts no weight: it slows a corvette's turning by how big the build is${h && h.maxBounds > 0 ? `, up to its size limit of ${meters(h.maxBounds)}${damp != null ? ` (turning damped by up to ${Math.round(damp)}%)` : ''}. This one is about ${Math.round(share * 100)}% of that limit` : ''}. So the parts that cost you the most are the ones sticking out furthest. An estimate from the game's numbers, not yet checked in flight.</p>
+    ${st.picked.size ? `<div class="sw-sndhead"><b>Parts that stretch the ship</b><span class="sw-sndbtns"><button class="btn small" type="button" data-bc="stretch">Show them</button></span></div>
+      <ul class="bc-list">${st.sides.sort((a, b) => b.gain - a.gain).map((sd) => `<li><span>${esc([...new Set(sd.ks.map(name))].join(', '))} <span class="dim">on ${sideName(sd.d, sd.dir)}</span></span><span class="dim">${meters(sd.gain)} ${sd.d === 1 ? 'taller' : sd.d === lx ? 'longer' : 'wider'}</span><button class="btn small" type="button" data-bcs="${sd.ks.join(',')}">Show</button></li>`).join('')}</ul>
+      <p class="dim small">Without them: ${meters(L2)} × ${meters(W2)} × ${meters(H2)}${shorter > 0.05 ? `, ${meters(shorter)} shorter` : ''}.</p>` : '<p class="dim small">No part sticks out on its own: the size comes from the hull itself.</p>'}
+    ${extra.length ? `<div class="sw-sndhead"><b>Stat parts that don't count</b>${hint('Players report that only the first three of each kind of stat part (main engines, thrusters, stabilisers, reactors, shields, weapons), in the order the game reads them, add to the corvette\'s stats. The rest only add size.')}<span class="sw-sndbtns"><button class="btn small" type="button" data-bc="extra">Show them</button></span></div>
+      <ul class="bc-list">${Object.entries(kinds).map(([sub, ks]) => `<li><span>${esc(sub.replace(/^Corvette /, ''))} <span class="dim">×${ks.length} past the first ${STAT_COUNTED}</span></span><button class="btn small" type="button" data-bcs="${ks.join(',')}">Show</button></li>`).join('')}</ul>` : ''}`;
+  body.querySelector('[data-bc="stretch"]')?.addEventListener('click', () => showIdx([...st.picked], 'parts that stretch the ship'));
+  body.querySelector('[data-bc="extra"]')?.addEventListener('click', () => showIdx(extra.map((x) => x.k), "stat parts that don't count"));
+  body.querySelectorAll('[data-bcs]').forEach((b) => b.addEventListener('click', () => showIdx(b.dataset.bcs.split(',').map(Number), 'picked parts')));
+  bcSummary(body, sum, share != null && share >= 1 ? 'warn' : '');
+}
+async function fillCostCheck(body, objs, showIdx) {
+  const ids = objs.map((o) => str(g(o, 'ObjectID')).replace(/^\^/, ''));
+  try { await loadWeigh(ids); } catch (e) { body.innerHTML = `<p class="dim">DryDock couldn't measure the parts: ${esc(e.message)}. It needs the game installed on this PC.</p>`; bcSummary(body, 'Needs the game on this PC'); return; }
+  if (!body.isConnected) return;
+  const by = new Map();
+  ids.forEach((id, k) => { const w = WEIGH.parts.get(id); const r = by.get(id) || { id, n: 0, ks: [], w }; r.n++; r.ks.push(k); by.set(id, r); });
+  const rows = [...by.values()], tris = (r) => (r.w ? r.w.tris : 0) * r.n, total = rows.reduce((t, r) => t + tris(r), 0);
+  const name = (id) => { const i = dbItem('^' + id); return i ? i.name : id; };
+  const top = rows.filter((r) => tris(r) > 0).sort((a, b) => tris(b) - tris(a)).slice(0, 8);
+  const costed = rows.filter((r) => r.w && r.w.cost != null).sort((a, b) => b.w.cost * b.n - a.w.cost * a.n).slice(0, 5);
+  if (!top.length && !costed.length) { body.innerHTML = '<p class="dim">The game files have no drawing figures for these parts.</p>'; bcSummary(body, 'No figures for these parts'); return; }
+  const pct = (v) => total ? Math.round(v / total * 100) : 0;
+  const lead = top.slice(0, 3).filter((r) => pct(tris(r)) >= 5);
+  body.innerHTML = `<p class="dim small">What the game draws for each kind of part, most first: the triangles in its model at full detail, from your game files. This is for frame rate and loading, not flight. Corvette modules the game builds on the fly (cockpits, walls, hull shapes) aren't fully counted.</p>
+    <ul class="bc-list">${top.map((r) => `<li><span>${esc(name(r.id))} <span class="dim">×${r.n}</span></span><span class="dim">${Math.round(tris(r) / 1000).toLocaleString()}k triangles</span><span class="bc-bar"><i style="width:${pct(tris(r))}%"></i></span><span class="dim" style="width:34px;text-align:right">${pct(tris(r))}%</span><button class="btn small" type="button" data-bcs="${r.ks.join(',')}">Show</button></li>`).join('')}</ul>
+    ${costed.length ? `<div class="sw-sndhead"><b>The game's own cost table</b>${hint("The game keeps a frame-time figure for many base parts (\"Active 0\" in FuriousFurby's Asset Atlas). Its units aren't known, so it's only good for comparing parts. Corvette modules aren't in it.")}</div>
+      <ul class="bc-list">${costed.map((r) => `<li><span>${esc(name(r.id))} <span class="dim">×${r.n}</span></span><span class="dim">${r.w.cost.toFixed(3)} each</span><button class="btn small" type="button" data-bcs="${r.ks.join(',')}">Show</button></li>`).join('')}</ul>` : ''}`;
+  body.querySelectorAll('[data-bcs]').forEach((b) => b.addEventListener('click', () => showIdx(b.dataset.bcs.split(',').map(Number), 'picked parts')));
+  bcSummary(body, lead.length ? 'Heaviest: ' + lead.map((r) => `${name(r.id)} ×${r.n} (${pct(tris(r))}%)`).join(', ') : `${Math.round(total / 1000).toLocaleString()}k triangles, spread evenly`);
+}
 async function fillSoundCheck(box, objs, done) {
   try { await loadPartSounds(objs.map((o) => str(g(o, 'ObjectID')))); }
-  catch (e) { box.innerHTML = `<p class="dim">DryDock couldn't read which parts make sounds: ${esc(e.message)}. It needs the game installed on this PC.</p>`; return; }
+  catch (e) { box.innerHTML = `<p class="dim">DryDock couldn't read which parts make sounds: ${esc(e.message)}. It needs the game installed on this PC.</p>`; bcSummary(box, 'Needs the game on this PC'); return; }
   if (!box.isConnected) return;
   const groups = { always: new Map(), used: new Map() };
   for (const o of objs) { const id = str(g(o, 'ObjectID')), s = partSoundOf(id); if (!s) continue; const m = groups[s.kind] || groups.used, k = soundKey(id); m.set(k, { id, s, n: ((m.get(k) || {}).n || 0) + 1 }); }
@@ -9635,6 +10001,9 @@ async function fillSoundCheck(box, objs, done) {
       ${nu ? `<div class="sw-sndrow"><span class="sw-snd used">When used · ${nu.toLocaleString()}</span>${chips(groups.used)}</div>` : ''}
       ${some ? '<p class="dim small">* Only some of the shapes the game picks for this part make the sound.</p>' : ''}`;
   box.insertAdjacentHTML('beforeend', '<p class="dim small">A sound missing or wrong? <button class="link" type="button" data-a="corvsample">Save corvette files for the developer</button></p>');
+  { const loudN = [...groups.always.values()].filter((x) => (soundLevel(x.s) || {}).k === 'loud').reduce((t, x) => t + x.n, 0);
+    bcSummary(box, !na && !nu ? 'No part makes a sound of its own' : [na ? `${na.toLocaleString()} all the time${loudN ? ` (${loudN.toLocaleString()} loud)` : ''}` : '', nu ? `${nu.toLocaleString()} when used` : ''].filter(Boolean).join(' · ')
+      + (QUIET.stale ? ' · quiet mod needs remaking' : QUIET.on ? ' · quiet mod on' : ''), QUIET.stale || (loudN && !QUIET.on) ? 'warn' : ''); }
   done();
 }
 async function shipSample(btn) {
@@ -11255,9 +11624,14 @@ PAGES.shipwright = (el) => {
         ${APP ? '<button class="btn small" type="button" data-a="blend" title="Reads a Blender file through your Blender (with Charon Forge when it is installed) and puts its build on a corvette">Load from a .blend…</button>' : ''}
         <button class="btn small" type="button" data-a="saveas"${base ? '' : ' disabled'}>Save as…</button>
       </div></div>
-    <div class="panel sw-health"><h3>Build check</h3><ul>${H.out.map(([k, t, fix]) => `<li class="${k}"><span class="sw-ic"></span><span>${esc(t)}</span>${fix === 'dedupe' ? '<span class="sw-fixes"><button class="btn small" type="button" data-a="showdup">Show them</button><button class="btn small" type="button" data-a="dedupe">Remove them</button></span>' : fix ? `<button class="btn small" type="button" data-a="${fix}">Tune up</button>` : ''}</li>`).join('')}</ul>${APP && base ? '<div class="sw-sound" data-keep><p class="dim">Looking for parts that make sounds…</p></div>' : ''}</div></div></div>
+    <div class="panel sw-health"><h3>Build check</h3>${buildRulesHtml(H)}${APP && base ? `
+      <details class="bc-sec sw-sound"${foldAttr('bc-sound')}><summary><span class="bc-t">Sounds</span><span class="bc-sum dim">Looking for parts that make sounds…</span></summary><div class="bc-body" data-keep></div></details>
+      <details class="bc-sec sw-size"${foldAttr('bc-size')}><summary><span class="bc-t">Size and handling</span><span class="bc-sum dim">Measuring…</span></summary><div class="bc-body" data-keep></div></details>
+      <details class="bc-sec sw-cost"${foldAttr('bc-cost')}><summary><span class="bc-t">Frame cost</span><span class="bc-sum dim">Measuring…</span></summary><div class="bc-body" data-keep></div></details>` : ''}${base ? `
+      <details class="bc-sec sw-flight"${foldAttr('bc-flight')}><summary><span class="bc-t">Speed modules</span><span class="bc-sum dim"></span><button class="btn primary small bc-opt" type="button" data-fl="opt" title="Sets every speed module to its best class, then supercharges them in order (flight control and pulse engines first, as they add turning) for as long as the boost stays within the limit found in flight tests. Other slots on the grid are left as they are.">Optimise</button></summary><div class="bc-body" data-keep></div></details>` : ''}</div></div></div>
     ${base ? `<details class="panel sw-parts"${foldAttr('sw-parts')}><summary>Parts <span class="dim sw-count">${plural(H.objs.length, 'part')}</span></summary><div class="sw-parts-head"><input class="input" id="swQ" type="search" placeholder="Search parts" value="${esc(W.q)}">
       <label class="check sw-onlysnd" title="Lists only the parts that play a sound in the game"${W.onlySnd ? '' : ' hidden'}><input type="checkbox" id="swOnlySnd"${W.onlySnd ? ' checked' : ''}> Only parts with sounds <span class="dim"></span></label>
+      <label class="check sw-onlyidx" title="Lists only the parts Build check picked out"${W.onlyIdx ? '' : ' hidden'}><input type="checkbox" id="swOnlyIdx"${W.onlyIdx ? ' checked' : ''}> Only <span class="sw-onlyidx-what">${esc(W.onlyIdxWhat || 'picked parts')}</span> <span class="dim">${W.onlyIdx ? W.onlyIdx.size.toLocaleString() : ''}</span></label>
       ${dupN ? `<label class="check sw-onlydup" title="Lists only the parts that sit exactly on top of an identical part, and the parts they sit on"><input type="checkbox" id="swOnlyDup"${W.onlyDup ? ' checked' : ''}> Only duplicates <span class="dim">${dupN.toLocaleString()}</span></label>` : ''}
       <span class="sw-move"><button class="btn small" type="button" data-m="top" title="Move to the top">Top</button><button class="btn small" type="button" data-m="up" title="Move up">Up</button><button class="btn small" type="button" data-m="down" title="Move down">Down</button><button class="btn small" type="button" data-m="bottom" title="Move to the bottom">Bottom</button><button class="btn small" type="button" data-m="copy1" title="Copy the selected parts">Copy</button><button class="btn small danger" type="button" data-m="del">Delete</button></span></div>
       <p class="dim sw-hint">Click a part to select it; Ctrl-click and Shift-click select several. The game reads parts from the top down: the first cockpit is the camera, the second the boarding cockpit, and the first landing bay is where you beam up.</p>
@@ -11289,8 +11663,8 @@ PAGES.shipwright = (el) => {
       if (a === 'modspage') { go('mods'); return; }
       if (a === 'quietmod') { if (await quietDialog(g(base, 'Objects'))) render(); return; }
       if (a === 'quietredo') { b.disabled = true; try { await saveQuiet(QUIET.parts); toast('Quiet parts mod made again from this version of the game.'); } catch (e) { toast(e.message, true); } render(); return; }
-      if (a === 'showsnd') { const d = $m('details.sw-parts'); W.onlySnd = true; W.onlyDup = false; W.q = ''; W.sel = new Set(g(base, 'Objects').map((o, k) => partSoundOf(str(g(o, 'ObjectID'))) ? k : -1).filter((k) => k >= 0)); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlySnd'); if (c) { c.checked = true; c.closest('label').hidden = false; } const c2 = $m('#swOnlyDup'); if (c2) c2.checked = false; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
-      if (a === 'showdup') { const d = $m('details.sw-parts'); W.onlyDup = true; W.q = ''; W.sel = new Set(duplicateMap(g(base, 'Objects')).keys()); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlyDup'); if (c) c.checked = true; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+      if (a === 'showsnd') { const d = $m('details.sw-parts'); W.onlySnd = true; W.onlyIdx = null; { const x = $m('#swOnlyIdx'); if (x) { x.checked = false; x.closest('label').hidden = true; } } W.onlyDup = false; W.q = ''; W.sel = new Set(g(base, 'Objects').map((o, k) => partSoundOf(str(g(o, 'ObjectID'))) ? k : -1).filter((k) => k >= 0)); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlySnd'); if (c) { c.checked = true; c.closest('label').hidden = false; } const c2 = $m('#swOnlyDup'); if (c2) c2.checked = false; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+      if (a === 'showdup') { const d = $m('details.sw-parts'); W.onlyDup = true; W.onlyIdx = null; W.onlySnd = false; { const x = $m('#swOnlyIdx'); if (x) { x.checked = false; x.closest('label').hidden = true; } } W.q = ''; W.sel = new Set(duplicateMap(g(base, 'Objects')).keys()); if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = ''; const c = $m('#swOnlyDup'); if (c) c.checked = true; if (drawParts) drawParts(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
       if (a === 'dedupe') { const d = new Set(duplicateParts(g(base, 'Objects'))); commit(g(base, 'Objects').filter((o) => !d.has(o)), `${plural(d.size, 'duplicate')} removed`); }
       if (a === 'blend') { await loadCorvetteBlend(i); return; }
       if (a === 'copy') { await navigator.clipboard.writeText(plainBuild(base)); toast(`Copied the whole build (${plural(H.objs.length, 'part')})`); }
@@ -11331,6 +11705,7 @@ PAGES.shipwright = (el) => {
       if (W.onlyDup && !isDup && !n) return '';
       const snd = partSoundOf(id);
       if (W.onlySnd && !snd) return '';
+      if (W.onlyIdx && !W.onlyIdx.has(k)) return '';
       const mark = isDup ? `<span class="sw-dup" title="Same part, same place and same turn as part ${dupOf.get(k)}${stamp(o) === stamp(objs[dupOf.get(k)]) ? ', placed at the same moment too (same timestamp)' : ', placed at a different time'}. Remove them takes this one out.">Copy of ${dupOf.get(k)}</span>`
         : n ? `<span class="sw-dup first" title="${plural(n, 'identical part')} ${n === 1 ? 'sits' : 'sit'} exactly on top of this one. This one is kept.">${plural(n, 'copy', 'copies')} on top</span>` : '';
       return `<div class="sw-row g-${grp}${W.sel.has(k) ? ' sel' : ''}${isDup ? ' dup' : n ? ' dup-first' : ''}" data-k="${k}"><span class="mono n">${k}</span><span class="nm">${esc(nm)}${mark}${snd ? soundMark(snd) : ''}</span><span class="mono id">${esc(id.replace(/^\^/, ''))}</span><span class="grp">${esc(GROUP_NAME[grp])}</span><span class="mono sc">${partScale(o).toFixed(3)}</span></div>`;
@@ -11339,7 +11714,17 @@ PAGES.shipwright = (el) => {
   draw(); drawParts = draw;
   { const c = $m('#swOnlyDup'); if (c) c.onchange = () => { W.onlyDup = c.checked; draw(); }; }
   { const c = $m('#swOnlySnd'); if (c) c.onchange = () => { W.onlySnd = c.checked; draw(); }; }
-  { const box = $m('.sw-sound'); if (box) fillSoundCheck(box, objs, () => { if (!main.isConnected) return; box.querySelectorAll('[data-a]').forEach(actOn); const c = $m('#swOnlySnd'), n = objs.filter((o) => partSoundOf(str(g(o, 'ObjectID')))).length; if (c) { c.closest('label').hidden = !n; c.closest('label').querySelector('.dim').textContent = n.toLocaleString(); if (!n) W.onlySnd = false; } draw(); }); }
+  { const c = $m('#swOnlyIdx'); if (c) c.onchange = () => { if (!c.checked) { W.onlyIdx = null; c.closest('label').hidden = true; } draw(); }; }
+  // Build check's Show them for picked parts: open Parts, list only those, selected
+  const showIdx = (idx, what) => { const d = $m('details.sw-parts'); if (!d) return; W.onlyIdx = new Set(idx); W.onlyIdxWhat = what; W.onlySnd = false; W.onlyDup = false; W.q = ''; W.sel = new Set(idx);
+    if (!d.open) { d.open = true; d.dispatchEvent(new Event('toggle')); } $m('#swQ').value = '';
+    const c = $m('#swOnlyIdx'); if (c) { c.checked = true; const l = c.closest('label'); l.hidden = false; l.querySelector('.sw-onlyidx-what').textContent = what; l.querySelector('.dim').textContent = idx.length.toLocaleString(); }
+    for (const q of ['#swOnlySnd', '#swOnlyDup']) { const x = $m(q); if (x) x.checked = false; }
+    draw(); d.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  { const box = $m('.sw-size .bc-body'); if (box) { box.dataset.slot = i; fillSizeCheck(box, objs, showIdx); } }
+  { const box = $m('.sw-flight .bc-body'); if (box) fillFlightCheck(box, i, render); }
+  { const box = $m('.sw-cost .bc-body'); if (box) fillCostCheck(box, objs, showIdx); }
+  { const box = $m('.sw-sound .bc-body'); if (box) fillSoundCheck(box, objs, () => { if (!main.isConnected) return; box.querySelectorAll('[data-a]').forEach(actOn); const c = $m('#swOnlySnd'), n = objs.filter((o) => partSoundOf(str(g(o, 'ObjectID')))).length; if (c) { c.closest('label').hidden = !n; c.closest('label').querySelector('.dim').textContent = n.toLocaleString(); if (!n) W.onlySnd = false; } draw(); }); }
   let anchor = null;
   rows.onclick = (e) => {
     const r = e.target.closest('.sw-row'); if (!r) return; const k = +r.dataset.k;
