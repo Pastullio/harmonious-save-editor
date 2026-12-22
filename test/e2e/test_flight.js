@@ -52,7 +52,22 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
       console.log('     kept classes: ' + JSON.stringify({ b: k.b, c: k.c, l: k.l }));
       ok('Optimise keeps every module and its seed', k.ids === cls0.split(',').sort().join());
       ok('and stays within the limit', k.b <= k.l + 1e-6 && k.c > 0);
-      await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
+      // Revert on the bar, beside Optimise, works with the fold shut
+      await p.evaluate(() => { document.querySelector('.sw-flight').open = false; });
+      ok('Revert shows on the bar after Optimise', await p.evaluate(() => { const b = document.querySelector('.sw-flight > summary [data-fl="revert"]'); return b && !b.hidden && b.offsetWidth > 0; }));
+      await p.click('[data-fl="revert"]'); await p.click('#dlgActs .btn.primary');
+      ok('Revert puts the grid back, fold stays shut, button gone', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); const b = document.querySelector('[data-fl="revert"]'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60 && !document.querySelector('.sw-flight').open && b.hidden; }, ids0));
+      await p.evaluate(() => { document.querySelector('.sw-flight').open = true; });
+      // the corvette for the developer
+      const dev = await p.evaluate(async () => {
+        let got = null; const keep = window.downloadBlob; downloadBlob = (n, b) => { got = { n, b }; };
+        try { await corvetteDevFile(S.wright.slot); } finally { downloadBlob = keep; }
+        const z = await unzip(await got.b.arrayBuffer()); const r = JSON.parse(new TextDecoder().decode(z['flight-check.json']));
+        return { name: got.n, files: Object.keys(z).sort().join(), n: r.speedModules.length, lim: r.boostLimit, stats: Object.keys(r.stats).length, parts: r.parts, so: JSON.parse(new TextDecoder().decode(z['so.json'])).Name };
+      });
+      console.log('     developer file ' + JSON.stringify(dev));
+      ok('developer zip has the corvette and the check', /corvette for the developer\.zip$/.test(dev.name) && dev.files === 'about.txt,ccd.json,flight-check.json,objects.json,so.json' && dev.n > 0 && dev.lim > 1.7 && dev.stats === 3 && dev.parts > 0 && typeof dev.so === 'string');
+      ok('the button is there', await p.evaluate(() => !!document.querySelector('.sw-flight [data-fl="dev"]')));
       await p.check('[data-fl="raise"]');
     }
     // Optimise: best class, boost within the limit found in flight tests
