@@ -2026,14 +2026,23 @@ function exitApp(msg) {
 
 // ------------------------------------------------------------------ writing
 // the open save as bytes, checked to decode back to the same JSON; throws with a reason (nothing is written then)
-function encodeSave() {
-  const saveName = str(g(common() || ps(), 'SaveName'));
+// A save slot is two files, a restore point and an autosave (save.hg + save2.hg, save3.hg + save4.hg…), and the game
+// can load either. Owner 2026-12-22: edits written to the restore point kept vanishing, the game coming back with the
+// autosave's older modules, so Save to game writes the same save into both files (the other one backed up first too).
+function slotTwin(name) {
+  const n = C.slotFromName(name || '') - 1; if (n < 1) return null;
+  const t = n % 2 ? n + 1 : n - 1; return t === 1 ? 'save.hg' : 'save' + t + '.hg';
+}
+function encodeSave(asName) {
+  const saveName = str(g(common() || ps(), 'SaveName')), name = asName || S.src.dataName;
+  const save = asName ? { ...S.save, meta: { ...S.save.meta, slot: C.slotFromName(asName) } } : S.save;
   let out;
   // the load menu shows the difficulty preset from the meta file, so a changed preset goes there too
-  try { out = C.writeSave(S.save, { saveName: S.save.meta.info.saveName != null ? saveName : undefined, difficultyPreset: S.diffPreset != null && S.save.meta.info.difficultyPreset != null ? S.diffPreset : undefined }); }
+  try { out = C.writeSave(save, { saveName: S.save.meta.info.saveName != null ? saveName : undefined, difficultyPreset: S.diffPreset != null && S.save.meta.info.difficultyPreset != null ? S.diffPreset : undefined }); }
   catch (e) { throw new Error('Could not encode the save: ' + e.message); }
   try {
-    const back = C.readSave(out.data, out.meta, S.src.dataName);
+    const back = C.readSave(out.data, out.meta, name);
+    if (asName && back.meta.slot !== save.meta.slot) throw new Error('the meta file is not ' + asName + "'s");
     if (C.stringifyJSON(back.json) !== C.stringifyJSON(S.save.json)) throw new Error('round-trip mismatch');
   } catch (e) { throw new Error('Safety check failed, nothing was written: ' + e.message); }
   return out;
@@ -12101,7 +12110,20 @@ async function appWriteFiles(out, opts) {
   const res = await r.json();
   if (res.mtime) S.src.seen = { mtime: res.mtime, size: res.size, slotNewest: Math.max(res.mtime, S.src.seen ? S.src.seen.slotNewest : 0) };
   S.save.meta = C.readSave(out.data, out.meta, S.src.dataName).meta;
+  res.twin = await writeTwin().catch((e) => ({ error: e.message }));
   return res;
+}
+async function writeTwin() {
+  const twin = slotTwin(S.src.dataName); if (!twin || S.src.kind !== 'app') return null;
+  const out = encodeSave(twin), fd = new FormData();
+  fd.append('dir', S.src.dir); fd.append('dataName', twin); fd.append('metaName', 'mf_' + twin);
+  fd.append('data', new Blob([out.data]), twin); fd.append('meta', new Blob([out.meta]), 'mf_' + twin);
+  const r = await api('/api/write', { method: 'POST', body: fd });
+  if (r.status === 409 && /missing/.test(await r.clone().text())) return null;   // a slot with one file only
+  if (!r.ok) throw new Error((await r.text()).trim() || r.statusText);
+  const res = await r.json();
+  if (res.mtime && S.src.seen) S.src.seen.slotNewest = Math.max(S.src.seen.slotNewest || 0, res.mtime);
+  return { name: twin };
 }
 async function appWrite(out) {
   let running = false;
@@ -12121,9 +12143,9 @@ async function appWrite(out) {
   if (!ok) return;
   const btn = $('#saveBtn'); btn.disabled = true; btn.textContent = 'Saving…';
   try {
-    const res = await appWriteFiles(out, { force });
+    const res = await appWriteFiles(out, { force }), twin = res.twin;
     S.dirty = false; renderSide(); DISK.save = null;   // our own write is not "the game saved again"
-    toast('Saved. The previous files are in backups\\' + res.backupName);
+    toast(twin && twin.name ? `Saved to ${S.src.dataName} and ${twin.name} (restore point and autosave), so the game loads your changes whichever it picks. The previous files are in backups.` : 'Saved. The previous files are in backups\\' + res.backupName + (twin && twin.error ? `. The other file of this slot wasn't updated: ${twin.error}` : ''));
     setTimeout(() => garageCapture().catch(() => {}), 1500);   // what was just saved goes to the Hangar too
   } catch (e) { toast('Save failed, your files were not changed: ' + e.message, true); }
   finally { updateStatus(); }
