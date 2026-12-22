@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.22.1750",
+  "version": "2026.12.22.1940",
   "date": "2026-12-22",
-  "size": 15959552,
-  "sha256": "dd92f4a1b0f1c4493200ab1f07fa2eb9b339a55c3d7666f656c1039cb13aecd2",
-  "notes": "Save this corvette for the developer now sits under Get LiveLink in Shipwright's LiveLink box.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.22.1750/HarmoniousSaveEditor.exe",
+  "size": 15964672,
+  "sha256": "5dae28919df36ab607dfe109156a126c67c679673b79834eef9669c3a0ca57d2",
+  "notes": "Optimise no longer raises the class of a corvette's own modules (Flight Control, Corvette Pulse Engine, Corvette Launch Thruster): the game makes them again from the build's parts every time it loads, so those changes never stuck.\nBuild check › Speed modules lists which part gives each module and which parts would give a better class (the game keeps three of each).\nThe safe boost limit is now 1.30, redone with the classes the game really gave the test corvettes.\nSave to game writes both files of the slot (restore point and autosave), so the game loads your changes whichever it picks.\nSave this corvette for the developer works again (the zip was refused).",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.22.1940/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
