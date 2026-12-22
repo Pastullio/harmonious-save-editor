@@ -14,7 +14,8 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   try {
-    await p.goto(url); await p.evaluate(() => localStorage.setItem('hse-find-asked', '1'));
+    await p.addInitScript(() => { localStorage.setItem('hse-find-asked', '1'); localStorage.setItem('hse-folds', JSON.stringify({ 'bc-sound': true, 'bc-size': true, 'bc-cost': true, 'bc-rules': true })); });
+    await p.goto(url);
     await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)');
     await p.evaluate(() => go('shipwright'));
     // the corvette with the most sound parts
@@ -33,6 +34,29 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
     console.log('     ' + txt.replace(/\n+/g, ' / '));
     ok('Build check lists parts that make sounds', best.n > 0 && /All the time/.test(txt));
     await p.locator('.sw-health').screenshot({ path: path.join(SP, 'sw-sounds.png') });
+    // Size and handling, Frame cost (owner 2026-12-20): one line each, details on a click
+    await p.waitForFunction(() => !/Measuring/.test(document.querySelector('.sw-size .bc-sum').textContent) && !/Measuring/.test(document.querySelector('.sw-cost .bc-sum').textContent), null, { timeout: 30000 });
+    const sz = await p.evaluate(() => ({ sum: document.querySelector('.sw-size .bc-sum').textContent, body: document.querySelector('.sw-size .bc-body').innerText, cost: document.querySelector('.sw-cost .bc-sum').textContent, costRows: document.querySelectorAll('.sw-cost .bc-list li').length }));
+    console.log('     size: ' + sz.sum + '\n     cost: ' + sz.cost);
+    ok('Size and handling gives the build\'s size in one line', /\d.* m long × .* m wide × .* m tall/.test(sz.sum));
+    ok('Frame cost names the heaviest parts', sz.costRows > 0 && /Heaviest|triangles/.test(sz.cost));
+    await p.locator('.sw-health').screenshot({ path: path.join(SP, 'build-check-open.png') });
+    const pick = await p.evaluate(() => { const b = document.querySelector('.sw-size [data-bc="stretch"], .sw-cost [data-bcs]'); if (!b) return null; b.click(); return true; });
+    if (pick) { await p.waitForTimeout(400); const r = await p.evaluate(() => ({ only: document.querySelector('#swOnlyIdx').checked, shown: document.querySelectorAll('#swRows .sw-row').length, sel: document.querySelectorAll('#swRows .sw-row.sel').length })); ok('Show lists only the picked parts, selected', r.only && r.shown > 0 && r.sel === r.shown); await p.click('#swOnlyIdx'); await p.waitForTimeout(200); }
+    // a part far out on its own is named as stretching the ship (the save isn't written)
+    await p.evaluate(() => { const base = shipBuild(S.wright.slot), objs = g(base, 'Objects'), c = cloneJSON(objs[objs.length - 1]), pos = g(c, 'Position'); set(c, 'Position', [N(String(num(pos[0]) + 60)), pos[1], pos[2]]); objs.push(c); render(); });
+    await p.waitForFunction(() => /stretch/.test(document.querySelector('.sw-size .bc-sum').textContent), null, { timeout: 30000 });
+    const st = await p.evaluate(() => ({ sum: document.querySelector('.sw-size .bc-sum').textContent, rows: [...document.querySelectorAll('.sw-size .bc-list li')].map((l) => l.innerText.replace(/\s+/g, ' ')) }));
+    console.log('     ' + st.sum + ' / ' + st.rows.join(' / '));
+    ok('a part far out on its own is named as stretching the ship', /1 part stretches it/.test(st.sum) && st.rows.length >= 1 && /\d m longer/.test(st.rows[0]));
+    await p.locator('.sw-size').screenshot({ path: path.join(SP, 'build-check-size.png') });
+    await p.locator('.sw-cost').screenshot({ path: path.join(SP, 'build-check-cost.png') });
+    await p.evaluate(() => { const objs = g(shipBuild(S.wright.slot), 'Objects'); objs.pop(); render(); });
+    await p.waitForSelector('.sw-sound .sw-sndchip', { timeout: 20000 });
+    // folded, it's one line each
+    await p.evaluate(() => document.querySelectorAll('.sw-health details.bc-sec').forEach((d) => { d.open = false; }));
+    await p.locator('.sw-health').screenshot({ path: path.join(SP, 'build-check-folded.png') });
+    await p.evaluate(() => document.querySelectorAll('.sw-health details.bc-sec').forEach((d) => { d.open = true; }));
     await p.click('[data-a="showsnd"]'); await p.waitForTimeout(400);
     const rows = await p.evaluate(() => ({ shown: document.querySelectorAll('#swRows .sw-row').length, marked: document.querySelectorAll('#swRows .sw-row .sw-snd').length, sel: document.querySelectorAll('#swRows .sw-row.sel').length, only: document.querySelector('#swOnlySnd').checked }));
     console.log('     ' + JSON.stringify(rows));

@@ -104,6 +104,8 @@ Copy, paste, load and save builds, including TAZ's files and Charon Forge `.blen
 
 **Parts that make sounds**: the build check lists them, loudest first, and the quiet parts mod turns them down in the game.
 
+**Optimise** makes a corvette as fast as it can go without spinning out: best-class speed modules, supercharged up to the boost limit found in flight tests, with Flight Control modules kept apart.
+
 </td>
 </tr>
 <tr>

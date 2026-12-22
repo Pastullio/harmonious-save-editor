@@ -11,6 +11,8 @@ var knownLayouts = []struct {
 	feeds string   // what goes missing in DryDock when it changes
 }{
 	{"gccameraglobals.global.mbin", 0xD5FFF8AB73711BCB, nil, "the camera mod"},
+	{"gcspaceshipglobals.global.mbin", spaceshipGlobalsGUID, nil, "corvette size and handling in Build check"},
+	{costsTableFile, costsTableGUID, nil, "frame cost in Build check"},
 	{"metadata/reality/tables/nms_reality_gcproducttable.mbin", 0xD648571CB22CFD4B, nil, "item names and icons"},
 	{"metadata/reality/tables/nms_basepartproducts.mbin", 0xD648571CB22CFD4B, nil, "base part names"},
 	{"metadata/reality/tables/nms_modularcustomisationproducts.mbin", 0xD648571CB22CFD4B, nil, "ship and staff part names"},
