@@ -614,7 +614,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .emo-gest label{font-size:11px}.emo-x{position:absolute;top:2px;right:6px;border:0;background:none;color:var(--faint);cursor:pointer;font-size:15px}.emo-x:hover{color:var(--danger)}
 .emo-gest .emo-mv{display:flex;gap:14px}.emo-gest .emo-mv .link{text-decoration:none;font-size:15px}.emo-gest .emo-mv .link:disabled{opacity:.3}
 .emo-gest .emo-hint{align-self:center;max-width:160px}
-#modEmotes .emo{border-top:1px solid var(--line);padding-top:14px;min-height:0}#modEmotes .emo-list{max-height:520px}#modEmotes .emo-stage{max-width:400px}
+#modEmotes>p.dim{max-width:none;margin-bottom:0}#modEmotes>p.emo-count{margin-top:2px}#modEmotes .emo{margin-top:12px;min-height:0}#modEmotes .emo-r .sw-sndhead{margin-top:6px}#modEmotes .emo-gest{margin:2px 0 0;gap:8px}#modEmotes .emo-gest li[data-i]{width:104px}#modEmotes .emo-gest .emo-ic{width:56px;height:56px}#modEmotes .emo-gest .emo-hint{flex-basis:100%;max-width:none}#modEmotes .emo-find input{min-width:140px}#modEmotes .emo-opts{gap:2px 16px}#modEmotes .emo-opts .check{margin:0}.emo-lbox{position:relative;flex:1;min-height:420px}.emo-lbox .emo-list{position:absolute;inset:0;max-height:none}#modEmotes .emo-list{max-height:520px}#modEmotes .emo-stage{max-width:400px}
 @media (max-width:1000px){.mods-ld{grid-template-columns:1fr}.mods-nav{position:static}}
 .mod-card h3 { display: flex; align-items: center; gap: 10px; }
 .mod-pill { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; color: var(--dim); background: var(--bg-2); border: 1px solid var(--line); font-weight: 600; }
@@ -8131,20 +8131,20 @@ function emotePicker(b, onDirty) {
   const P = { cur: null, clip: null, f: 0, play: true, last: 0, yaw: -18, raf: 0, q: '', grp: '', onlyNew: false, short: false };
   // under a second: hit reactions, turns and other quick moves between poses (owner 2026-12-22: not worth a gesture)
   const isShort = (a) => a.frames && a.frames < (EMO.fps || 30), shorts = EMO.list.filter(isShort).length;
-  b.innerHTML = `<div class="sw-sndhead"><b>Your gestures</b> <span class="dim" id="emoCount"></span>${hint('These go in the game\'s Gestures row, after its own, in this order. Each gets the name you type and a picture of your traveller in the pose as its icon. Every other player already has these animations in their game, so they should see you play them too.')}</div>
-    <ol class="emo-gest" id="emoPicks" aria-label="Your gestures"></ol>
-    <div class="emo">
+  b.innerHTML = `<div class="emo">
     <div class="emo-l">
       <div class="emo-find"><input type="search" id="emoQ" placeholder="Search ${EMO.list.length - shorts} animations" aria-label="Search the animations">
         <select id="emoG" aria-label="Kind"><option value="">Every kind</option>${groups.map((g2) => `<option>${esc(g2)}</option>`).join('')}</select></div>
       <div class="emo-opts"><label class="check small"><input type="checkbox" id="emoNew"> Hide the game's own gestures</label>${shorts ? `<label class="check small"><input type="checkbox" id="emoShort"> Show the ${shorts} under a second</label>` : ''}</div>
-      <ul class="emo-list" id="emoList" role="listbox" aria-label="Animations"></ul>
+      <div class="emo-lbox"><ul class="emo-list" id="emoList" role="listbox" aria-label="Animations"></ul></div>
     </div>
     <div class="emo-r">
       <div class="emo-stage"><canvas id="emoCv" width="440" height="440" aria-label="Your traveller playing the animation"></canvas><p class="emo-now dim" id="emoNow">Pick an animation to see it on your traveller.</p></div>
       <div class="emo-ctl"><button class="btn small" type="button" id="emoPlay">Pause</button><input type="range" id="emoF" min="0" max="1" value="0" step="1" aria-label="Frame"><span class="dim small" id="emoT"></span></div>
       <div class="emo-ctl"><button class="btn small ghost" type="button" id="emoIconHere" hidden>Use this moment as its icon</button><span style="flex:1"></span><button class="btn small" type="button" id="emoAdd">Add to my gestures</button></div>
       <p class="dim small">Drag the picture to turn your traveller.</p>
+      <div class="sw-sndhead"><b>Your gestures</b> <span class="dim" id="emoCount"></span>${hint('These go in the game\'s Gestures row, after its own, in this order. Each gets the name you type and a picture of your traveller in the pose as its icon. Every other player already has these animations in their game, so they should see you play them too.')}</div>
+    <ol class="emo-gest" id="emoPicks" aria-label="Your gestures"></ol>
     </div></div>`;
   const cv = $('#emoCv', b), cx = cv.getContext('2d');
   const dirty = () => JSON.stringify(picks.map((p) => [p.anim, p.title || emoteLabel(p.anim), !!p.loop, p.iconFrame ?? null])) !== saved;
@@ -8171,7 +8171,7 @@ function emotePicker(b, onDirty) {
       <input type="text" maxlength="40" value="${esc(p.title || emoteLabel(p.anim))}" data-title="${i}" aria-label="Name in the game">
       <label class="check small" title="Keep playing until you move"><input type="checkbox" data-loop="${i}"${p.loop ? ' checked' : ''}> Keep going</label>
       <span class="emo-mv"><button class="link" type="button" data-up="${i}" aria-label="Move earlier"${i ? '' : ' disabled'}>‹</button><button class="link" type="button" data-down="${i}" aria-label="Move later"${i < picks.length - 1 ? '' : ' disabled'}>›</button></span></li>`).join('')
-      + `<li class="emo-hint dim small">${picks.length ? 'Drag to reorder. Tick more below to add them.' : 'None yet. Tick animations below, or press Add to my gestures.'}</li>`;
+      + `<li class="emo-hint dim small">${picks.length ? 'Drag to reorder. Tick more on the left to add them.' : 'None yet. Tick animations on the left, or press Add to my gestures.'}</li>`;
     pl.querySelectorAll('li[data-i]').forEach((li) => iconFor(picks[+li.dataset.i], li.querySelector('img')));
     const cur = picks.find((p) => p.anim === P.cur); $('#emoAdd', b).textContent = cur ? 'Remove from my gestures' : 'Add to my gestures'; $('#emoIconHere', b).hidden = !cur;
   };
@@ -8279,7 +8279,7 @@ PAGES.mods = (el) => {
       </section>`;
     if (pick === 'emo') pane = `<section class="panel mod-card" id="modEmotes">${head('emo', 'Add any of your traveller\'s own animations to the game\'s Gestures row: sitting, lounging, dances, flying poses and hundreds more, each shown playing on your traveller before you pick it.')}
         ${EMO.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. <button class="link" type="button" data-md="emoredo">Make it again</button></p>' : ''}
-        ${EMO.list && EMO.list.length ? `<p class="dim small" data-keep>${plural(EMO.list.length, 'animation')} on your traveller, ${EMO.stock.length} of them in the game's menu now.</p><div id="emoHost"></div>` : `<p class="dim small">${esc(EMO.err || 'Reading the animations from your game files…')}</p>`}
+        ${EMO.list && EMO.list.length ? `<p class="dim small emo-count" data-keep>${plural(EMO.list.length, 'animation')} on your traveller, ${EMO.stock.length} of them in the game's menu now.</p><div id="emoHost"></div>` : `<p class="dim small">${esc(EMO.err || 'Reading the animations from your game files…')}</p>`}
         <div class="mod-acts"><button class="link small" type="button" data-md="emotesample" style="margin-right:auto">Save emote files for the developer</button><span class="dim small" id="emoDirty" hidden>Not saved yet</span>${EMO.on ? '<button class="btn danger ghost" type="button" data-md="emooff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="emosave"${EMO.list && EMO.list.length ? '' : ' disabled'}>${EMO.on ? 'Save changes' : 'Make the mod'}</button></div>
       </section>`;
     if (pick === 'folder') pane = `<section class="panel mod-card" id="modFolder"><h3>Your mods folder</h3>
