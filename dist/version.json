@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.20.1920",
-  "date": "2026-12-20",
-  "size": 15882752,
-  "sha256": "4003a00a8b741dcef911586276028aa9927ca6c7e9c613c56d4326526cfcddd0",
-  "notes": "New Mods page (under LiveLink): DryDock's game mods in one place, made from your own game files.\nCamera mod: look all the way up and down on foot, free look all the way round your starship, photo mode without its distance limit, a free camera for filming while the game runs, and a steady follow camera.\nThird-person turn speed: a slider (or type a number) to slow how fast the camera swings with the mouse, ship and on foot.\nQuiet parts are listed on the Mods page too, with Turn off all DryDock mods and Turn them back on.\nThe Mods page lists the other mods in your mods folder and warns when another one also changes the camera.\nMods change only your game, from its next start; the game shows its mod warning while loading.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.20.1920/HarmoniousSaveEditor.exe",
+  "version": "2026.12.22.1702",
+  "date": "2026-12-22",
+  "size": 15953408,
+  "sha256": "98565a3c595c460b9dc36ed6b1549fa2bce18b4eea32632ee0b2b7e3c69c613b",
+  "notes": "Shipwright's Build check is shorter: anything to fix shows in full, the rest is one line each (Sounds, Size and handling, Frame cost, Speed modules) that opens on a click.\nSpeed modules: Optimise makes a corvette as fast as it can go without spinning out. From flight tests, it keeps Flight Control modules away from each other and from Launch Thrusters, sets the best class and supercharges up to the boost limit (1.73 with wing modules, 1.84 without).\nFlight Control modules placed where they made corvettes lose control now wear red lightning on the technology grid.\nSize and handling shows the parts that stretch a corvette; Frame cost shows which parts are heaviest to draw.\nDock Yard: delete ships from a card's trash button, the Cover Flow bar, or several at once with the box in each card's corner. The page stays where you were.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.22.1702/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

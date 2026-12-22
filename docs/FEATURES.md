@@ -27,6 +27,7 @@ Corvette build tools.
 - **Parts that make sounds**, under the health check, read from your own game files: parts that hum or loop all the time and parts that sound when they move or open, loudest first. **Loud** parts (the space station's Condensed Stellar Ice, cube and gyroscope) carry 10,000 m, all over the ship. **Show them** lists just those parts.
 - **Size and handling**: the build's size, the parts that stick out on their own and stretch it (corvettes turn slower the bigger they are; parts have no weight), and stat parts past the first three of each kind that only add size. An estimate from the game's numbers.
 - **Frame cost**: which kinds of part are heaviest to draw (triangles, from your game files), for frame rate and loading.
+- **Speed modules** and **Optimise** (from flight tests on three corvettes): one click moves anything touching a Flight Control module that shouldn't (another Flight Control module or a Launch Thruster, which made corvettes lose control on long turns), sets every speed module to its best class and supercharges them up to the boost limit (1.73 with wing modules, 1.84 without; past it, corvettes flipped under boost). Offending modules wear red lightning on the technology grid. **Put it back** restores the grid; **Make test copies…** and a flight log for your own tests.
 - Build check is short: problems in full, everything else one line each, details on a click.
 - **Quiet parts mod**: **Quiet them in the game…** turns a part's sound off or keeps it to close range (15 m), as a small mod DryDock makes from your own game files in the game's `MODS` folder. It changes that object everywhere in your game (the real space crystals too), only for you, from the next start; the game shows its mod warning while loading. **Remove the mod** undoes it, and after a game update DryDock offers to make it again. Share your settings with your crew as a code; they paste it in and their DryDock makes the same mod.
 - **Copy and paste builds**: copy all parts or just the build, and paste a build from TAZ's tools, another corvette or a file. Pasting replaces only the parts; the corvette keeps its name, class and owner.
@@ -85,7 +86,7 @@ Every ship you own, build or download, in one place, kept in `Documents\Harmonio
 - **Send to Blender** on a starship's card brings that version into Blender as a backdrop behind your traveller. Blender's Backdrop box also lists the newest version of each Dock Yard starship that isn't in your save.
 - **Export** as `.nmsship` (the whole corvette) or `.so` (the ship entry, as TAZ's tools write it).
 - **Search** names, tags and notes; filter by type and tag.
-- **Delete** moves files to a Deleted folder, so they can always be brought back.
+- **Delete** a ship from its card's trash button, the Cover Flow bar, or several at once with the box in each card's corner (or **Select to delete**). Files move to a Deleted folder, so they can always be brought back, and the page stays where you were.
 
 ### Traveller
 

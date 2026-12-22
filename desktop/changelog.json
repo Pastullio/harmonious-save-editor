@@ -1,5 +1,16 @@
 [
  {
+  "version": "2026.12.22.1702",
+  "date": "2026-12-22",
+  "notes": [
+   "Shipwright's Build check is shorter: anything to fix shows in full, the rest is one line each (Sounds, Size and handling, Frame cost, Speed modules) that opens on a click.",
+   "Speed modules: Optimise makes a corvette as fast as it can go without spinning out. From flight tests, it keeps Flight Control modules away from each other and from Launch Thrusters, sets the best class and supercharges up to the boost limit (1.73 with wing modules, 1.84 without).",
+   "Flight Control modules placed where they made corvettes lose control now wear red lightning on the technology grid.",
+   "Size and handling shows the parts that stretch a corvette; Frame cost shows which parts are heaviest to draw.",
+   "Dock Yard: delete ships from a card's trash button, the Cover Flow bar, or several at once with the box in each card's corner. The page stays where you were."
+  ]
+ },
+ {
   "version": "2026.12.20.1920",
   "date": "2026-12-20",
   "notes": [
