@@ -643,7 +643,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .bc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .bc-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--bg); }
 .bc-list li > span:first-child { flex: 1; min-width: 0; }
-.fl-levels{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.fl-levels .btn[aria-pressed=true]{background:var(--sec,var(--accent));color:#fff;border-color:transparent}.fl-levels .btn[aria-pressed=true] .dim{color:inherit;opacity:.8}.fl-opt{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sec,var(--accent)) 8%,transparent)}.fl-opt>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fl-opt .bc-bar{width:140px}.bc-bar.over i{background:var(--bad,#e5484d)}.fl-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.fl-pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.ok-text{color:var(--ok,#2bb673)}.bad-text{color:var(--bad,#e5484d)}
+.fl-levels{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.fl-levels .btn[aria-pressed=true]{background:var(--sec,var(--accent));color:#fff;border-color:transparent}.fl-levels .btn[aria-pressed=true] .dim{color:inherit;opacity:.8}.fl-opt{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sec,var(--accent)) 8%,transparent)}.fl-opt>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fl-opt .bc-bar{width:140px}.bc-bar.over i{background:var(--bad,#e5484d)}.fl-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.fl-raise{margin-left:10px}.fl-pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.ok-text{color:var(--ok,#2bb673)}.bad-text{color:var(--bad,#e5484d)}
 .bc-bar { flex: none; width: 90px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .bc-bar i { display: block; height: 100%; background: var(--sec, var(--accent)); }
 .bc-body > p { margin: 0; }
@@ -9913,9 +9913,11 @@ function spreadFlightCtl(inv) {
 }
 // Optimise: Flight control modules apart, best class everywhere, then supercharge speed modules in order (turning first)
 // while the boost stays within the limit
-function optimiseFlight(inv, limit = SAFE_BOOST) {
+// Raise to the best class when optimising (owner 2026-12-22: a choice to keep the modules and their rolls); on unless turned off
+const optRaise = () => { try { return localStorage.getItem('hse-opt-class') !== 'keep'; } catch (_) { return true; } };
+function optimiseFlight(inv, limit = SAFE_BOOST, raise = true) {
   const spread = spreadFlightCtl(inv);
-  const up = bestSpeedModules(inv), sp = speedSlots(inv), on = new Set(); let t = 0;
+  const up = raise ? bestSpeedModules(inv) : 0, sp = speedSlots(inv), on = new Set(); let t = 0;
   for (const x of sp) { const b = boostOf(x); if (t + b <= limit + 1e-6) { on.add(x.k); t += b; } }
   setCharged(inv, on, true); setCharged(inv, new Set(sp.map((x) => x.k).filter((k) => !on.has(k))), false);
   return { up, on: on.size, n: sp.length, boost: t, spread, touching: touchingFlightCtl(inv).length };
@@ -9966,7 +9968,7 @@ function fillFlightCheck(body, i, rerender) {
   }
   body.innerHTML = `<p class="dim small">Only these modules add boost and turning. A module's exact numbers are rolled from its seed when the game shows it, so DryDock can choose the class, not the roll. Supercharged slots raise whatever sits on them.</p>
     <ul class="bc-list">${sp.map((x) => `<li><span>${esc(nm(x))} <span class="dim">${CLASS_OF[x.n]} class${x.charged ? ' · supercharged' : ''}</span></span><span class="dim">${x.n < x.L.best ? `best is ${CLASS_OF[x.L.best]}: ${esc(x.L.top)}` : 'best class'}</span></li>`).join('')}</ul>
-    ${better.length ? `<div class="toolbar"><button class="btn small" type="button" data-fl="best">Use the best class (${better.length})</button>${hint('Swaps each speed module that isn\'t the best class for the best one of the same kind, on the same slot, with a new seed. The game rolls its numbers when it shows it.')}</div>` : ''}
+    ${better.length ? `<div class="toolbar"><button class="btn small" type="button" data-fl="best">Use the best class (${better.length})</button>${hint('Swaps each speed module that isn\'t the best class for the best one of the same kind, on the same slot, with a new seed. The game rolls its numbers when it shows it.')}<label class="check small fl-raise"><input type="checkbox" data-fl="raise"${optRaise() ? ' checked' : ''}> Optimise raises the class too</label>${hint('On: Optimise swaps these for the best class (new seeds, so new rolls). Off: Optimise keeps your modules and their rolls as they are, and only moves Flight control modules apart and sets the supercharges. A lower class adds less boost, so more of them can be supercharged within the limit.')}</div>` : ''}
     ${touch.length ? `<p class="bad-text small fl-touch"><b>A Flight control module touches ${touch.some(([, m]) => sp.some((x) => x.k === m && isLaunch(x))) ? 'a Launch thruster' : 'another Flight control module'}${touch.length > 1 ? ` (${plural(touch.length, 'place')})` : ''}.</b> Side by side they add to each other, and in flight tests corvettes laid out like that lost control a few seconds into a long turn; the same modules moved apart flew fine. Optimise moves them apart.</p>` : sp.some(isFlightCtl) ? '<p class="dim small">Flight control modules are kept away from each other and from Launch thrusters: side by side they made corvettes lose control on long turns. Pulse engines beside them are fine.</p>' : ''}
     ${sp.some((x) => /^CV_PULSE/.test(x.base)) ? '<p class="dim small">The ship pulse engine upgrade, S class, can roll higher than the corvette pulse engine module (boost up to +25% against +20%).</p>' : ''}
     <div class="fl-opt"><div><b>Boost from supercharged speed modules: ${Math.round(load * 100)}% of the safe limit</b><span class="bc-bar${load > 1 ? ' over' : ''}"><i style="width:${Math.min(100, Math.round(load * 100))}%"></i></span></div>
@@ -9981,7 +9983,8 @@ function fillFlightCheck(body, i, rerender) {
   const tech = () => g(g(ps(), 'ShipOwnership')[i], 'Inventory_TechOnly');
   const optBtn = body.closest('details')?.querySelector('[data-fl="opt"]');
   if (optBtn) optBtn.hidden = !sp.length;
-  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech(), limit); toast(`Optimised: ${r.spread ? plural(r.spread, 'module') + ' moved so Flight control stands alone, ' : ''}${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / limit * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
+  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech(), limit, optRaise()); toast(`Optimised: ${r.spread ? plural(r.spread, 'module') + ' moved so Flight control stands alone, ' : ''}${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / limit * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
+  body.querySelector('[data-fl="raise"]')?.addEventListener('change', (e) => { try { localStorage.setItem('hse-opt-class', e.target.checked ? 'raise' : 'keep'); } catch (_) {} });
   body.querySelector('[data-fl="best"]')?.addEventListener('click', () => { flightSnapshot(i); const n = bestSpeedModules(tech()); toast(`${plural(n, 'module')} set to the best class. Press Save to game to keep it.`); rerender(); });
   body.querySelector('[data-fl="back"]')?.addEventListener('click', async () => {
     if (!(await dialog('Put it back?', '<p>The technology grid goes back to how it was before the first flight-test change, from this PC\'s copy. Anything installed in the game since then is replaced too.</p>', [['Cancel', false, 'ghost'], ['Put it back', true, 'primary']]))) return;

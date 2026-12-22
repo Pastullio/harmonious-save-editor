@@ -41,6 +41,20 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
     // Put it back
     await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
     ok('put back restores the grid', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60; }, ids0));
+    // Optimise with "raises the class too" off: classes and seeds stay, supercharges within the limit
+    {
+      const cls0 = await p.evaluate(() => speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')).map((x) => str(idOf(x.s))).join());
+      ok('class choice shown, on by default', await p.evaluate(() => document.querySelector('[data-fl="raise"]')?.checked === true));
+      await p.uncheck('[data-fl="raise"]');
+      ok('choice remembered', await p.evaluate(() => localStorage.getItem('hse-opt-class') === 'keep'));
+      await p.click('[data-fl="opt"]');
+      const k = await p.evaluate(() => { const sp = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')); return { ids: sp.map((x) => str(idOf(x.s))).sort().join(), b: chargedBoost(sp), c: sp.filter((x) => x.charged).length, l: boostLimit(S.wright.slot) }; });
+      console.log('     kept classes: ' + JSON.stringify({ b: k.b, c: k.c, l: k.l }));
+      ok('Optimise keeps every module and its seed', k.ids === cls0.split(',').sort().join());
+      ok('and stays within the limit', k.b <= k.l + 1e-6 && k.c > 0);
+      await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
+      await p.check('[data-fl="raise"]');
+    }
     // Optimise: best class, boost within the limit found in flight tests
     // the button sits on the folded bar: fold it shut first, Optimise must work without opening it
     await p.evaluate(() => { document.querySelector('.sw-flight').open = false; });
