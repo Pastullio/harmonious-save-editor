@@ -41,6 +41,35 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
     // Put it back
     await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
     ok('put back restores the grid', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60; }, ids0));
+    // Optimise with "raises the class too" off: classes and seeds stay, supercharges within the limit
+    {
+      const cls0 = await p.evaluate(() => speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')).map((x) => str(idOf(x.s))).join());
+      ok('class choice shown, on by default', await p.evaluate(() => document.querySelector('[data-fl="raise"]')?.checked === true));
+      await p.uncheck('[data-fl="raise"]');
+      ok('choice remembered', await p.evaluate(() => localStorage.getItem('hse-opt-class') === 'keep'));
+      await p.click('[data-fl="opt"]');
+      const k = await p.evaluate(() => { const sp = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')); return { ids: sp.map((x) => str(idOf(x.s))).sort().join(), b: chargedBoost(sp), c: sp.filter((x) => x.charged).length, l: boostLimit(S.wright.slot) }; });
+      console.log('     kept classes: ' + JSON.stringify({ b: k.b, c: k.c, l: k.l }));
+      ok('Optimise keeps every module and its seed', k.ids === cls0.split(',').sort().join());
+      ok('and stays within the limit', k.b <= k.l + 1e-6 && k.c > 0);
+      // Revert on the bar, beside Optimise, works with the fold shut
+      await p.evaluate(() => { document.querySelector('.sw-flight').open = false; });
+      ok('Revert shows on the bar after Optimise', await p.evaluate(() => { const b = document.querySelector('.sw-flight > summary [data-fl="revert"]'); return b && !b.hidden && b.offsetWidth > 0; }));
+      await p.click('[data-fl="revert"]'); await p.click('#dlgActs .btn.primary');
+      ok('Revert puts the grid back, fold stays shut, button gone', await p.evaluate((ids0) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); const b = document.querySelector('[data-fl="revert"]'); return slotsOf(inv).map((s) => str(idOf(s))).join() === ids0.join() && chargedSet(inv).size === 60 && !document.querySelector('.sw-flight').open && b.hidden; }, ids0));
+      await p.evaluate(() => { document.querySelector('.sw-flight').open = true; });
+      // the corvette for the developer
+      const dev = await p.evaluate(async () => {
+        let got = null; const keep = window.downloadBlob; downloadBlob = (n, b) => { got = { n, b }; };
+        try { await corvetteDevFile(S.wright.slot); } finally { downloadBlob = keep; }
+        const z = await unzip(await got.b.arrayBuffer()); const r = JSON.parse(new TextDecoder().decode(z['flight-check.json']));
+        return { name: got.n, files: Object.keys(z).sort().join(), n: r.speedModules.length, lim: r.boostLimit, stats: Object.keys(r.stats).length, parts: r.parts, so: JSON.parse(new TextDecoder().decode(z['so.json'])).Name };
+      });
+      console.log('     developer file ' + JSON.stringify(dev));
+      ok('developer zip has the corvette and the check', /corvette for the developer\.zip$/.test(dev.name) && dev.files === 'about.txt,ccd.json,flight-check.json,objects.json,so.json' && dev.n > 0 && dev.lim > 1.7 && dev.stats === 3 && dev.parts > 0 && typeof dev.so === 'string');
+      ok('the button is there', await p.evaluate(() => !!document.querySelector('.sw-flight [data-fl="dev"]')));
+      await p.check('[data-fl="raise"]');
+    }
     // Optimise: best class, boost within the limit found in flight tests
     // the button sits on the folded bar: fold it shut first, Optimise must work without opening it
     await p.evaluate(() => { document.querySelector('.sw-flight').open = false; });

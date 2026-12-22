@@ -1,5 +1,14 @@
 [
  {
+  "version": "2026.12.22.1745",
+  "date": "2026-12-22",
+  "notes": [
+   "Speed modules: Revert, right beside Optimise, puts your corvette's technology back as it was before.",
+   "Optimise can keep your modules as they are: untick \"Optimise raises the class too\" and it only moves Flight Control modules apart and sets the supercharges, so your rolls stay.",
+   "Save this corvette for the developer (Speed modules panel) makes a zip of the corvette with its modules, classes, stats and what Build check found, to send in Discord when one flies badly."
+  ]
+ },
+ {
   "version": "2026.12.22.1702",
   "date": "2026-12-22",
   "notes": [
