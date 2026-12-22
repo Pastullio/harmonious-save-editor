@@ -636,7 +636,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .bc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .bc-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--bg); }
 .bc-list li > span:first-child { flex: 1; min-width: 0; }
-.fl-levels{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.fl-levels .btn[aria-pressed=true]{background:var(--sec,var(--accent));color:#fff;border-color:transparent}.fl-levels .btn[aria-pressed=true] .dim{color:inherit;opacity:.8}.agile-warn{display:block;margin-top:4px;color:var(--bad,#e5484d)}.agile-warn[hidden]{display:none}.fl-opt{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sec,var(--accent)) 8%,transparent)}.fl-opt>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fl-opt .bc-bar{width:140px}.bc-bar.over i{background:var(--bad,#e5484d)}.fl-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.fl-pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.ok-text{color:var(--ok,#2bb673)}.bad-text{color:var(--bad,#e5484d)}
+.fl-levels{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.fl-levels .btn[aria-pressed=true]{background:var(--sec,var(--accent));color:#fff;border-color:transparent}.fl-levels .btn[aria-pressed=true] .dim{color:inherit;opacity:.8}.fl-opt{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sec,var(--accent)) 8%,transparent)}.fl-opt>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fl-opt .bc-bar{width:140px}.bc-bar.over i{background:var(--bad,#e5484d)}.fl-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.fl-pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.ok-text{color:var(--ok,#2bb673)}.bad-text{color:var(--bad,#e5484d)}
 .bc-bar { flex: none; width: 90px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .bc-bar i { display: block; height: 100%; background: var(--sec, var(--accent)); }
 .bc-body > p { margin: 0; }
@@ -702,6 +702,23 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 @keyframes zap-once { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes arc-run { to { stroke-dashoffset: -276; } }
 @keyframes arc-flicker { 0%, 100% { opacity: 1; } 35% { opacity: .35; } 60% { opacity: .9; } 80% { opacity: .55; } }
+/* a corvette's Maneuverability over the flight-tested limit: the supercharge lightning in red (owner 2026-12-22) */
+:root { --overload: #e5484d; --overload-2: #ff3d6e; --overload-hot: #ffb4b4; }
+.agile-box { position: relative; display: block; }
+.agile-box .arcs, .agile-box .bolt { display: none; }
+.agile-box.over .input { border-color: transparent; box-shadow: 0 0 12px -3px var(--overload), inset 0 0 14px -8px var(--overload); position: relative; }
+.agile-box.over::before { content: ""; position: absolute; inset: -1px; border-radius: var(--r-sm, 10px); padding: 2px; pointer-events: none; z-index: 2;
+  background: conic-gradient(from var(--spin), var(--overload) 0deg, var(--overload-hot) 40deg, var(--overload-2) 120deg, var(--overload) 200deg, var(--overload-hot) 250deg, var(--overload-2) 320deg, var(--overload) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: charge-spin 3s linear infinite; }
+.agile-box.over .arcs { display: block; position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); pointer-events: none; z-index: 3; overflow: visible; filter: drop-shadow(0 0 2px var(--overload)) drop-shadow(0 0 6px var(--overload)) drop-shadow(0 0 10px var(--overload-2)); }
+.agile-box.over .arcs path { fill: none; stroke: var(--overload-hot); stroke-width: 1.9; vector-effect: non-scaling-stroke; stroke-linejoin: miter; stroke-linecap: round; }
+.agile-box.over .arcs .a1 { stroke-dasharray: 26 95; animation: arc-run 1.9s linear infinite, arc-flicker 1.3s steps(2) infinite; }
+.agile-box.over .arcs .a2 { stroke-dasharray: 14 60 20 70; stroke: var(--overload); animation: arc-run 2.7s linear infinite reverse, arc-flicker 1.7s steps(3) infinite; }
+.agile-box.over .bolt { display: inline-block; position: absolute; top: 50%; right: 9px; translate: 0 -50%; z-index: 4; width: 13px; height: 13px; background: var(--overload); filter: drop-shadow(0 0 3px var(--overload));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 1 4 13.5h6.5L9 23l11-13.5h-6.8z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 1 4 13.5h6.5L9 23l11-13.5h-6.8z'/%3E%3C/svg%3E") center / contain no-repeat; }
+@media (prefers-reduced-motion: reduce) { .agile-box.over::before, .agile-box.over .arcs path { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .cell.charged::before, .cell.charged:hover::before, .cell .arcs path, .cell .bolt, .cell.charged.zap .arcs { animation: none; } }
 /* Dock Yard: big tabs and the "new" spotlight */
 .new-pill { font-size: 9.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--dot, var(--accent)); color: #fff; margin-left: 6px; }
@@ -3729,6 +3746,7 @@ const FREIGHTER_MODELS = [['Capital', F + 'CAPITALFREIGHTER_PROC.SCENE.MBIN'], [
 // Corvette Maneuverability (owner's flight tests 2026-12-22, Pointed Remark/Sharp Retort with wings): 15, 18 and 22 flew
 // fine; 25 went out of control a few seconds into turning, 100 at once, boosting or not. Normal corvettes sit at 12-14.
 const AGILE_SAFE = 22;
+const AGILE_TIP = `Over ${AGILE_SAFE}, corvettes went out of control in flight tests: at 25 a few seconds into a turn, at 100 straight away. ${AGILE_SAFE} was the highest that flew fine.`;
 const STATS = { freighter: [['^FREI_HYPERDRIVE', 'Hyperdrive'], ['^FREI_FLEET', 'Fleet coordination']], ship: [['^SHIP_DAMAGE', 'Damage'], ['^SHIP_SHIELD', 'Shields'], ['^SHIP_HYPERDRIVE', 'Hyperdrive'], ['^SHIP_AGILE', 'Maneuverability']],
   tool: [['^WEAPON_DAMAGE', 'Damage'], ['^WEAPON_MINING', 'Mining'], ['^WEAPON_SCAN', 'Scanning']] };
 const entityInvs = (o, kind) => (kind === 'tool' ? [g(o, 'Store')] : kind === 'freighter' ? [g(o, 'FreighterInventory'), g(o, 'FreighterInventory_TechOnly'), g(o, 'FreighterInventory_Cargo')] : [g(o, 'Inventory'), g(o, 'Inventory_TechOnly'), g(o, 'Inventory_Cargo')]).filter(isInv);
@@ -3761,7 +3779,7 @@ function entityDetails(ed, o, i, kind) {
       ${hasLegacy ? `<label class="check"><input type="checkbox" data-k="legacy"${legacy ? ' checked' : ''}> Use old colours</label>` : ''}
     </div>
     <h3 class="sub-h">Base stats</h3>
-    <div class="details-grid">${STATS[kind].map(([id, label]) => `<label class="field"><span>${label}</span><input class="input mono" inputmode="decimal" data-stat="${id}" value="${fmtStat(statOf(o, kind, id))}">${id === '^SHIP_AGILE' && isShip && isCorvetteEntry(o) ? `<span class="agile-warn small" data-keep${statOf(o, kind, id) > AGILE_SAFE ? '' : ' hidden'}>Above ${AGILE_SAFE} corvettes went out of control in flight tests.</span>` : ''}</label>`).join('')}
+    <div class="details-grid">${STATS[kind].map(([id, label]) => `<label class="field"><span>${label}</span>${id === '^SHIP_AGILE' && isShip && isCorvetteEntry(o) ? `<span class="agile-box${statOf(o, kind, id) > AGILE_SAFE ? ' over' : ''}"${statOf(o, kind, id) > AGILE_SAFE ? ` title="${AGILE_TIP}"` : ''}><input class="input mono" inputmode="decimal" data-stat="${id}" value="${fmtStat(statOf(o, kind, id))}">${boltArcs(7, 3)}</span>` : `<input class="input mono" inputmode="decimal" data-stat="${id}" value="${fmtStat(statOf(o, kind, id))}">`}</label>`).join('')}
       ${isShip ? `<label class="field"><span>Ship health <i class="dim">(all ships)</i></span><input class="input mono" inputmode="numeric" data-k="shealth" value="${num(g(p, 'ShipHealth'))}"></label>
       <label class="field"><span>Ship shield <i class="dim">(all ships)</i></span><input class="input mono" inputmode="numeric" data-k="sshield" value="${num(g(p, 'ShipShield'))}"></label>` : ''}</div>
     <div class="toolbar details-acts">
@@ -3796,7 +3814,7 @@ function entityDetails(ed, o, i, kind) {
     $k('gen').onclick = () => apply(randomSeed());
   }
   const lg = $k('legacy'); if (lg) lg.onchange = () => { if (isShip) legacyArr[i] = lg.checked; else set(o, 'UseLegacyColours', lg.checked); markDirty(); };
-  panel.querySelectorAll('[data-stat]').forEach((inp) => inp.onchange = () => { const v = Number(inp.value); if (!isFinite(v) || v < 0) { toast('Stats are numbers of 0 or more.', true); inp.value = fmtStat(statOf(o, kind, inp.dataset.stat)); return; } setStat(o, kind, inp.dataset.stat, v); const w = inp.parentElement.querySelector('.agile-warn'); if (w) w.hidden = !(v > AGILE_SAFE); });
+  panel.querySelectorAll('[data-stat]').forEach((inp) => inp.onchange = () => { const v = Number(inp.value); if (!isFinite(v) || v < 0) { toast('Stats are numbers of 0 or more.', true); inp.value = fmtStat(statOf(o, kind, inp.dataset.stat)); return; } setStat(o, kind, inp.dataset.stat, v); const w = inp.closest('.agile-box'); if (w) { w.classList.toggle('over', v > AGILE_SAFE); if (v > AGILE_SAFE) w.title = AGILE_TIP; else w.removeAttribute('title'); } });
   for (const [k, key] of [['shealth', 'ShipHealth'], ['sshield', 'ShipShield']]) { const inp = $k(k); if (inp) inp.onchange = () => { const v = clampU32(inp.value); inp.value = v; set(p, key, N(v)); }; }
   $k('saveprof').onclick = () => saveProfileDialog(o, i, kind);
   if ($k('staff')) $k('staff').onclick = () => staffEditDialog(i);
