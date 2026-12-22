@@ -36,7 +36,7 @@ func otherMods(dir string) []otherMod {
 	out := []otherMod{}
 	for _, e := range ents {
 		name := e.Name()
-		if name == cameraModName || name == quietModName || strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".new") || strings.HasSuffix(name, ".old") {
+		if name == cameraModName || name == quietModName || name == emoteModName || strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".new") || strings.HasSuffix(name, ".old") {
 			continue
 		}
 		m := otherMod{Name: name}
