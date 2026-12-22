@@ -53,6 +53,7 @@ DryDock's game mods in one place (desktop app). They're made from your own game 
 
 - **Camera mod**: look all the way up and down on foot, free look all the way round the starship, photo mode without its distance limit, a free camera for filming (the build camera, while the game keeps running), a steady follow camera for recording, and a third-person turn speed slider (30–100 %, or type a number).
 - **Quiet parts**: the parts your quiet parts mod turns off or keeps to close range, with Change… and a link to Shipwright's Build check.
+- **Emotes**: every animation on your traveller's skeleton (537 of them: sitting, lounging, chatting, cheering, flying poses…), searchable and shown playing on your own traveller. Tick the ones you want, name them, order them, set **Keep going** for the ones that should play until you move, and **Make the mod**: they join the Gestures row, each with a picture of your traveller in the pose as its icon. Other players already have every one of these animations, so they should see you play them.
 - **Your mods folder**: the other mods in it (a clash with another camera mod is pointed out), **Turn off all DryDock mods** and **Turn them back on**.
 
 ### Coordinates

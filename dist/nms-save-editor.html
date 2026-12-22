@@ -645,7 +645,20 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .bc-list li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--bg); }
 .bc-list li > span:first-child { flex: 1; min-width: 0; }
 .fl-levels{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.fl-levels .btn[aria-pressed=true]{background:var(--sec,var(--accent));color:#fff;border-color:transparent}.fl-levels .btn[aria-pressed=true] .dim{color:inherit;opacity:.8}.fl-opt{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sec,var(--accent)) 8%,transparent)}.fl-opt>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fl-opt .bc-bar{width:140px}.bc-bar.over i{background:var(--bad,#e5484d)}.fl-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.fl-raise{margin-left:10px}
-.fl-part .fl-from{display:block;margin-top:2px}.fl-pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.ok-text{color:var(--ok,#2bb673)}.bad-text{color:var(--bad,#e5484d)}
+.fl-part .fl-from{display:block;margin-top:2px}
+.emo{display:grid;grid-template-columns:minmax(300px,1fr) minmax(440px,1.25fr);gap:18px;min-height:560px}
+.emo-l{display:flex;flex-direction:column;gap:8px;min-width:0}.emo-find{display:flex;gap:8px}.emo-find input{flex:1;min-width:0}
+.emo-list{list-style:none;margin:0;padding:0;overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
+.emo-list li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer}.emo-list li:hover{background:color-mix(in srgb,var(--sec,var(--accent)) 7%,transparent)}
+.emo-list li.sel{background:color-mix(in srgb,var(--sec,var(--accent)) 15%,transparent)}.emo-n{flex:1;display:flex;flex-direction:column;min-width:0}.emo-n .small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emo-tick{display:flex;padding:4px}.emo-r{display:flex;flex-direction:column;gap:8px;min-width:0}
+.emo-stage{position:relative;border-radius:12px;overflow:hidden;background:var(--stars,none) center/cover,#081018;aspect-ratio:1;max-width:440px;width:100%;align-self:center}
+.emo-stage canvas{width:100%;height:100%;display:block;cursor:grab}.emo-now{position:absolute;left:10px;right:10px;bottom:8px;margin:0;color:#dfe9ee;text-shadow:0 1px 3px #000}
+.emo-ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.emo-ctl input[type=range]{flex:1;min-width:120px}
+.emo-picks{margin:0;padding:0 0 0 22px;max-height:24vh;overflow:auto}.emo-picks li{display:flex;gap:8px;align-items:center;padding:3px 0}.emo-picks input[type=text]{flex:1;min-width:0}
+.emo-pn{min-width:110px;text-align:left}.emo-mv{display:flex;gap:2px}
+@media (max-width:900px){.emo{grid-template-columns:1fr}}
+.fl-pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.ok-text{color:var(--ok,#2bb673)}.bad-text{color:var(--bad,#e5484d)}
 .bc-bar { flex: none; width: 90px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .bc-bar i { display: block; height: 100%; background: var(--sec, var(--accent)); }
 .bc-body > p { margin: 0; }
@@ -3310,7 +3323,7 @@ const GLTEX = (() => {
     const dv = new DataView(buf); if (buf.byteLength < 20 || dv.getUint32(0, true) !== 0x46546C67) throw new Error("That isn't a .glb");
     const jl = dv.getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl)));
     const binOff = 20 + jl + 8, bin = buf.slice(binOff, binOff + dv.getUint32(20 + jl, true));
-    const N = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }, C = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+    const N = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }, C = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
     const acc = (i) => {
       const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], n = C[a.type], sz = N[a.componentType], stride = v.byteStride || n * sz;
       const out = new Float32Array(a.count * n), d = new DataView(bin, (v.byteOffset || 0) + (a.byteOffset || 0));
@@ -3322,6 +3335,10 @@ const GLTEX = (() => {
     const srcOf = (t) => t.source ?? (t.extensions && ((t.extensions.EXT_texture_webp || {}).source ?? (t.extensions.EXT_texture_avif || {}).source));
     const images = await Promise.all((doc.images || []).map(async (im) => { const v = doc.bufferViews[im.bufferView]; if (!v) return null; try { return await createImageBitmap(new Blob([new Uint8Array(bin, v.byteOffset || 0, v.byteLength)], { type: im.mimeType || 'image/png' })); } catch (_) { return null; } }));
     const prims = [], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    // skinned models (the traveller): the node tree and the skins, so GLTEX.pose can play an animation on it
+    const nodes = (doc.nodes || []).map((nd, i) => ({ i, name: nd.name || '', rest: trs(nd), parent: -1, kids: nd.children || [] }));
+    nodes.forEach((n) => n.kids.forEach((k) => { if (nodes[k]) nodes[k].parent = n.i; }));
+    const skins = (doc.skins || []).map((sk) => ({ joints: sk.joints, ibm: sk.inverseBindMatrices != null ? acc(sk.inverseBindMatrices) : null }));
     const walk = (ni, parent) => {
       const nd = doc.nodes[ni], m = mul(parent, trs(nd));
       if (nd.mesh != null) for (const pr of doc.meshes[nd.mesh].primitives) {
@@ -3340,7 +3357,9 @@ const GLTEX = (() => {
         const ek = ((mat.extensions || {}).KHR_materials_emissive_strength || {}).emissiveStrength || 1, ef = (mat.emissiveFactor || [0, 0, 0]).map((v) => Math.min(4, v * ek));
         const et = mat.emissiveTexture && doc.textures && doc.textures[mat.emissiveTexture.index] ? images[srcOf(doc.textures[mat.emissiveTexture.index])] : null;
         const img = (ref) => ref && doc.textures && doc.textures[ref.index] ? images[srcOf(doc.textures[ref.index])] : null;
-        prims.push({ pos, nrm: Nn ? nrm : null, uv: UV, idx, base: pbr.baseColorFactor || [1, 1, 1, 1], tex, nimg: img(mat.normalTexture), mimg: img(pbr.metallicRoughnessTexture), emis: ef, etexImg: ef.some((v) => v > 0) ? et : null, cutoff: mat.alphaMode === 'MASK' ? (mat.alphaCutoff ?? .5) : mat.alphaMode === 'BLEND' ? .35 : 0 });
+        const skin = nd.skin != null && skins[nd.skin] && skins[nd.skin].ibm && pr.attributes.JOINTS_0 != null && pr.attributes.WEIGHTS_0 != null
+          ? { s: nd.skin, P, N: Nn, J: acc(pr.attributes.JOINTS_0), W: acc(pr.attributes.WEIGHTS_0) } : null;
+        prims.push({ skin, pos, nrm: Nn ? nrm : null, uv: UV, idx, base: pbr.baseColorFactor || [1, 1, 1, 1], tex, nimg: img(mat.normalTexture), mimg: img(pbr.metallicRoughnessTexture), emis: ef, etexImg: ef.some((v) => v > 0) ? et : null, cutoff: mat.alphaMode === 'MASK' ? (mat.alphaCutoff ?? .5) : mat.alphaMode === 'BLEND' ? .35 : 0 });
       }
       for (const k of nd.children || []) walk(k, m);
     };
@@ -3349,7 +3368,43 @@ const GLTEX = (() => {
     if (!prims.length) throw new Error('No meshes in that file');
     const c = lo.map((v, k) => (v + hi[k]) / 2); let r = 0;
     for (const p of prims) for (let k = 0; k < p.pos.length; k += 3) r = Math.max(r, Math.hypot(p.pos[k] - c[0], p.pos[k + 1] - c[1], p.pos[k + 2] - c[2]));
-    return { prims, c, r: r || 1, size: hi.map((v, k) => v - lo[k]) };
+    return { prims, c, r: r || 1, size: hi.map((v, k) => v - lo[k]), nodes, skins };
+  }
+  // Play a pose on a skinned model (owner 2026-12-22, emote previews): `locals` maps a joint's name to its local
+  // rotation {r: [x, y, z, w], t: [x, y, z]} (an animation frame); joints not in it keep their rest pose. The skinned
+  // primitives' positions and normals are worked out again on the CPU and sent to the graphics card at the next render.
+  function pose(m, locals) {
+    if (!m || !m.nodes || !m.skins || !m.skins.length) return false;
+    const W = new Array(m.nodes.length), done = new Uint8Array(m.nodes.length);
+    const local = (n) => {
+      const L = locals && locals.get(n.name); if (!L) return n.rest;
+      const [x, y, z, w] = L.r, [tx, ty, tz] = L.t;
+      return [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0, 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0,
+        2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0, tx, ty, tz, 1];
+    };
+    const world = (i) => { if (done[i]) return W[i]; const n = m.nodes[i]; W[i] = n.parent >= 0 ? mul(world(n.parent), local(n)) : local(n); done[i] = 1; return W[i]; };
+    const jm = m.skins.map((sk) => sk.joints.map((j, k) => mul(world(j), Array.from(sk.ibm.subarray(k * 16, k * 16 + 16)))));
+    for (const p of m.prims) {
+      const sk = p.skin; if (!sk) continue;
+      const J = jm[sk.s], n = sk.P.length / 3, M = new Float32Array(12);
+      for (let v = 0; v < n; v++) {
+        M.fill(0);
+        for (let k = 0; k < 4; k++) {
+          const w = sk.W[v * 4 + k]; if (!w) continue; const A = J[sk.J[v * 4 + k]]; if (!A) continue;
+          M[0] += A[0] * w; M[1] += A[1] * w; M[2] += A[2] * w; M[3] += A[4] * w; M[4] += A[5] * w; M[5] += A[6] * w;
+          M[6] += A[8] * w; M[7] += A[9] * w; M[8] += A[10] * w; M[9] += A[12] * w; M[10] += A[13] * w; M[11] += A[14] * w;
+        }
+        const x = sk.P[v * 3], y = sk.P[v * 3 + 1], z = sk.P[v * 3 + 2];
+        p.pos[v * 3] = M[0] * x + M[3] * y + M[6] * z + M[9]; p.pos[v * 3 + 1] = M[1] * x + M[4] * y + M[7] * z + M[10]; p.pos[v * 3 + 2] = M[2] * x + M[5] * y + M[8] * z + M[11];
+        if (sk.N) {
+          const a = sk.N[v * 3], b = sk.N[v * 3 + 1], c = sk.N[v * 3 + 2];
+          const nx = M[0] * a + M[3] * b + M[6] * c, ny = M[1] * a + M[4] * b + M[7] * c, nz = M[2] * a + M[5] * b + M[8] * c, l = Math.hypot(nx, ny, nz) || 1;
+          p.nrm[v * 3] = nx / l; p.nrm[v * 3 + 1] = ny / l; p.nrm[v * 3 + 2] = nz / l;
+        }
+      }
+      p.dirty = true;
+    }
+    return true;
   }
   function upload(m) {
     if (m.up === gen) return; m.up = gen;
@@ -3384,6 +3439,7 @@ const GLTEX = (() => {
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, p.gntex || null);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, et || null);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.gtex || null);
+      if (p.dirty && p.bufs && p.bufs.length > 1) { gl.bindBuffer(gl.ARRAY_BUFFER, p.bufs[0]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, p.pos); gl.bindBuffer(gl.ARRAY_BUFFER, p.bufs[1]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, p.nrm); p.dirty = false; }
       gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.idx.length, gl.UNSIGNED_INT, 0);
     }
     gl.bindVertexArray(null);
@@ -3395,7 +3451,7 @@ const GLTEX = (() => {
     for (const p of m.prims) { for (const t of [p.gtex, p.gntex, p.gmtex, p.getex]) if (t) gl.deleteTexture(t); for (const b of p.bufs || []) gl.deleteBuffer(b); if (p.vao) gl.deleteVertexArray(p.vao); p.gtex = p.gntex = p.gmtex = p.getex = p.vao = null; p.bufs = []; }
     m.up = null;
   }
-  return { parse, render, free, ok: () => init(), LIGHTS };
+  return { parse, render, free, pose, ok: () => init(), LIGHTS };
 })();
 
 // ------------------------------------------------------------------ Traveller page (owner, 2026-11-10)
@@ -9701,8 +9757,191 @@ const lastMod = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'nul
 async function modsLoad() {
   const get = async (u) => { try { return await (await api(u)).json(); } catch (_) { return {}; } };
   [MODS.cam, MODS.all] = await Promise.all([get('/api/cameramod'), get('/api/mods')]);
+  await emotesLoad(true).catch(() => {});
   await loadQuiet(true);
   await loadPartSounds(Object.keys(QUIET.parts)).catch(() => {});
+}
+// ------------------------------------------------------------------ Emotes (owner 2026-12-22: "get access to all of those
+// animations - add them to DryDock - let the user pick and choose which they want to add to the game - create a mod").
+// The player's skeleton carries ~537 animations (desktop/emotes.go reads the list and each animation from this PC's
+// game files); the picker plays them on the save's own traveller (GLTEX.pose), and Make the mod writes the game's emote
+// list with the picks added to the Gestures row (each with its name and a picture of the pose as its icon).
+const EMO = { list: null, stock: [], mod: null, on: false, stale: false, folder: '', fps: 30, err: '', clips: new Map(), model: null, modelKey: '' };
+async function emotesLoad(force) {
+  if (EMO.list && !force) return EMO;
+  try {
+    const d = await (await api('/api/emotes')).json();
+    Object.assign(EMO, { list: d.anims || [], stock: d.stock || [], mod: d.mod || null, on: !!d.on, stale: !!d.stale, folder: d.folder || '', fps: d.fps || 30, err: d.error || (d.found ? '' : 'DryDock couldn\'t find No Man\'s Sky on this PC.') });
+  } catch (e) { EMO.list = []; EMO.err = e.message; }
+  return EMO;
+}
+// "0H_SIT_HAPPY_01" -> "Sit happy 1"
+function emoteLabel(name) {
+  let t = String(name || '').replace(/^(?:[0-2]H_)?(?:EMOTE_)?/i, '').replace(/_0*(\d+)$/, ' $1').replace(/_/g, ' ').toLowerCase().trim();
+  t = t.replace(/\bspc\b/g, 'special').replace(/\bloco\b/g, 'move').replace(/\bjetpk\b/g, 'jetpack');
+  // the game keeps a hands-free version (0H) and ones holding the multi-tool (1H one hand, 2H both)
+  const tool = /^1H_/i.test(name) ? ' (tool in hand)' : /^2H_/i.test(name) ? ' (tool in both hands)' : '';
+  return t ? t[0].toUpperCase() + t.slice(1) + tool : name;
+}
+const emoteSecs = (a) => a.frames ? (a.frames / (EMO.fps || 30)).toFixed(1) + ' s' : '';
+const emoteLoops = (name) => /LOOP|IDLE|SIT|_LP\b|LOUNGE|LIE|SLEEP/i.test(name);
+function emoteDraft(v) {
+  try {
+    if (v === undefined) { const o = JSON.parse(localStorage.getItem('hse-emote-picks') || 'null'); return Array.isArray(o) ? o : null; }
+    localStorage.setItem('hse-emote-picks', JSON.stringify(v));
+  } catch (_) { return null; }
+}
+async function emoteClip(name) {
+  if (EMO.clips.has(name)) return EMO.clips.get(name);
+  const job = (async () => { const r = await api('/api/emotes/clip?name=' + encodeURIComponent(name)); if (!r.ok) throw new Error((await r.text()).trim()); return r.json(); })();
+  EMO.clips.set(name, job); job.catch(() => EMO.clips.delete(name));
+  while (EMO.clips.size > 30) EMO.clips.delete(EMO.clips.keys().next().value);
+  return job;
+}
+// one moment of a clip as joint name -> {r, t}; frames blend smoothly, and the body stays on the spot (the
+// trajectory's sideways travel is taken out, so walks and runs play in place)
+function clipLocals(clip, f) {
+  const n = clip.frames, a = Math.floor(f) % n, b = (a + 1) % n, k = f - Math.floor(f), out = new Map();
+  for (const nd of clip.nodes) {
+    const r4 = (i) => nd.r.length > 4 ? nd.r.slice(i * 4, i * 4 + 4) : nd.r, t3 = (i) => nd.t.length > 3 ? nd.t.slice(i * 3, i * 3 + 3) : nd.t;
+    let q = r4(a); const q2 = r4(b);
+    if (k && q !== q2) { const d = q[0] * q2[0] + q[1] * q2[1] + q[2] * q2[2] + q[3] * q2[3], s = d < 0 ? -1 : 1; q = q.map((v, i) => v * (1 - k) + q2[i] * k * s); const l = Math.hypot(...q) || 1; q = q.map((v) => v / l); }
+    let t = t3(a); const t2 = t3(b); if (k && t !== t2) t = t.map((v, i) => v * (1 - k) + t2[i] * k);
+    if (nd.n === 'Trajectory') t = [0, t[1], 0];
+    out.set(nd.n, { r: q, t });
+  }
+  return out;
+}
+// the save's traveller as its own model (posing it must not change the one the Traveller page shows)
+async function emoteModel() {
+  const groups = travellerGroups(), name = travellerName(), look = travellerLook(), key = groups.join(',') + '|' + JSON.stringify(look || null);
+  if (EMO.model && EMO.modelKey === key) return EMO.model;
+  if (!APP || !groups.length || !GLTEX.ok()) return null;
+  const r = await api(travGlbUrl(groups, name, look)); if (!r.ok) return null;
+  const m = await GLTEX.parse(await r.arrayBuffer());
+  if (!m.skins || !m.skins.length) return null;
+  m.r *= 1.18;   // room for arms and legs that reach out
+  EMO.model = m; EMO.modelKey = key; return m;
+}
+// a picture of the pose for the menu icon: the traveller at one frame, square, transparent, 128 px
+async function emoteIcon(anim, frame) {
+  const m = await emoteModel(); if (!m) return '';
+  const clip = await emoteClip(anim); GLTEX.pose(m, clipLocals(clip, Math.min(clip.frames - 1, frame ?? Math.floor(clip.frames / 2))));
+  const cv = GLTEX.render(m, 256, -18 * Math.PI / 180, 6 * Math.PI / 180, 'studio'); if (!cv) return '';
+  const c = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').drawImage(cv, 0, 0, 128, 128);
+  return c.toDataURL('image/png');
+}
+async function makeEmoteMod(picks, icons = true) {
+  const out = [];
+  for (const p of picks) out.push({ anim: p.anim, title: p.title || emoteLabel(p.anim), loop: !!p.loop, icon: icons ? await emoteIcon(p.anim, p.iconFrame).catch(() => '') : '' });
+  const r = await api('/api/emotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks: out }) });
+  if (!r.ok) throw new Error((await r.text()).trim());
+  const d = await r.json(); if (picks.length) { emoteDraft(picks); try { localStorage.setItem('hse-emote-last', JSON.stringify(picks)); } catch (_) {} }
+  await emotesLoad(true); return d;
+}
+// the picker: every animation on the left, the traveller playing the one picked on the right, your gestures under it
+async function emoteDialog() {
+  await emotesLoad();
+  if (EMO.err && !EMO.list.length) { toast(EMO.err, true); return; }
+  const stockAnims = new Set(EMO.stock.flatMap((s) => [s.anim]));
+  let picks = (emoteDraft() || (EMO.mod && EMO.mod.picks) || []).map((p) => ({ anim: p.anim, title: p.title, loop: !!p.loop, iconFrame: p.iconFrame }));
+  const groups = [...new Set(EMO.list.map((a) => a.group))].sort();
+  const P = { cur: null, clip: null, f: 0, play: true, last: 0, yaw: -18, raf: 0, q: '', grp: '', onlyNew: false };
+  const html = `<div class="emo">
+    <div class="emo-l">
+      <div class="emo-find"><input type="search" id="emoQ" placeholder="Search ${EMO.list.length} animations" aria-label="Search the animations">
+        <select id="emoG" aria-label="Kind"><option value="">Every kind</option>${groups.map((g2) => `<option>${esc(g2)}</option>`).join('')}</select></div>
+      <label class="check small"><input type="checkbox" id="emoNew"> Hide the game's own gestures</label>
+      <ul class="emo-list" id="emoList" role="listbox" aria-label="Animations"></ul>
+    </div>
+    <div class="emo-r">
+      <div class="emo-stage"><canvas id="emoCv" width="440" height="440" aria-label="Your traveller playing the animation"></canvas><p class="emo-now dim" id="emoNow">Pick an animation to see it on your traveller.</p></div>
+      <div class="emo-ctl"><button class="btn small" type="button" id="emoPlay">Pause</button><input type="range" id="emoF" min="0" max="1" value="0" step="1" aria-label="Frame"><span class="dim small" id="emoT"></span>
+        <button class="btn small" type="button" id="emoAdd">Add to my gestures</button><button class="btn small ghost" type="button" id="emoIconHere" hidden>Use this moment as its icon</button></div>
+      <div class="sw-sndhead"><b>Your gestures</b> <span class="dim" id="emoCount"></span>${hint('These go in the game\'s Gestures row, after its own, in this order. Each gets the name you type and a picture of your traveller in the pose as its icon. Every other player already has these animations in their game, so they should see you play them too.')}</div>
+      <ol class="emo-picks" id="emoPicks"></ol>
+      <p class="dim small">Drag the picture to turn your traveller. Made from your own game files; the game reads the mod when it starts.</p>
+    </div></div>`;
+  const res = await customDialog({
+    title: 'Emotes', wide: 'max', html,
+    actions: [['Cancel', null, 'ghost'], ...(EMO.on ? [['Remove the mod', 'remove', 'danger ghost']] : []), [EMO.on ? 'Save changes' : 'Make the mod', 'make', 'primary']],
+    wire: (b) => {
+      const cv = $('#emoCv', b), cx = cv.getContext('2d');
+      const row = (a) => { const on = picks.some((p) => p.anim === a.name), stock = stockAnims.has(a.name);
+        return `<li role="option" data-a="${esc(a.name)}" class="${P.cur === a.name ? 'sel' : ''}" aria-selected="${P.cur === a.name}"><label class="emo-tick" title="${on ? 'In your gestures' : 'Add to your gestures'}"><input type="checkbox" data-pick="${esc(a.name)}"${on ? ' checked' : ''}></label>
+          <span class="emo-n">${esc(emoteLabel(a.name))}<span class="dim small">${esc(a.group)}${a.frames ? ' · ' + emoteSecs(a) : ''}</span></span>${stock ? '<span class="mod-pill">In the game</span>' : ''}</li>`; };
+      const drawList = () => {
+        const q = P.q.toLowerCase(), list = EMO.list.filter((a) => (!P.grp || a.group === P.grp) && (!P.onlyNew || !stockAnims.has(a.name)) && (!q || (a.name + ' ' + emoteLabel(a.name) + ' ' + a.group).toLowerCase().includes(q)));
+        $('#emoList', b).innerHTML = list.length ? list.slice(0, 600).map(row).join('') : '<li class="dim">Nothing matches.</li>';
+      };
+      const drawPicks = () => {
+        $('#emoCount', b).textContent = picks.length ? '(' + picks.length + ')' : '';
+        $('#emoPicks', b).innerHTML = picks.length ? picks.map((p, i) => `<li data-i="${i}"><button class="link emo-pn" type="button" data-show="${esc(p.anim)}" title="Show it">${esc(emoteLabel(p.anim))}</button>
+          <input type="text" maxlength="40" value="${esc(p.title || emoteLabel(p.anim))}" data-title="${i}" aria-label="Name in the game">
+          <label class="check small" title="Keep playing until you move"><input type="checkbox" data-loop="${i}"${p.loop ? ' checked' : ''}> Keep going</label>
+          <span class="emo-mv"><button class="btn small ghost" type="button" data-up="${i}" aria-label="Move up"${i ? '' : ' disabled'}>↑</button><button class="btn small ghost" type="button" data-down="${i}" aria-label="Move down"${i < picks.length - 1 ? '' : ' disabled'}>↓</button><button class="btn small ghost" type="button" data-rm="${i}" aria-label="Remove">×</button></span></li>`).join('')
+          : '<li class="dim">None yet. Tick animations on the left, or press Add to my gestures.</li>';
+        const cur = picks.find((p) => p.anim === P.cur); $('#emoAdd', b).textContent = cur ? 'Remove from my gestures' : 'Add to my gestures'; $('#emoIconHere', b).hidden = !cur;
+      };
+      const toggle = (name, on) => { const i = picks.findIndex((p) => p.anim === name); if (on && i < 0) picks.push({ anim: name, title: emoteLabel(name), loop: emoteLoops(name) }); if (!on && i >= 0) picks.splice(i, 1); emoteDraft(picks); drawPicks(); b.querySelectorAll(`[data-pick="${CSS.escape(name)}"]`).forEach((x) => { x.checked = on; }); };
+      const show = async (name) => {
+        P.cur = name; P.clip = null; P.f = 0; b.querySelectorAll('.emo-list li').forEach((li) => { const on = li.dataset.a === name; li.classList.toggle('sel', on); li.setAttribute('aria-selected', on); });
+        $('#emoNow', b).textContent = emoteLabel(name) + ' · loading…'; drawPicks();
+        try {
+          const [clip, m] = await Promise.all([emoteClip(name), emoteModel()]); if (P.cur !== name) return;
+          P.clip = clip; const f = $('#emoF', b); f.max = clip.frames - 1;
+          const a = EMO.list.find((x) => x.name === name);
+          $('#emoNow', b).textContent = m ? emoteLabel(name) + (a ? ' · ' + a.group : '') : 'Your traveller couldn\'t be built from the game files, so the animation can\'t be shown here.';
+        } catch (e) { if (P.cur === name) $('#emoNow', b).textContent = 'Couldn\'t read that animation: ' + e.message; }
+      };
+      const frame = (now) => {
+        if (!cv.isConnected) return;
+        P.raf = requestAnimationFrame(frame);
+        if (!P.clip || !EMO.model) return;
+        if (P.play) { if (P.last) P.f = (P.f + (now - P.last) / 1000 * (P.clip.fps || 30)) % P.clip.frames; }
+        P.last = now;
+        GLTEX.pose(EMO.model, clipLocals(P.clip, P.f));
+        const im = GLTEX.render(EMO.model, 440, P.yaw * Math.PI / 180, 6 * Math.PI / 180, 'studio');
+        cx.clearRect(0, 0, 440, 440); if (im) cx.drawImage(im, 0, 0, 440, 440);
+        $('#emoF', b).value = Math.floor(P.f); $('#emoT', b).textContent = (P.f / (P.clip.fps || 30)).toFixed(1) + ' / ' + (P.clip.frames / (P.clip.fps || 30)).toFixed(1) + ' s';
+      };
+      P.raf = requestAnimationFrame(frame);
+      let drag = null; cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, yaw: P.yaw }; cv.setPointerCapture(e.pointerId); });
+      cv.addEventListener('pointermove', (e) => { if (drag) P.yaw = drag.yaw + (e.clientX - drag.x) * .6; });
+      cv.addEventListener('pointerup', () => { drag = null; });
+      $('#emoQ', b).oninput = (e) => { P.q = e.target.value; drawList(); };
+      $('#emoG', b).onchange = (e) => { P.grp = e.target.value; drawList(); };
+      $('#emoNew', b).onchange = (e) => { P.onlyNew = e.target.checked; drawList(); };
+      $('#emoPlay', b).onclick = (e) => { P.play = !P.play; e.target.textContent = P.play ? 'Pause' : 'Play'; };
+      $('#emoF', b).oninput = (e) => { P.play = false; $('#emoPlay', b).textContent = 'Play'; P.f = +e.target.value; };
+      $('#emoAdd', b).onclick = () => { if (P.cur) toggle(P.cur, !picks.some((p) => p.anim === P.cur)); };
+      $('#emoIconHere', b).onclick = () => { const p = picks.find((x) => x.anim === P.cur); if (p) { p.iconFrame = Math.floor(P.f); emoteDraft(picks); toast('That moment will be its icon.'); } };
+      $('#emoList', b).addEventListener('click', (e) => { const cb = e.target.closest('[data-pick]'); if (cb) { toggle(cb.dataset.pick, cb.checked); return; } const li = e.target.closest('li[data-a]'); if (li) show(li.dataset.a); });
+      const pl = $('#emoPicks', b);
+      pl.addEventListener('click', (e) => {
+        const t = e.target.closest('button'); if (!t) return;
+        if (t.dataset.show) return show(t.dataset.show);
+        const i = +(t.dataset.up ?? t.dataset.down ?? t.dataset.rm);
+        if (t.dataset.up != null && i > 0) [picks[i - 1], picks[i]] = [picks[i], picks[i - 1]];
+        else if (t.dataset.down != null && i < picks.length - 1) [picks[i + 1], picks[i]] = [picks[i], picks[i + 1]];
+        else if (t.dataset.rm != null) { const a = picks[i].anim; picks.splice(i, 1); b.querySelectorAll(`[data-pick="${CSS.escape(a)}"]`).forEach((x) => { x.checked = false; }); }
+        emoteDraft(picks); drawPicks();
+      });
+      pl.addEventListener('input', (e) => { const i = e.target.dataset.title; if (i != null) { picks[+i].title = e.target.value; emoteDraft(picks); } });
+      pl.addEventListener('change', (e) => { const i = e.target.dataset.loop; if (i != null) { picks[+i].loop = e.target.checked; emoteDraft(picks); } });
+      drawList(); drawPicks();
+      const first = picks[0] ? picks[0].anim : (EMO.list.find((a) => /SIT_HAPPY/.test(a.name)) || EMO.list[0] || {}).name; if (first) show(first);
+    },
+  });
+  if (res === 'remove') {
+    if ((await dialog('Remove the emotes mod?', '<p>Your gestures go back to the game\'s own from the next time it starts. DryDock keeps your list, so you can make it again.</p>', [['Cancel', false, 'ghost'], ['Remove it', true, 'danger']])) !== true) return false;
+    await makeEmoteMod([], false); toast('Emotes mod removed. The game\'s own gestures are back from the next time it starts.'); return true;
+  }
+  if (res !== 'make') return false;
+  if (!picks.length) { if (EMO.on) { await makeEmoteMod([], false); toast('No gestures picked, so the emotes mod was removed.'); return true; } toast('Pick at least one animation first.', true); return false; }
+  toast('Making the emotes mod…');
+  try { const d = await makeEmoteMod(picks); toast(`Emotes mod saved: ${plural(picks.length, 'gesture')} added to the Gestures row. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); return true; }
+  catch (e) { toast('Couldn\'t make the emotes mod: ' + e.message, true); return false; }
 }
 const modPill = (on, stale) => stale ? '<span class="mod-pill warn">Needs remaking</span>' : on ? '<span class="mod-pill on">On</span>' : '<span class="mod-pill">Off</span>';
 PAGES.mods = (el) => {
@@ -9712,7 +9951,7 @@ PAGES.mods = (el) => {
     const w = $('#modsWrap', el); if (!w) return;
     const cam = MODS.cam || {}, all = MODS.all || {}, others = all.others || [], ch = cam.choice || lastMod('hse-camera-last') || {};
     if (!all.found) { w.innerHTML = '<section class="panel"><p>DryDock couldn\'t find No Man\'s Sky on this PC, so it can\'t make mods. It looks in your Steam libraries and the usual GOG folders.</p></section>'; return; }
-    const qn = Object.keys(QUIET.parts).length, anyOn = cam.on || QUIET.on;
+    const qn = Object.keys(QUIET.parts).length, anyOn = cam.on || QUIET.on || EMO.on;
     const lastCam = lastMod('hse-camera-last'), lastQuiet = lastMod('hse-quiet-last');
     const camClash = others.filter((m) => m.camera);
     const nm = (id) => { const i = dbItem(id) || dbItem('^' + soundKey(id)); return i ? i.name : id.replace(/^\^/, ''); };
@@ -9732,13 +9971,15 @@ PAGES.mods = (el) => {
           : '<p class="dim small">No parts quietened yet. Shipwright\'s Build check shows which parts of a corvette make sounds, loudest first.</p>'}
         <div class="mod-acts">${QUIET.on ? '<button class="btn danger ghost" type="button" data-md="quietoff">Remove the mod</button>' : !qn && lastQuiet ? '<button class="btn ghost" type="button" data-md="quietback">Turn back on</button>' : ''}<button class="btn ghost" type="button" data-md="sw">Pick parts in Shipwright</button><button class="btn primary" type="button" data-md="quiet">${qn ? 'Change…' : 'Paste a crewmate\'s code…'}</button></div>
       </section>
-      <section class="panel mod-card" id="modEmotes"><h3>Emotes <span class="pill">Coming</span></h3>
-        <p class="dim">Add any of your traveller's own animations to the Gestures menu: sitting, lounging, flying poses and hundreds more. You'll pick them here, with each one playing on your own traveller.</p>
-        <p class="dim small">First step: DryDock needs the game's animation files to learn how to read them. Save them and send the zip to the developer in Discord.</p>
-        <div class="mod-acts"><button class="btn primary" type="button" data-md="emotesample">Save emote files for the developer</button></div>
+      <section class="panel mod-card" id="modEmotes"><h3>Emotes ${modPill(EMO.on, EMO.stale)}</h3>
+        <p class="dim">Add any of your traveller's own animations to the Gestures menu: sitting, lounging, dances, flying poses and hundreds more, each shown playing on your traveller before you pick it.</p>
+        ${EMO.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. <button class="link" type="button" data-md="emoredo">Make it again</button></p>' : ''}
+        ${EMO.on && EMO.mod ? `<ul class="mod-parts">${(EMO.mod.picks || []).slice(0, 12).map((p) => `<li><span>${esc(p.title || emoteLabel(p.anim))}</span><span class="dim">${esc(emoteLabel(p.anim))}${p.loop ? ' · keeps going' : ''}</span></li>`).join('')}${(EMO.mod.picks || []).length > 12 ? `<li class="dim">and ${(EMO.mod.picks || []).length - 12} more</li>` : ''}</ul>` : EMO.err ? `<p class="dim small">${esc(EMO.err)}</p>` : `<p class="dim small">${EMO.list ? plural(EMO.list.length, 'animation') + ' on your traveller, ' + EMO.stock.length + ' of them in the game\'s menu now.' : ''}</p>`}
+        <div class="mod-acts">${EMO.on ? '<button class="btn danger ghost" type="button" data-md="emooff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="emo"${EMO.list && EMO.list.length ? '' : ' disabled'}>${EMO.on ? 'Change…' : 'Choose emotes…'}</button></div>
+        <p class="dim small">Something wrong with an animation? <button class="link" type="button" data-md="emotesample">Save emote files for the developer</button></p>
       </section>
       <section class="panel mod-card"><h3>Your mods folder</h3>
-        ${anyOn ? '<p>DryDock\'s mods are on. <button class="btn small danger ghost" type="button" data-md="alloff">Turn off all DryDock mods</button></p>' : (lastCam && camAny(lastCam)) || lastQuiet ? '<p>DryDock\'s mods are off. <button class="btn small" type="button" data-md="allback">Turn them back on</button></p>' : ''}
+        ${anyOn ? '<p>DryDock\'s mods are on. <button class="btn small danger ghost" type="button" data-md="alloff">Turn off all DryDock mods</button></p>' : (lastCam && camAny(lastCam)) || lastQuiet || (lastMod('hse-emote-last') || []).length ? '<p>DryDock\'s mods are off. <button class="btn small" type="button" data-md="allback">Turn them back on</button></p>' : ''}
         ${others.length ? `<h4>Other mods</h4><ul class="mod-parts">${others.map((m) => `<li><span>${esc(m.name)}</span><span class="dim">${plural(m.files, 'file')}${m.camera ? ' · camera settings' : ''}</span></li>`).join('')}</ul>` : '<p class="dim small">No other mods are in it.</p>'}
         <ul class="qm-notes dim">
           <li>While any mod is in this folder, the game shows its mod warning screen as it loads.</li>
@@ -9752,6 +9993,9 @@ PAGES.mods = (el) => {
       const k = b.dataset.md, busy = async (fn) => { b.disabled = true; try { await fn(); } catch (e) { toast('Couldn\'t change the mod: ' + e.message, true); } await modsLoad(); draw(); };
       if (k === 'folder') return api('/api/mods?reveal=1', { method: 'POST' }).catch((e) => toast(e.message, true));
       if (k === 'sw') return go('shipwright');
+      if (k === 'emo') { if (await emoteDialog()) { await modsLoad(); draw(); } return; }
+      if (k === 'emoredo') return busy(async () => { await makeEmoteMod((EMO.mod && EMO.mod.picks) || emoteDraft() || []); toast('Emotes mod made again from this version of the game.'); });
+      if (k === 'emooff') { if ((await dialog('Remove the emotes mod?', '<p>Your gestures go back to the game\'s own from the next time it starts. DryDock keeps your list, so you can make it again.</p>', [['Cancel', false, 'ghost'], ['Remove it', true, 'danger']])) !== true) return; return busy(async () => { await makeEmoteMod([], false); toast('Emotes mod removed.'); }); }
       if (k === 'emotesample') { b.disabled = true; toast('Collecting the animation files…'); try { const r = await api('/api/model/emote/sample', { method: 'POST' }); if (!r.ok) throw new Error((await r.text()).trim()); const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB, ' + plural(d.files, 'file') + ') in your Exports folder. Send that zip to the developer.'); } catch (e) { toast('Couldn\'t collect the files: ' + e.message, true); } b.disabled = false; return; }
       if (k === 'camsave') return busy(async () => { const c = camFormRead($('#modCam', w)); if (!camAny(c)) { if (!cam.on) { toast('Tick at least one choice, or move the turn speed, first.', true); return; } } const d = await saveCameraMod(c); toast(!d.on ? 'Camera mod removed.' : `Camera mod saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
       if (k === 'camoff') return busy(async () => { await saveCameraMod({}); toast('Camera mod removed. The camera is back to normal from the next time the game starts.'); });
@@ -9760,10 +10004,10 @@ PAGES.mods = (el) => {
       if (k === 'quietoff') return busy(async () => { await saveQuiet({}); toast('Quiet parts mod removed. The parts sound as usual from the next time the game starts.'); });
       if (k === 'quietback') return busy(async () => { await saveQuiet(lastQuiet); toast('Quiet parts mod is back on.'); });
       if (k === 'alloff') {
-        if ((await dialog('Turn off all DryDock mods?', '<p>The camera mod and the quiet parts mod are taken out of the game\'s mods folder. DryDock remembers your settings, so Turn them back on puts them back.</p>', [['Cancel', false, 'ghost'], ['Turn them off', true, 'danger']])) !== true) return;
-        return busy(async () => { if (cam.on) await saveCameraMod({}); if (QUIET.on) await saveQuiet({}); toast('DryDock\'s mods are off from the next time the game starts.'); });
+        if ((await dialog('Turn off all DryDock mods?', '<p>The camera, quiet parts and emotes mods are taken out of the game\'s mods folder. DryDock remembers your settings, so Turn them back on puts them back.</p>', [['Cancel', false, 'ghost'], ['Turn them off', true, 'danger']])) !== true) return;
+        return busy(async () => { if (cam.on) await saveCameraMod({}); if (QUIET.on) await saveQuiet({}); if (EMO.on) await makeEmoteMod([], false); toast('DryDock\'s mods are off from the next time the game starts.'); });
       }
-      if (k === 'allback') return busy(async () => { if (lastCam && camAny(lastCam)) await saveCameraMod(lastCam); if (lastQuiet && Object.keys(lastQuiet).length) await saveQuiet(lastQuiet); toast('DryDock\'s mods are back on from the next time the game starts.'); });
+      if (k === 'allback') return busy(async () => { if (lastCam && camAny(lastCam)) await saveCameraMod(lastCam); if (lastQuiet && Object.keys(lastQuiet).length) await saveQuiet(lastQuiet); { const le = lastMod('hse-emote-last'); if (Array.isArray(le) && le.length) await makeEmoteMod(le); } toast('DryDock\'s mods are back on from the next time the game starts.'); });
     });
   };
   modsLoad().then(draw);
