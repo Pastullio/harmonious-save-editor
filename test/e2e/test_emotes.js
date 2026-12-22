@@ -11,7 +11,7 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
   for (const f of fs.readdirSync(FX).filter((x) => x.endsWith('.hg'))) fs.copyFileSync(path.join(FX, f), path.join(root, 'st_1', f));
   const proc = spawn(path.join(__dirname, '../../dist/hse-linux'), ['-no-window', '-root', root, '-port', '48093'], { env: { ...process.env, HOME: home, XDG_CONFIG_HOME: cfg, HSE_BLENDER: '/nonexistent', HSE_GAME: path.resolve(BANKS) } });
   const url = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: 1500, height: 1000 } });
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: +(process.env.VW || 1500), height: 1000 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   try {
     await p.addInitScript(() => { localStorage.setItem('hse-find-asked', '1'); });
@@ -36,7 +36,7 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
     ok('skinning at rest matches the model', rest && rest.d < 0.002);
     ok('the idle stands the traveller up at its height', rest && rest.height > 1.5 && rest.height < 2.4);
     ok('the ones under a second are hidden', (await p.$$('#emoList li[data-a]')).length === 468);
-    await p.check('#emoShort'); await p.waitForTimeout(100);
+    await p.click('.emo-filt > summary'); await p.check('#emoShort'); ok('the filters box says how many are on', /1 on/.test(await p.textContent('#emoFiltOn'))); await p.waitForTimeout(100);
     ok('and come back when asked', (await p.$$('#emoList li[data-a]')).length === 537);
     await p.uncheck('#emoShort');
     await p.fill('#emoQ', 'sit happy'); await p.waitForTimeout(200);

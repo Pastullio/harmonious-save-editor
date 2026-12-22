@@ -621,7 +621,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .emo-gest label{font-size:11px}.emo-x{position:absolute;top:2px;right:6px;border:0;background:none;color:var(--faint);cursor:pointer;font-size:15px}.emo-x:hover{color:var(--danger)}
 .emo-gest .emo-mv{display:flex;gap:14px}.emo-gest .emo-mv .link{text-decoration:none;font-size:15px}.emo-gest .emo-mv .link:disabled{opacity:.3}
 .emo-gest .emo-hint{align-self:center;max-width:160px}
-#modEmotes>p.dim{max-width:none;margin-bottom:0}#modEmotes>p.emo-count{margin-top:2px}#modEmotes .emo{margin-top:12px;min-height:0}#modEmotes .emo-r .sw-sndhead{margin-top:6px}#modEmotes .emo-gest{margin:2px 0 0;gap:8px}#modEmotes .emo-gest li[data-i]{width:104px}#modEmotes .emo-gest .emo-ic{width:56px;height:56px}#modEmotes .emo-gest .emo-hint{flex-basis:100%;max-width:none}#modEmotes .emo-find input{min-width:140px}#modEmotes .emo-opts{gap:2px 16px}#modEmotes .emo-opts .check{margin:0}.emo-lbox{position:relative;flex:1;min-height:420px}.emo-lbox .emo-list{position:absolute;inset:0;max-height:none}#modEmotes .emo-list{max-height:520px}#modEmotes .emo-stage{max-width:400px}
+#modEmotes>p.dim{max-width:none;margin-bottom:0}#modEmotes>p.emo-count{margin-top:2px}#modEmotes .emo{margin-top:12px;min-height:0}#modEmotes .emo-r .sw-sndhead{margin-top:6px}#modEmotes .emo-gest{margin:2px 0 0;gap:8px}#modEmotes .emo-gest li[data-i]{width:104px}#modEmotes .emo-gest .emo-ic{width:56px;height:56px}#modEmotes .emo-gest .emo-hint{flex-basis:100%;max-width:none}#modEmotes .emo{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}#modEmotes .emo-find select{flex:0 1 150px;min-width:0}#modEmotes .emo-find input{flex:1 1 120px}.emo-filt{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--field)}.emo-filt>summary{cursor:pointer;font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.emo-filt[open]>summary{margin-bottom:6px}#modEmotes .emo-opts{flex-direction:column;gap:4px}#modEmotes .emo-opts .check{margin:0}.emo-lbox{position:relative;flex:1;min-height:420px}.emo-lbox .emo-list{position:absolute;inset:0;max-height:none}#modEmotes .emo-list{max-height:520px}#modEmotes .emo-stage{max-width:400px}
 @media (max-width:1000px){.mods-ld{grid-template-columns:1fr}.mods-nav{position:static}}
 .mod-card h3 { display: flex; align-items: center; gap: 10px; }
 .mod-pill { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; color: var(--dim); background: var(--bg-2); border: 1px solid var(--line); font-weight: 600; }
@@ -9871,9 +9871,9 @@ function emotePicker(b, onDirty) {
   const isShort = (a) => a.frames && a.frames < (EMO.fps || 30), shorts = EMO.list.filter(isShort).length;
   b.innerHTML = `<div class="emo">
     <div class="emo-l">
-      <div class="emo-find"><input type="search" id="emoQ" placeholder="Search ${EMO.list.length - shorts} animations" aria-label="Search the animations">
+      <div class="emo-find"><input type="search" id="emoQ" placeholder="Search" aria-label="Search the animations">
         <select id="emoG" aria-label="Kind"><option value="">Every kind</option>${groups.map((g2) => `<option>${esc(g2)}</option>`).join('')}</select></div>
-      <div class="emo-opts"><label class="check small"><input type="checkbox" id="emoNew"> Hide the game's own gestures</label>${shorts ? `<label class="check small"><input type="checkbox" id="emoShort"> Show the ${shorts} under a second</label>` : ''}</div>
+      <details class="emo-filt" ${foldAttr('emo-filters')}><summary>Filters <span class="dim small" id="emoFiltOn"></span></summary><div class="emo-opts"><label class="check small"><input type="checkbox" id="emoNew"> Hide the game's own gestures</label>${shorts ? `<label class="check small"><input type="checkbox" id="emoShort"> Show the ${shorts} under a second</label>` : ''}</div></details>
       <div class="emo-lbox"><ul class="emo-list" id="emoList" role="listbox" aria-label="Animations"></ul></div>
     </div>
     <div class="emo-r">
@@ -9891,6 +9891,7 @@ function emotePicker(b, onDirty) {
     return `<li role="option" data-a="${esc(a.name)}" class="${P.cur === a.name ? 'sel' : ''}" aria-selected="${P.cur === a.name}"><label class="emo-tick" title="${on ? 'In your gestures' : 'Add to your gestures'}"><input type="checkbox" data-pick="${esc(a.name)}"${on ? ' checked' : ''}></label>
       <span class="emo-n">${esc(emoteLabel(a.name))}<span class="dim small">${esc(a.group)}${a.frames ? ' · ' + emoteSecs(a) : ''}</span></span>${stock ? '<span class="mod-pill">In the game</span>' : ''}</li>`; };
   const drawList = () => {
+    { const n = (P.onlyNew ? 1 : 0) + (P.short ? 1 : 0), f = $('#emoFiltOn', b); if (f) f.textContent = n ? '(' + n + ' on)' : ''; }
     const q = P.q.toLowerCase(), list = EMO.list.filter((a) => (!P.grp || a.group === P.grp) && (!P.onlyNew || !stockAnims.has(a.name)) && (P.short || !isShort(a) || picks.some((p) => p.anim === a.name)) && (!q || (a.name + ' ' + emoteLabel(a.name) + ' ' + a.group).toLowerCase().includes(q)));
     $('#emoList', b).innerHTML = list.length ? list.slice(0, 600).map(row).join('') : '<li class="dim">Nothing matches.</li>';
   };
