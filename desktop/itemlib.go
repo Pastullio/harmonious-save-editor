@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-const itemlibVersion = 6 // 2: words, frigate traits and settlement perks; 3: expedition, Twitch and platform rewards; 4: biome odds; 5: Dead-to-Exotic share; 6: technology categories
+const itemlibVersion = 7 // 2: words, frigate traits and settlement perks; 3: expedition, Twitch and platform rewards; 4: biome odds; 5: Dead-to-Exotic share; 6: technology categories; 7: the module a corvette part adds
 
 type libItem struct {
 	ID     string `json:"id"`
@@ -40,6 +40,10 @@ type libItem struct {
 	// 8 maintenance, 9 exocraft, 10 Colossus, 11 Nautilon, 12 Minotaur, 13 all vehicles, 14 living ship,
 	// 15 all ships, 16 sentinel ship, 17 all ships but living ones, 18 corvette crew (checked 2026-11-03)
 	TCat int `json:"tcat,omitempty"`
+	// a corvette part's BuildableShipTechID (GcProductData 0x100): the procedural module template the game adds to the
+	// corvette for it, e.g. B_COK_D -> CV_FIT1, B_GEN_1 -> CV_FIT3, B_LND_B -> CV_LAUN2 (checked 2026-12-22 on the
+	// owner's ships: their automatically added modules are exactly these, three of each kind at most)
+	STech string `json:"stech,omitempty"`
 }
 
 type libFile struct {
@@ -473,7 +477,7 @@ func buildItemLibrary() (err error) {
 			}
 			seen[id] = true
 			it := libItem{ID: "^" + id, Type: "Product", Name: b.name(m.fstr(e+0x270, 0x80), m.fstr(e+0x1F0, 0x80), id),
-				Icon: icon(m.vstr(e + 0xC8)), Sub: b.text(m.vstr(e + 0x170)), Stack: int(m.i32(e + 0x1E0))}
+				Icon: icon(m.vstr(e + 0xC8)), Sub: b.text(m.vstr(e + 0x170)), Stack: int(m.i32(e + 0x1E0)), STech: m.fstr(e+0x100, 0x10)}
 			if c := int(m.i32(e + 0x1E8)); c >= 0 && c < len(prodCat) {
 				it.Cat = prodCat[c]
 			}
