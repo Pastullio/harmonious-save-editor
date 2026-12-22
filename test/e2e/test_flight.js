@@ -50,9 +50,18 @@ const [FX, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => {
     await p.evaluate(() => { document.querySelector('.sw-flight').open = true; });
     const o = await p.evaluate(() => { const sp = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')); return { b: chargedBoost(sp), c: sp.filter((x) => x.charged).length, best: sp.every((x) => x.n === x.L.best), first: sp.filter((x) => x.L.kind === 'Flight control').every((x) => x.charged), sum: document.querySelector('.sw-flight .bc-sum').textContent }; });
     console.log('     ' + JSON.stringify(o));
-    ok('Optimise keeps boost within the limit, flight control supercharged', o.best && o.first && o.b <= 1.7301 && o.b > 1.5 && /% of the safe limit/.test(o.sum));
+    const lim = await p.evaluate(() => ({ l: boostLimit(S.wright.slot), w: wingParts(corvetteHealth(S.wright.slot).objs) }));
+    console.log('     wings ' + lim.w + ', limit ' + lim.l);
+    ok('Optimise keeps boost within the limit, flight control supercharged', o.best && o.first && o.b <= lim.l + 1e-4 && o.b > 1.5 && /% of the safe limit/.test(o.sum));
+    ok('limit follows the wings', lim.l === (lim.w ? 1.73 : 1.84));
+    // a build without wing modules: every speed module goes on
+    const nw = await p.evaluate(() => { const objs = corvetteHealth(S.wright.slot).objs; const keep = objs.filter((o) => !/B_WNG_/.test(str(g(o, 'ObjectID')))); objs.length = 0; keep.forEach((o) => objs.push(o)); render(); return boostLimit(S.wright.slot); });
+    await p.click('[data-fl="opt"]');
+    const nwc = await p.evaluate(() => { const sp = speedSlots(g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly')); return { c: sp.filter((x) => x.charged).length, n: sp.length, b: chargedBoost(sp), note: document.querySelector('.fl-opt').innerText }; });
+    console.log('     no wings: ' + JSON.stringify(nwc));
+    ok('without wings Optimise uses the higher limit', nw === 1.84 && nwc.b <= 1.8401 && /no wing modules/.test(nwc.note) && nwc.c < nwc.n);
     // the owner's tested ships: test 8 within, test 9 over
-    ok('limit matches the flight tests', await p.evaluate(() => { const L = (id, n) => SPEED_LINES.find((x) => x.re.test(id)).boost[n]; const f8 = 3 * L('CV_FIT4', 4) + 2 * L('UP_PULSE4', 4) + 2 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3), s8 = 3 * L('CV_FIT4', 4) + L('UP_PULSE4', 4) + 3 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3); return f8 <= SAFE_BOOST + 1e-6 && s8 <= SAFE_BOOST && f8 + L('CV_LAUN3', 3) > SAFE_BOOST && s8 + L('CV_LAUN3', 3) > SAFE_BOOST; }));
+    ok('limit matches the flight tests', await p.evaluate(() => { const SAFE_BOOST = 1.73; const L = (id, n) => SPEED_LINES.find((x) => x.re.test(id)).boost[n]; const f8 = 3 * L('CV_FIT4', 4) + 2 * L('UP_PULSE4', 4) + 2 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3), s8 = 3 * L('CV_FIT4', 4) + L('UP_PULSE4', 4) + 3 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3); return f8 <= SAFE_BOOST + 1e-6 && s8 <= SAFE_BOOST && f8 + L('CV_LAUN3', 3) > SAFE_BOOST && s8 + L('CV_LAUN3', 3) > SAFE_BOOST; }));
     await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
     // test copies of the smallest corvette
     const small = await p.evaluate(() => { let best = null; for (const { s, i } of ships()) { if (!isCorvetteEntry(s)) continue; const n = corvetteHealth(i).objs.length; if (!best || n < best.n) best = { i, n }; } S.wright.slot = best.i; render(); return best; });

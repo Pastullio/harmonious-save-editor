@@ -8002,13 +8002,20 @@ function speedSlots(inv) {
 // flew fine with the supercharged speed modules' top boost adding up to 1.68-1.73 and both flipped end over end under
 // boost at 1.76-1.81, the same line whatever the size. Each module counts its class's best boost roll (the game's
 // table), as its real roll isn't known. Turning isn't the trigger: one more launch thruster (boost only) tipped both.
-const SAFE_BOOST = 1.73;
+// Wing modules (owner's tests 2026-12-22): Cavill (1,909 parts, no B_WNG parts) flew fine at 1.76 and with every speed
+// module supercharged (1.84), and Sharp Retort's flipping test 9 flew fine with its 10 wing modules taken off, so the
+// build's wing / stabiliser modules add boost of their own. Raising Maneuverability (SHIP_AGILE) to 22 changed nothing.
+// A build with any wing module keeps the winged limit (1, 2 or 3 wings weren't tested); without wings the limit is the
+// most that was flown (1.84), not a known edge.
+const SAFE_BOOST = 1.73, SAFE_BOOST_NO_WINGS = 1.84;
+const wingParts = (objs) => (objs || []).filter((o) => /^\^?B_WNG_/.test(str(g(o, 'ObjectID')))).length;
+const boostLimit = (i) => wingParts(corvetteHealth(i).objs) ? SAFE_BOOST : SAFE_BOOST_NO_WINGS;
 const boostOf = (x) => x.L.boost[x.n] || 0;
 const chargedBoost = (sp) => sp.filter((x) => x.charged).reduce((t, x) => t + boostOf(x), 0);
 // Optimise: best class everywhere, then supercharge speed modules in order (turning first) while the boost stays within the limit
-function optimiseFlight(inv) {
+function optimiseFlight(inv, limit = SAFE_BOOST) {
   const up = bestSpeedModules(inv), sp = speedSlots(inv), on = new Set(); let t = 0;
-  for (const x of sp) { const b = boostOf(x); if (t + b <= SAFE_BOOST + 1e-6) { on.add(x.k); t += b; } }
+  for (const x of sp) { const b = boostOf(x); if (t + b <= limit + 1e-6) { on.add(x.k); t += b; } }
   setCharged(inv, on, true); setCharged(inv, new Set(sp.map((x) => x.k).filter((k) => !on.has(k))), false);
   return { up, on: on.size, n: sp.length, boost: t };
 }
@@ -8048,7 +8055,7 @@ function fillFlightCheck(body, i, rerender) {
   const grid = chargedSet(inv).size, slotsN = isInv(inv) ? (g(inv, 'ValidSlotIndices') || []).length : 0;
   const better = sp.filter((x) => x.n < x.L.best), lv = flightLevelOf(sp), c = sp.filter((x) => x.charged).length;
   const snap = (flightStore('hse-flight-orig') || {})[flightKey(i)];
-  const load = chargedBoost(sp) / SAFE_BOOST;
+  const limit = boostLimit(i), wings = wingParts(corvetteHealth(i).objs), load = chargedBoost(sp) / limit;
   const log = flightStore('hse-flight-log') || [];
   const nm = (x) => { const d = dbItem('^' + x.base); return d ? d.name : x.L.kind; };
   if (!sp.length) {
@@ -8061,7 +8068,8 @@ function fillFlightCheck(body, i, rerender) {
     ${better.length ? `<div class="toolbar"><button class="btn small" type="button" data-fl="best">Use the best class (${better.length})</button>${hint('Swaps each speed module that isn\'t the best class for the best one of the same kind, on the same slot, with a new seed. The game rolls its numbers when it shows it.')}</div>` : ''}
     ${sp.some((x) => /^CV_PULSE/.test(x.base)) ? '<p class="dim small">The ship pulse engine upgrade, S class, can roll higher than the corvette pulse engine module (boost up to +25% against +20%).</p>' : ''}
     <div class="fl-opt"><div><b>Boost from supercharged speed modules: ${Math.round(load * 100)}% of the safe limit</b><span class="bc-bar${load > 1 ? ' over' : ''}"><i style="width:${Math.min(100, Math.round(load * 100))}%"></i></span></div>
-      <p class="dim small">${load > 1 ? 'Over the limit: past it, corvettes flipped end over end under boost in flight tests.' : 'Within the limit corvettes flew fine in flight tests, large and small alike.'} Turning can go as high as it likes; boost is what breaks the ship.</p></div>
+      <p class="dim small">${load > 1 ? 'Over the limit: past it, corvettes flipped end over end under boost in flight tests.' : 'Within the limit corvettes flew fine in flight tests, large and small alike.'} Turning can go as high as it likes; boost is what breaks the ship.</p>
+      <p class="dim small">${wings ? `This build has ${plural(wings, 'wing module')}. Wing modules add boost of their own, so the limit is lower than for a build without them.` : 'This build has no wing modules, which add boost of their own, so the limit is higher: a corvette without wings flew fine with all ten of its speed modules supercharged.'}</p></div>
     <div class="sw-sndhead"><b>Flight test</b>${hint('Finds how much the speed modules can be pushed before flying goes haywire. Pick a level, Save to game, fly it with boost, then tell DryDock how it flew. Try a small and a large corvette; the safe level is then known for every size.')}</div>
     <p class="dim small">Supercharged: ${c} of ${plural(sp.length, 'speed module')}; ${grid} of ${slotsN} slots on the whole grid${grid > 4 ? ' (the game normally gives 4)' : ''}.</p>
     <div class="fl-levels" role="group" aria-label="Supercharged speed modules">${FLIGHT_LEVELS.map(([k, t]) => `<button class="btn small" type="button" data-lv="${k}" aria-pressed="${lv === k}">${t}${k === 'none' ? '' : ` <span class="dim">${flightLevelCount(k, sp.length)}</span>`}</button>`).join('')}</div>
@@ -8071,7 +8079,7 @@ function fillFlightCheck(body, i, rerender) {
   const tech = () => g(g(ps(), 'ShipOwnership')[i], 'Inventory_TechOnly');
   const optBtn = body.closest('details')?.querySelector('[data-fl="opt"]');
   if (optBtn) optBtn.hidden = !sp.length;
-  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech()); toast(`Optimised: ${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / SAFE_BOOST * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
+  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech(), limit); toast(`Optimised: ${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / limit * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
   body.querySelector('[data-fl="best"]')?.addEventListener('click', () => { flightSnapshot(i); const n = bestSpeedModules(tech()); toast(`${plural(n, 'module')} set to the best class. Press Save to game to keep it.`); rerender(); });
   body.querySelector('[data-fl="back"]')?.addEventListener('click', async () => {
     if (!(await dialog('Put it back?', '<p>The technology grid goes back to how it was before the first flight-test change, from this PC\'s copy. Anything installed in the game since then is replaced too.</p>', [['Cancel', false, 'ghost'], ['Put it back', true, 'primary']]))) return;
