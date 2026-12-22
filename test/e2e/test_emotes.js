@@ -36,7 +36,10 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
     ok('the idle stands the traveller up at its height', rest && rest.height > 1.5 && rest.height < 2.4);
     await p.click('#modEmotes [data-md="emo"]');
     await p.waitForSelector('#emoList li[data-a]');
-    ok('every animation is listed', (await p.$$('#emoList li[data-a]')).length === 537);
+    ok('the ones under a second are hidden', (await p.$$('#emoList li[data-a]')).length === 468);
+    await p.check('#emoShort'); await p.waitForTimeout(100);
+    ok('and come back when asked', (await p.$$('#emoList li[data-a]')).length === 537);
+    await p.uncheck('#emoShort');
     await p.fill('#emoQ', 'sit happy'); await p.waitForTimeout(200);
     const sit = await p.$$eval('#emoList li[data-a]', (l) => l.map((x) => x.dataset.a));
     console.log('     search: ' + sit.join(' '));

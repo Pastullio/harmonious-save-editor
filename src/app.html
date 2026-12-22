@@ -644,7 +644,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .emo-list{list-style:none;margin:0;padding:0;overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
 .emo-list li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer}.emo-list li:hover{background:color-mix(in srgb,var(--sec,var(--accent)) 7%,transparent)}
 .emo-list li.sel{background:color-mix(in srgb,var(--sec,var(--accent)) 15%,transparent)}.emo-n{flex:1;display:flex;flex-direction:column;min-width:0}.emo-n .small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.emo-tick{display:flex;padding:4px}.emo-r{display:flex;flex-direction:column;gap:8px;min-width:0}
+.emo-tick{display:flex;padding:4px}.emo-opts{display:flex;gap:16px;flex-wrap:wrap}.emo-r{display:flex;flex-direction:column;gap:8px;min-width:0}
 .emo-stage{position:relative;border-radius:12px;overflow:hidden;background:var(--stars,none) center/cover,#081018;aspect-ratio:1;max-width:440px;width:100%;align-self:center}
 .emo-stage canvas{width:100%;height:100%;display:block;cursor:grab}.emo-now{position:absolute;left:10px;right:10px;bottom:8px;margin:0;color:#dfe9ee;text-shadow:0 1px 3px #000}
 .emo-ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.emo-ctl input[type=range]{flex:1;min-width:120px}
@@ -8107,13 +8107,15 @@ async function emoteDialog() {
   if (EMO.err && !EMO.list.length) { toast(EMO.err, true); return; }
   const stockAnims = new Set(EMO.stock.flatMap((s) => [s.anim]));
   let picks = (emoteDraft() || (EMO.mod && EMO.mod.picks) || []).map((p) => ({ anim: p.anim, title: p.title, loop: !!p.loop, iconFrame: p.iconFrame }));
-  const groups = [...new Set(EMO.list.map((a) => a.group))].sort();
-  const P = { cur: null, clip: null, f: 0, play: true, last: 0, yaw: -18, raf: 0, q: '', grp: '', onlyNew: false };
+  const groups = [...new Set(EMO.list.filter((a) => !a.frames || a.frames >= (EMO.fps || 30)).map((a) => a.group))].sort();
+  const P = { cur: null, clip: null, f: 0, play: true, last: 0, yaw: -18, raf: 0, q: '', grp: '', onlyNew: false, short: false };
+  // under a second: hit reactions, turns and other quick moves between poses (owner 2026-12-22: not worth a gesture)
+  const isShort = (a) => a.frames && a.frames < (EMO.fps || 30), shorts = EMO.list.filter(isShort).length;
   const html = `<div class="emo">
     <div class="emo-l">
-      <div class="emo-find"><input type="search" id="emoQ" placeholder="Search ${EMO.list.length} animations" aria-label="Search the animations">
+      <div class="emo-find"><input type="search" id="emoQ" placeholder="Search ${EMO.list.length - shorts} animations" aria-label="Search the animations">
         <select id="emoG" aria-label="Kind"><option value="">Every kind</option>${groups.map((g2) => `<option>${esc(g2)}</option>`).join('')}</select></div>
-      <label class="check small"><input type="checkbox" id="emoNew"> Hide the game's own gestures</label>
+      <div class="emo-opts"><label class="check small"><input type="checkbox" id="emoNew"> Hide the game's own gestures</label>${shorts ? `<label class="check small"><input type="checkbox" id="emoShort"> Show the ${shorts} under a second</label>` : ''}</div>
       <ul class="emo-list" id="emoList" role="listbox" aria-label="Animations"></ul>
     </div>
     <div class="emo-r">
@@ -8133,7 +8135,7 @@ async function emoteDialog() {
         return `<li role="option" data-a="${esc(a.name)}" class="${P.cur === a.name ? 'sel' : ''}" aria-selected="${P.cur === a.name}"><label class="emo-tick" title="${on ? 'In your gestures' : 'Add to your gestures'}"><input type="checkbox" data-pick="${esc(a.name)}"${on ? ' checked' : ''}></label>
           <span class="emo-n">${esc(emoteLabel(a.name))}<span class="dim small">${esc(a.group)}${a.frames ? ' · ' + emoteSecs(a) : ''}</span></span>${stock ? '<span class="mod-pill">In the game</span>' : ''}</li>`; };
       const drawList = () => {
-        const q = P.q.toLowerCase(), list = EMO.list.filter((a) => (!P.grp || a.group === P.grp) && (!P.onlyNew || !stockAnims.has(a.name)) && (!q || (a.name + ' ' + emoteLabel(a.name) + ' ' + a.group).toLowerCase().includes(q)));
+        const q = P.q.toLowerCase(), list = EMO.list.filter((a) => (!P.grp || a.group === P.grp) && (!P.onlyNew || !stockAnims.has(a.name)) && (P.short || !isShort(a) || picks.some((p) => p.anim === a.name)) && (!q || (a.name + ' ' + emoteLabel(a.name) + ' ' + a.group).toLowerCase().includes(q)));
         $('#emoList', b).innerHTML = list.length ? list.slice(0, 600).map(row).join('') : '<li class="dim">Nothing matches.</li>';
       };
       const drawPicks = () => {
@@ -8174,6 +8176,7 @@ async function emoteDialog() {
       $('#emoQ', b).oninput = (e) => { P.q = e.target.value; drawList(); };
       $('#emoG', b).onchange = (e) => { P.grp = e.target.value; drawList(); };
       $('#emoNew', b).onchange = (e) => { P.onlyNew = e.target.checked; drawList(); };
+      $('#emoShort', b)?.addEventListener('change', (e) => { P.short = e.target.checked; drawList(); });
       $('#emoPlay', b).onclick = (e) => { P.play = !P.play; e.target.textContent = P.play ? 'Pause' : 'Play'; };
       $('#emoF', b).oninput = (e) => { P.play = false; $('#emoPlay', b).textContent = 'Play'; P.f = +e.target.value; };
       $('#emoAdd', b).onclick = () => { if (P.cur) toggle(P.cur, !picks.some((p) => p.anim === P.cur)); };
