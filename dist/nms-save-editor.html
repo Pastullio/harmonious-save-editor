@@ -709,23 +709,15 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 @keyframes zap-once { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes arc-run { to { stroke-dashoffset: -276; } }
 @keyframes arc-flicker { 0%, 100% { opacity: 1; } 35% { opacity: .35; } 60% { opacity: .9; } 80% { opacity: .55; } }
-/* a corvette's Maneuverability over the flight-tested limit: the supercharge lightning in red (owner 2026-12-22) */
+/* Flight control modules that touch (owner 2026-12-22): the supercharge lightning in red, always on, the warning as the tooltip */
 :root { --overload: #e5484d; --overload-2: #ff3d6e; --overload-hot: #ffb4b4; }
-.agile-box { position: relative; display: block; }
-.agile-box .arcs, .agile-box .bolt { display: none; }
-.agile-box.over .input { border-color: transparent; box-shadow: 0 0 12px -3px var(--overload), inset 0 0 14px -8px var(--overload); position: relative; }
-.agile-box.over::before { content: ""; position: absolute; inset: -1px; border-radius: var(--r-sm, 10px); padding: 2px; pointer-events: none; z-index: 2;
+.cell.overload { --charge: var(--overload); --charge-2: var(--overload-2); --charge-hot: var(--overload-hot); border-color: transparent; box-shadow: 0 0 12px -3px var(--overload), inset 0 0 16px -8px var(--overload); overflow: visible; }
+.cell.overload::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 2px; pointer-events: none; z-index: 2;
   background: conic-gradient(from var(--spin), var(--overload) 0deg, var(--overload-hot) 40deg, var(--overload-2) 120deg, var(--overload) 200deg, var(--overload-hot) 250deg, var(--overload-2) 320deg, var(--overload) 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   animation: charge-spin 3s linear infinite; }
-.agile-box.over .arcs { display: block; position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); pointer-events: none; z-index: 3; overflow: visible; filter: drop-shadow(0 0 2px var(--overload)) drop-shadow(0 0 6px var(--overload)) drop-shadow(0 0 10px var(--overload-2)); }
-.agile-box.over .arcs path { fill: none; stroke: var(--overload-hot); stroke-width: 1.9; vector-effect: non-scaling-stroke; stroke-linejoin: miter; stroke-linecap: round; }
-.agile-box.over .arcs .a1 { stroke-dasharray: 26 95; animation: arc-run 1.9s linear infinite, arc-flicker 1.3s steps(2) infinite; }
-.agile-box.over .arcs .a2 { stroke-dasharray: 14 60 20 70; stroke: var(--overload); animation: arc-run 2.7s linear infinite reverse, arc-flicker 1.7s steps(3) infinite; }
-.agile-box.over .bolt { display: inline-block; position: absolute; top: 50%; right: 9px; translate: 0 -50%; z-index: 4; width: 13px; height: 13px; background: var(--overload); filter: drop-shadow(0 0 3px var(--overload));
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 1 4 13.5h6.5L9 23l11-13.5h-6.8z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 1 4 13.5h6.5L9 23l11-13.5h-6.8z'/%3E%3C/svg%3E") center / contain no-repeat; }
-@media (prefers-reduced-motion: reduce) { .agile-box.over::before, .agile-box.over .arcs path { animation: none; } }
+.cell.overload .arcs { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .cell.overload::before { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .cell.charged::before, .cell.charged:hover::before, .cell .arcs path, .cell .bolt, .cell.charged.zap .arcs { animation: none; } }
 /* Dock Yard: big tabs and the "new" spotlight */
 .new-pill { font-size: 9.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--dot, var(--accent)); color: #fff; margin-left: 6px; }
@@ -4216,8 +4208,6 @@ const F = 'MODELS/COMMON/SPACECRAFT/INDUSTRIAL/';
 const FREIGHTER_MODELS = [['Capital', F + 'CAPITALFREIGHTER_PROC.SCENE.MBIN'], ['Regular', F + 'FREIGHTER_PROC.SCENE.MBIN'], ['Small', F + 'FREIGHTERSMALL_PROC.SCENE.MBIN'], ['Tiny', F + 'FREIGHTERTINY_PROC.SCENE.MBIN'], ['Pirate dreadnought', F + 'PIRATEFREIGHTER.SCENE.MBIN']];
 // Corvette Maneuverability (owner's flight tests 2026-12-22, Pointed Remark/Sharp Retort with wings): 15, 18 and 22 flew
 // fine; 25 went out of control a few seconds into turning, 100 at once, boosting or not. Normal corvettes sit at 12-14.
-const AGILE_SAFE = 22;
-const AGILE_TIP = `Over ${AGILE_SAFE}, corvettes went out of control in flight tests: at 25 a few seconds into a turn, at 100 straight away. ${AGILE_SAFE} was the highest that flew fine.`;
 const STATS = { freighter: [['^FREI_HYPERDRIVE', 'Hyperdrive'], ['^FREI_FLEET', 'Fleet coordination']], ship: [['^SHIP_DAMAGE', 'Damage'], ['^SHIP_SHIELD', 'Shields'], ['^SHIP_HYPERDRIVE', 'Hyperdrive'], ['^SHIP_AGILE', 'Maneuverability']],
   tool: [['^WEAPON_DAMAGE', 'Damage'], ['^WEAPON_MINING', 'Mining'], ['^WEAPON_SCAN', 'Scanning']] };
 const entityInvs = (o, kind) => (kind === 'tool' ? [g(o, 'Store')] : kind === 'freighter' ? [g(o, 'FreighterInventory'), g(o, 'FreighterInventory_TechOnly'), g(o, 'FreighterInventory_Cargo')] : [g(o, 'Inventory'), g(o, 'Inventory_TechOnly'), g(o, 'Inventory_Cargo')]).filter(isInv);
@@ -4250,7 +4240,7 @@ function entityDetails(ed, o, i, kind) {
       ${hasLegacy ? `<label class="check"><input type="checkbox" data-k="legacy"${legacy ? ' checked' : ''}> Use old colours</label>` : ''}
     </div>
     <h3 class="sub-h">Base stats</h3>
-    <div class="details-grid">${STATS[kind].map(([id, label]) => `<label class="field"><span>${label}</span>${id === '^SHIP_AGILE' && isShip && isCorvetteEntry(o) ? `<span class="agile-box${statOf(o, kind, id) > AGILE_SAFE ? ' over' : ''}"${statOf(o, kind, id) > AGILE_SAFE ? ` title="${AGILE_TIP}"` : ''}><input class="input mono" inputmode="decimal" data-stat="${id}" value="${fmtStat(statOf(o, kind, id))}">${boltArcs(7, 3)}</span>` : `<input class="input mono" inputmode="decimal" data-stat="${id}" value="${fmtStat(statOf(o, kind, id))}">`}</label>`).join('')}
+    <div class="details-grid">${STATS[kind].map(([id, label]) => `<label class="field"><span>${label}</span><input class="input mono" inputmode="decimal" data-stat="${id}" value="${fmtStat(statOf(o, kind, id))}"></label>`).join('')}
       ${isShip ? `<label class="field"><span>Ship health <i class="dim">(all ships)</i></span><input class="input mono" inputmode="numeric" data-k="shealth" value="${num(g(p, 'ShipHealth'))}"></label>
       <label class="field"><span>Ship shield <i class="dim">(all ships)</i></span><input class="input mono" inputmode="numeric" data-k="sshield" value="${num(g(p, 'ShipShield'))}"></label>` : ''}</div>
     <div class="toolbar details-acts">
@@ -4285,7 +4275,7 @@ function entityDetails(ed, o, i, kind) {
     $k('gen').onclick = () => apply(randomSeed());
   }
   const lg = $k('legacy'); if (lg) lg.onchange = () => { if (isShip) legacyArr[i] = lg.checked; else set(o, 'UseLegacyColours', lg.checked); markDirty(); };
-  panel.querySelectorAll('[data-stat]').forEach((inp) => inp.onchange = () => { const v = Number(inp.value); if (!isFinite(v) || v < 0) { toast('Stats are numbers of 0 or more.', true); inp.value = fmtStat(statOf(o, kind, inp.dataset.stat)); return; } setStat(o, kind, inp.dataset.stat, v); const w = inp.closest('.agile-box'); if (w) { w.classList.toggle('over', v > AGILE_SAFE); if (v > AGILE_SAFE) w.title = AGILE_TIP; else w.removeAttribute('title'); } });
+  panel.querySelectorAll('[data-stat]').forEach((inp) => inp.onchange = () => { const v = Number(inp.value); if (!isFinite(v) || v < 0) { toast('Stats are numbers of 0 or more.', true); inp.value = fmtStat(statOf(o, kind, inp.dataset.stat)); return; } setStat(o, kind, inp.dataset.stat, v); });
   for (const [k, key] of [['shealth', 'ShipHealth'], ['sshield', 'ShipShield']]) { const inp = $k(k); if (inp) inp.onchange = () => { const v = clampU32(inp.value); inp.value = v; set(p, key, N(v)); }; }
   $k('saveprof').onclick = () => saveProfileDialog(o, i, kind);
   if ($k('staff')) $k('staff').onclick = () => staffEditDialog(i);
@@ -6126,13 +6116,14 @@ function invBlock(el, inv, title, peers) {
   const valid = validSet(inv);
   const items = new Map(); slotsOf(inv).forEach((s) => { const [x, y] = posOf(s); items.set(x + ',' + y, s); });
   const cls = invClass(inv), charged = chargedSet(inv), chargeable = canCharge(inv);
+  const over = new Set(touchingFlightCtl(inv).flat());
   const block = document.createElement('section'); block.className = 'inv';
   const selHere = S.sel && S.sel.inv === inv;
   let cells = '';
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const key = x + ',' + y, s = items.get(key), ok = valid.has(key);
     const sel = selHere && S.sel.keys.has(key) ? ' sel' : '';
-    const ch = charged.has(key), zap = ch ? boltArcs(x, y) : '', chs = ch ? ' charged' + (S.zap && S.zap.inv === inv && S.zap.until > Date.now() && S.zap.keys.has(key) ? ' zap' : '') : '';
+    const ov = over.has(key), ch = charged.has(key), zap = ch || ov ? boltArcs(x, y) : '', chs = (ch ? ' charged' + (S.zap && S.zap.inv === inv && S.zap.until > Date.now() && S.zap.keys.has(key) ? ' zap' : '') : '') + (ov ? ' overload' : '');
     if (!s) { cells += `<button class="cell${ok ? '' : ' locked'}${chs}${sel}" data-x="${x}" data-y="${y}" aria-label="${ok ? 'Empty slot' : 'Locked slot'} ${x + 1},${y + 1}${ch ? ', supercharged' : ''}">${zap}</button>`; continue; }
     const id = idOf(s), t = typeOf(s), info = dbItem(id);
     const amt = num(g(s, 'Amount')), mx = num(g(s, 'MaxAmount'));
@@ -6141,7 +6132,7 @@ function invBlock(el, inv, title, peers) {
     const name = info ? info.name : idLabel(id);
     const qty = t !== 'Technology' && amt >= 0 ? compactNum(amt) + (mx > 0 ? '/' + compactNum(mx) : '') : '';
     const icon = info && info.icon;
-    cells += `<button class="cell has t-${esc(t)}${dmg ? ' damaged' : ''}${S.db && !icon ? ' no-icon' : ''}${chs}${sel}" data-x="${x}" data-y="${y}" title="${esc(name)}${qty ? ' · ' + qty : ''}${ch ? ' · supercharged' : ''}${info ? '' : '\n' + esc(idLabel(id))}" aria-label="${esc(name)}${qty ? ', ' + qty : ''}${ch ? ', supercharged' : ''}">${zap}`
+    cells += `<button class="cell has t-${esc(t)}${dmg ? ' damaged' : ''}${S.db && !icon ? ' no-icon' : ''}${chs}${sel}" data-x="${x}" data-y="${y}" title="${esc(name)}${qty ? ' · ' + qty : ''}${ch ? ' · supercharged' : ''}${ov ? '\n' + FC_TOUCH_TIP : ''}${info ? '' : '\n' + esc(idLabel(id))}" aria-label="${esc(name)}${qty ? ', ' + qty : ''}${ch ? ', supercharged' : ''}">${zap}`
       + (S.db
         // Goatfungus-style: icon, name, then amount/max
         ? (icon ? `<img data-icon="${esc(icon)}" alt="">` : '') + `<span class="nm${info ? '' : ' raw'}"><span>${esc(name)}</span></span>` + (qty ? `<span class="qty">${qty}</span>` : '')
@@ -9863,7 +9854,7 @@ function speedSlots(inv) {
 // table), as its real roll isn't known. Turning isn't the trigger: one more launch thruster (boost only) tipped both.
 // Wing modules (owner's tests 2026-12-22): Cavill (1,909 parts, no B_WNG parts) flew fine at 1.76 and with every speed
 // module supercharged (1.84), and Sharp Retort's flipping test 9 flew fine with its 10 wing modules taken off, so the
-// build's wing / stabiliser modules add boost of their own. Raising Maneuverability (SHIP_AGILE) to 22 changed nothing.
+// build's wing / stabiliser modules add boost of their own. (Maneuverability tests on those files left one of SHIP_AGILE's three copies at 10, so they say nothing about it.)
 // A build with any wing module keeps the winged limit (1, 2 or 3 wings weren't tested); without wings the limit is the
 // most that was flown (1.84), not a known edge.
 const SAFE_BOOST = 1.73, SAFE_BOOST_NO_WINGS = 1.84;
@@ -9871,12 +9862,49 @@ const wingParts = (objs) => (objs || []).filter((o) => /^\^?B_WNG_/.test(str(g(o
 const boostLimit = (i) => wingParts(corvetteHealth(i).objs) ? SAFE_BOOST : SAFE_BOOST_NO_WINGS;
 const boostOf = (x) => x.L.boost[x.n] || 0;
 const chargedBoost = (sp) => sp.filter((x) => x.charged).reduce((t, x) => t + boostOf(x), 0);
-// Optimise: best class everywhere, then supercharge speed modules in order (turning first) while the boost stays within the limit
+// Flight control modules side by side (owner's tests 2026-12-22): Pointed Remark with two of its three S-class Flight
+// control modules touching (bottom right of the grid) lost control a few seconds into a long turn whatever its
+// Maneuverability (13, 11 and the ship's own 12.8/10.0 all did), and the same ship with the same modules moved apart
+// (the layout Sharp Retort's tests had) flew fine. Matching upgrades that touch get the game's adjacency bonus, which
+// adds turning. Touching = sharing a side, as the game's adjacency works.
+const isFlightCtl = (x) => x.li === 0;
+const FC_TOUCH_TIP = 'Touches another Flight control module. Side by side they add turning, and a corvette laid out like this lost control on long turns in flight tests. Shipwright › Build check › Optimise moves them apart.';
+const gridKey = (x, y) => x + ',' + y;
+const sides = (k) => { const [x, y] = k.split(',').map(Number); return [gridKey(x - 1, y), gridKey(x + 1, y), gridKey(x, y - 1), gridKey(x, y + 1)]; };
+function touchingFlightCtl(inv) {
+  const fc = new Set(speedSlots(inv).filter(isFlightCtl).map((x) => x.k)), pairs = [];
+  for (const k of fc) for (const n of sides(k)) if (fc.has(n) && k < n) pairs.push([k, n]);
+  return pairs;
+}
+// moves Flight control modules apart: each one that touches another swaps places with a launch thruster (boost only, so
+// moving it costs nothing), else with another piece of technology on a slot that is supercharged the same way;
+// nothing is moved where it would touch a Flight control module again. Returns how many were moved.
+function spreadFlightCtl(inv) {
+  let moved = 0;
+  for (let guard = 0; guard < 12; guard++) {
+    const pairs = touchingFlightCtl(inv); if (!pairs.length) break;
+    const sp = speedSlots(inv), ch = chargedSet(inv), at = new Map(slotsOf(inv).map((s) => [gridKey(num(g(s, 'Index', 'X')), num(g(s, 'Index', 'Y'))), s]));
+    const fcKeys = new Set(sp.filter(isFlightCtl).map((x) => x.k));
+    const mover = pairs[0][1], spd = new Map(sp.map((x) => [x.k, x]));
+    // the mover lands on k, so k must not share a side with any other Flight control module
+    const cands = [...at.keys()].filter((k) => !fcKeys.has(k) && sides(k).every((n) => n === mover || !fcKeys.has(n)))
+      .map((k) => { const x = spd.get(k), launch = x && x.li >= 3; return { k, rank: launch ? 0 : x ? 2 : (ch.has(k) === ch.has(mover) ? 1 : 3) }; })
+      .filter((c) => c.rank < 3).sort((a, b) => a.rank - b.rank);
+    if (!cands.length) break;
+    const a = at.get(mover), b = at.get(cands[0].k), ai = g(a, 'Index'), bi = g(b, 'Index');
+    const [ax, ay, bx, by] = [g(ai, 'X'), g(ai, 'Y'), g(bi, 'X'), g(bi, 'Y')];
+    set(ai, 'X', bx); set(ai, 'Y', by); set(bi, 'X', ax); set(bi, 'Y', ay); moved++;
+  }
+  if (moved) markDirty(); return moved;
+}
+// Optimise: Flight control modules apart, best class everywhere, then supercharge speed modules in order (turning first)
+// while the boost stays within the limit
 function optimiseFlight(inv, limit = SAFE_BOOST) {
+  const spread = spreadFlightCtl(inv);
   const up = bestSpeedModules(inv), sp = speedSlots(inv), on = new Set(); let t = 0;
   for (const x of sp) { const b = boostOf(x); if (t + b <= limit + 1e-6) { on.add(x.k); t += b; } }
   setCharged(inv, on, true); setCharged(inv, new Set(sp.map((x) => x.k).filter((k) => !on.has(k))), false);
-  return { up, on: on.size, n: sp.length, boost: t };
+  return { up, on: on.size, n: sp.length, boost: t, spread, touching: touchingFlightCtl(inv).length };
 }
 function flightLevelCount(lv, n) { return lv === 'none' ? 0 : lv === 'four' ? Math.min(4, n) : lv === 'half' ? Math.ceil(n / 2) : n; }
 function flightLevelOf(sp) { const c = sp.filter((x) => x.charged).length; const want = (lv) => { const m = flightLevelCount(lv, sp.length); return sp.every((x, j) => x.charged === (j < m)); }; return (FLIGHT_LEVELS.find(([lv]) => want(lv)) || [null])[0]; }
@@ -9915,7 +9943,7 @@ function fillFlightCheck(body, i, rerender) {
   const better = sp.filter((x) => x.n < x.L.best), lv = flightLevelOf(sp), c = sp.filter((x) => x.charged).length;
   const snap = (flightStore('hse-flight-orig') || {})[flightKey(i)];
   const limit = boostLimit(i), wings = wingParts(corvetteHealth(i).objs), load = chargedBoost(sp) / limit;
-  const log = flightStore('hse-flight-log') || [];
+  const log = flightStore('hse-flight-log') || [], touch = touchingFlightCtl(inv);
   const nm = (x) => { const d = dbItem('^' + x.base); return d ? d.name : x.L.kind; };
   if (!sp.length) {
     { const ob = body.closest('details')?.querySelector('[data-fl="opt"]'); if (ob) ob.hidden = true; }
@@ -9925,6 +9953,7 @@ function fillFlightCheck(body, i, rerender) {
   body.innerHTML = `<p class="dim small">Only these modules add boost and turning. A module's exact numbers are rolled from its seed when the game shows it, so DryDock can choose the class, not the roll. Supercharged slots raise whatever sits on them.</p>
     <ul class="bc-list">${sp.map((x) => `<li><span>${esc(nm(x))} <span class="dim">${CLASS_OF[x.n]} class${x.charged ? ' · supercharged' : ''}</span></span><span class="dim">${x.n < x.L.best ? `best is ${CLASS_OF[x.L.best]}: ${esc(x.L.top)}` : 'best class'}</span></li>`).join('')}</ul>
     ${better.length ? `<div class="toolbar"><button class="btn small" type="button" data-fl="best">Use the best class (${better.length})</button>${hint('Swaps each speed module that isn\'t the best class for the best one of the same kind, on the same slot, with a new seed. The game rolls its numbers when it shows it.')}</div>` : ''}
+    ${touch.length ? `<p class="bad-text small fl-touch"><b>${touch.length === 1 ? 'Two Flight control modules touch' : plural(touch.length, 'pair') + ' of Flight control modules touch'}.</b> Side by side they add turning of their own, and in flight tests a corvette laid out like that lost control a few seconds into a long turn; the same modules moved apart flew fine. Optimise moves them apart.</p>` : sp.filter(isFlightCtl).length > 1 ? '<p class="dim small">Flight control modules are kept apart: side by side they add turning, which made a corvette lose control on long turns.</p>' : ''}
     ${sp.some((x) => /^CV_PULSE/.test(x.base)) ? '<p class="dim small">The ship pulse engine upgrade, S class, can roll higher than the corvette pulse engine module (boost up to +25% against +20%).</p>' : ''}
     <div class="fl-opt"><div><b>Boost from supercharged speed modules: ${Math.round(load * 100)}% of the safe limit</b><span class="bc-bar${load > 1 ? ' over' : ''}"><i style="width:${Math.min(100, Math.round(load * 100))}%"></i></span></div>
       <p class="dim small">${load > 1 ? 'Over the limit: past it, corvettes flipped end over end under boost in flight tests.' : 'Within the limit corvettes flew fine in flight tests, large and small alike.'} Turning can go as high as it likes; boost is what breaks the ship.</p>
@@ -9938,7 +9967,7 @@ function fillFlightCheck(body, i, rerender) {
   const tech = () => g(g(ps(), 'ShipOwnership')[i], 'Inventory_TechOnly');
   const optBtn = body.closest('details')?.querySelector('[data-fl="opt"]');
   if (optBtn) optBtn.hidden = !sp.length;
-  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech(), limit); toast(`Optimised: ${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / limit * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
+  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech(), limit); toast(`Optimised: ${r.spread ? plural(r.spread, 'Flight control module') + ' moved apart, ' : ''}${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / limit * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
   body.querySelector('[data-fl="best"]')?.addEventListener('click', () => { flightSnapshot(i); const n = bestSpeedModules(tech()); toast(`${plural(n, 'module')} set to the best class. Press Save to game to keep it.`); rerender(); });
   body.querySelector('[data-fl="back"]')?.addEventListener('click', async () => {
     if (!(await dialog('Put it back?', '<p>The technology grid goes back to how it was before the first flight-test change, from this PC\'s copy. Anything installed in the game since then is replaced too.</p>', [['Cancel', false, 'ghost'], ['Put it back', true, 'primary']]))) return;
@@ -9952,7 +9981,7 @@ function fillFlightCheck(body, i, rerender) {
   }));
   body.querySelectorAll('[data-fx]').forEach((b) => b.addEventListener('click', () => { const L = flightStore('hse-flight-log') || []; L.splice(+b.dataset.fx, 1); flightStore('hse-flight-log', L); rerender(); }));
   body.querySelector('[data-fl="copies"]')?.addEventListener('click', () => flightCopies(i, rerender));
-  bcSummary(body, `${plural(sp.length, 'speed module')}${better.length ? ` · ${better.length} could be a better class` : ' · all best class'} · boost ${Math.round(load * 100)}% of the safe limit`, load > 1 ? 'bad' : better.length ? 'warn' : '');
+  bcSummary(body, `${plural(sp.length, 'speed module')}${touch.length ? ' · Flight control modules touch' : ''}${better.length ? ` · ${better.length} could be a better class` : ' · all best class'} · boost ${Math.round(load * 100)}% of the safe limit`, load > 1 || touch.length ? 'bad' : better.length ? 'warn' : '');
 }
 // Test copies: the corvette copied into empty slots, one per level, so every level can be flown in one session
 async function flightCopies(i, rerender) {

@@ -1,7 +1,7 @@
 const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const path = require('path'); const fs = require('fs'); const { spawn } = require('child_process');
 // Build check's Speed modules and flight test (owner 2026-12-20) on a save with corvettes that carry speed modules.
-// Usage: node test/e2e/test_flight.js <folder with a save pair> <scratch>
-const [FX, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails.push(n); };
+// Usage: node test/e2e/test_flight.js <folder with a save pair> <scratch> [a .so whose Flight control modules touch]
+const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails.push(n); };
 (async () => {
   const S2 = path.resolve(SP), cfg = path.join(S2, 'flcfg'), root = path.join(S2, 'flroot'), home = path.join(S2, 'flhome');
   for (const d of [cfg, root, home]) fs.rmSync(d, { recursive: true, force: true });
@@ -63,6 +63,25 @@ const [FX, SP] = process.argv.slice(2); const fails = []; const ok = (n, c) => {
     // the owner's tested ships: test 8 within, test 9 over
     ok('limit matches the flight tests', await p.evaluate(() => { const SAFE_BOOST = 1.73; const L = (id, n) => SPEED_LINES.find((x) => x.re.test(id)).boost[n]; const f8 = 3 * L('CV_FIT4', 4) + 2 * L('UP_PULSE4', 4) + 2 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3), s8 = 3 * L('CV_FIT4', 4) + L('UP_PULSE4', 4) + 3 * L('CV_PULSE3', 3) + L('CV_LAUN3', 3); return f8 <= SAFE_BOOST + 1e-6 && s8 <= SAFE_BOOST && f8 + L('CV_LAUN3', 3) > SAFE_BOOST && s8 + L('CV_LAUN3', 3) > SAFE_BOOST; }));
     await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
+    // Flight control modules side by side (owner 2026-12-22, Pointed Remark): marked in red, Optimise moves them apart
+    if (TOUCH) {
+      const so = fs.readFileSync(TOUCH, 'utf8').replace(/^\uFEFF/, '');
+      const before = await p.evaluate((so) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); const t = fromPlain(C.parseJSON(so)); const ti = g(t, 'Inventory_TechOnly'); set(inv, 'Slots', g(ti, 'Slots')); set(inv, 'SpecialSlots', g(ti, 'SpecialSlots')); render(); return { pairs: touchingFlightCtl(inv), ids: slotsOf(inv).map((s) => str(idOf(s))).sort().join() }; }, so);
+      ok('finds the two Flight control modules side by side', before.pairs.length === 1);
+      await p.waitForSelector('.sw-flight .fl-touch');
+      ok('Build check says they touch', /Flight control modules touch/.test(await p.textContent('.sw-flight .bc-sum')));
+      await p.evaluate(() => { go('ships'); S.pick.ship = S.wright.slot; render(); });
+      await p.waitForTimeout(800);
+      const red = await p.evaluate(() => [...document.querySelectorAll('.cell.overload')].map((c) => c.dataset.x + ',' + c.dataset.y + ':' + /Touches another/.test(c.title)));
+      console.log('     red cells ' + red.join(' '));
+      ok('the touching modules wear red lightning with the warning', red.length === 2 && red.every((x) => x.endsWith(':true')));
+      await p.evaluate(() => go('shipwright')); await p.waitForSelector('[data-fl="opt"]'); await p.click('[data-fl="opt"]');
+      const after2 = await p.evaluate(() => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); const sp = speedSlots(inv); return { pairs: touchingFlightCtl(inv).length, fc: sp.filter(isFlightCtl).map((x) => x.k + (x.charged ? '*' : '')), b: chargedBoost(sp), ids: slotsOf(inv).map((s) => str(idOf(s)).replace(/#.*/, '')).sort().join(), n: slotsOf(inv).length }; });
+      console.log('     after Optimise ' + JSON.stringify(after2));
+      ok('Optimise moves them apart, nothing lost', after2.pairs === 0 && after2.fc.length === 3 && after2.fc.every((k) => k.endsWith('*')) && after2.n === before.ids.split(',').length);
+      ok('the warning is gone', !(await p.evaluate(() => !!document.querySelector('.sw-flight .fl-touch'))));
+      await p.click('[data-fl="back"]'); await p.click('#dlgActs .btn.primary');
+    }
     // test copies of the smallest corvette
     const small = await p.evaluate(() => { let best = null; for (const { s, i } of ships()) { if (!isCorvetteEntry(s)) continue; const n = corvetteHealth(i).objs.length; if (!best || n < best.n) best = { i, n }; } S.wright.slot = best.i; render(); return best; });
     await p.click('[data-fl="copies"]'); await p.waitForSelector('.fl-pick');
