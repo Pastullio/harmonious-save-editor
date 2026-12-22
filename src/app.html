@@ -8124,38 +8124,52 @@ const wingParts = (objs) => (objs || []).filter((o) => /^\^?B_WNG_/.test(str(g(o
 const boostLimit = (i) => wingParts(corvetteHealth(i).objs) ? SAFE_BOOST : SAFE_BOOST_NO_WINGS;
 const boostOf = (x) => x.L.boost[x.n] || 0;
 const chargedBoost = (sp) => sp.filter((x) => x.charged).reduce((t, x) => t + boostOf(x), 0);
-// Flight control modules side by side (owner's tests 2026-12-22): Pointed Remark with two of its three S-class Flight
-// control modules touching (bottom right of the grid) lost control a few seconds into a long turn whatever its
-// Maneuverability (13, 11 and the ship's own 12.8/10.0 all did), and the same ship with the same modules moved apart
-// (the layout Sharp Retort's tests had) flew fine. Matching upgrades that touch get the game's adjacency bonus, which
-// adds turning. Touching = sharing a side, as the game's adjacency works.
+// Flight control modules and their neighbours (owner's tests 2026-12-22, Pointed Remark, a hard turn held 10-15 s):
+// lost control - two Flight control modules side by side (one with a launch thruster beside it as well), and, once they
+// were apart, a Flight control module between two launch thrusters; flew fine - the same modules where no Flight control
+// module touched another or a launch thruster (pulse engines beside them were fine), and the same slot with only cargo
+// and hyperdrive modules round it. Maneuverability 11-22 and the ship's own value, old and new seeds, all the same.
+// Matching upgrades that touch get the game's adjacency bonus; touching = sharing a side.
 const isFlightCtl = (x) => x.li === 0;
-const FC_TOUCH_TIP = 'Touches another Flight control module. Side by side they add turning, and a corvette laid out like this lost control on long turns in flight tests. Shipwright › Build check › Optimise moves them apart.';
+const isLaunch = (x) => x.li >= 3;
+const FC_TOUCH_TIP = 'Touches another Flight control module or a Launch thruster. Side by side they add to each other, and corvettes laid out like this lost control on long turns in flight tests. Shipwright › Build check › Optimise moves them apart.';
 const gridKey = (x, y) => x + ',' + y;
 const sides = (k) => { const [x, y] = k.split(',').map(Number); return [gridKey(x - 1, y), gridKey(x + 1, y), gridKey(x, y - 1), gridKey(x, y + 1)]; };
+// pairs [Flight control slot, neighbour slot] where the neighbour is a Flight control module or a launch thruster
 function touchingFlightCtl(inv) {
-  const fc = new Set(speedSlots(inv).filter(isFlightCtl).map((x) => x.k)), pairs = [];
-  for (const k of fc) for (const n of sides(k)) if (fc.has(n) && k < n) pairs.push([k, n]);
+  const sp = speedSlots(inv), fc = new Set(sp.filter(isFlightCtl).map((x) => x.k)), la = new Set(sp.filter(isLaunch).map((x) => x.k)), pairs = [];
+  for (const k of fc) for (const n of sides(k)) if ((fc.has(n) && k < n) || la.has(n)) pairs.push([k, n]);
   return pairs;
 }
-// moves Flight control modules apart: each one that touches another swaps places with a launch thruster (boost only, so
-// moving it costs nothing), else with another piece of technology on a slot that is supercharged the same way;
-// nothing is moved where it would touch a Flight control module again. Returns how many were moved.
+// moves modules until no Flight control module touches another or a launch thruster: a launch thruster in the way is
+// moved first, else the second Flight control module; each trades places with technology that isn't a Flight control
+// module or launch thruster, where it touches nothing it shouldn't; supercharges go with the modules. Returns how many were moved.
 function spreadFlightCtl(inv) {
   let moved = 0;
-  for (let guard = 0; guard < 12; guard++) {
+  for (let guard = 0; guard < 16; guard++) {
     const pairs = touchingFlightCtl(inv); if (!pairs.length) break;
-    const sp = speedSlots(inv), ch = chargedSet(inv), at = new Map(slotsOf(inv).map((s) => [gridKey(num(g(s, 'Index', 'X')), num(g(s, 'Index', 'Y'))), s]));
-    const fcKeys = new Set(sp.filter(isFlightCtl).map((x) => x.k));
-    const mover = pairs[0][1], spd = new Map(sp.map((x) => [x.k, x]));
-    // the mover lands on k, so k must not share a side with any other Flight control module
-    const cands = [...at.keys()].filter((k) => !fcKeys.has(k) && sides(k).every((n) => n === mover || !fcKeys.has(n)))
-      .map((k) => { const x = spd.get(k), launch = x && x.li >= 3; return { k, rank: launch ? 0 : x ? 2 : (ch.has(k) === ch.has(mover) ? 1 : 3) }; })
-      .filter((c) => c.rank < 3).sort((a, b) => a.rank - b.rank);
+    const sp = speedSlots(inv), ch = chargedSet(inv), spd = new Map(sp.map((x) => [x.k, x]));
+    const at = new Map(slotsOf(inv).map((s) => [gridKey(num(g(s, 'Index', 'X')), num(g(s, 'Index', 'Y'))), s]));
+    const fc = new Set(sp.filter(isFlightCtl).map((x) => x.k)), la = new Set(sp.filter(isLaunch).map((x) => x.k));
+    const mover = pairs[0][1], moverIsFc = fc.has(mover);   // the neighbour moves: a launch thruster, or the second Flight control module
+    // after the swap: the mover at k, the displaced item at the mover's old slot
+    const ok = (k) => {
+      const x = spd.get(k); if (x && (isFlightCtl(x) || isLaunch(x))) return false;
+      const fc2 = new Set(fc), la2 = new Set(la);
+      (moverIsFc ? fc2 : la2).delete(mover); (moverIsFc ? fc2 : la2).add(k);
+      if (moverIsFc) return sides(k).every((m) => m === mover ? true : !fc2.has(m) && !la2.has(m));
+      return sides(k).every((m) => !fc2.has(m));
+    };
+    // plain technology before pulse engines, a slot supercharged the same way first
+    const cands = [...at.keys()].filter((k) => k !== mover && ok(k))
+      .sort((a, b) => (spd.has(a) ? 2 : 0) + (ch.has(a) !== ch.has(mover) ? 1 : 0) - (spd.has(b) ? 2 : 0) - (ch.has(b) !== ch.has(mover) ? 1 : 0));
     if (!cands.length) break;
-    const a = at.get(mover), b = at.get(cands[0].k), ai = g(a, 'Index'), bi = g(b, 'Index');
+    const A = at.get(mover), B = at.get(cands[0]), ai = g(A, 'Index'), bi = g(B, 'Index');
     const [ax, ay, bx, by] = [g(ai, 'X'), g(ai, 'Y'), g(bi, 'X'), g(bi, 'Y')];
     set(ai, 'X', bx); set(ai, 'Y', by); set(bi, 'X', ax); set(bi, 'Y', ay); moved++;
+    // the supercharge goes with the module, so nothing else gains or loses one (Optimise then sets the speed modules')
+    const k2 = cands[0], cm = ch.has(mover), ck = ch.has(k2);
+    if (cm !== ck) { setCharged(inv, new Set([k2]), cm); setCharged(inv, new Set([mover]), ck); }
   }
   if (moved) markDirty(); return moved;
 }
@@ -8215,7 +8229,7 @@ function fillFlightCheck(body, i, rerender) {
   body.innerHTML = `<p class="dim small">Only these modules add boost and turning. A module's exact numbers are rolled from its seed when the game shows it, so DryDock can choose the class, not the roll. Supercharged slots raise whatever sits on them.</p>
     <ul class="bc-list">${sp.map((x) => `<li><span>${esc(nm(x))} <span class="dim">${CLASS_OF[x.n]} class${x.charged ? ' · supercharged' : ''}</span></span><span class="dim">${x.n < x.L.best ? `best is ${CLASS_OF[x.L.best]}: ${esc(x.L.top)}` : 'best class'}</span></li>`).join('')}</ul>
     ${better.length ? `<div class="toolbar"><button class="btn small" type="button" data-fl="best">Use the best class (${better.length})</button>${hint('Swaps each speed module that isn\'t the best class for the best one of the same kind, on the same slot, with a new seed. The game rolls its numbers when it shows it.')}</div>` : ''}
-    ${touch.length ? `<p class="bad-text small fl-touch"><b>${touch.length === 1 ? 'Two Flight control modules touch' : plural(touch.length, 'pair') + ' of Flight control modules touch'}.</b> Side by side they add turning of their own, and in flight tests a corvette laid out like that lost control a few seconds into a long turn; the same modules moved apart flew fine. Optimise moves them apart.</p>` : sp.filter(isFlightCtl).length > 1 ? '<p class="dim small">Flight control modules are kept apart: side by side they add turning, which made a corvette lose control on long turns.</p>' : ''}
+    ${touch.length ? `<p class="bad-text small fl-touch"><b>A Flight control module touches ${touch.some(([, m]) => sp.some((x) => x.k === m && isLaunch(x))) ? 'a Launch thruster' : 'another Flight control module'}${touch.length > 1 ? ` (${plural(touch.length, 'place')})` : ''}.</b> Side by side they add to each other, and in flight tests corvettes laid out like that lost control a few seconds into a long turn; the same modules moved apart flew fine. Optimise moves them apart.</p>` : sp.some(isFlightCtl) ? '<p class="dim small">Flight control modules are kept away from each other and from Launch thrusters: side by side they made corvettes lose control on long turns. Pulse engines beside them are fine.</p>' : ''}
     ${sp.some((x) => /^CV_PULSE/.test(x.base)) ? '<p class="dim small">The ship pulse engine upgrade, S class, can roll higher than the corvette pulse engine module (boost up to +25% against +20%).</p>' : ''}
     <div class="fl-opt"><div><b>Boost from supercharged speed modules: ${Math.round(load * 100)}% of the safe limit</b><span class="bc-bar${load > 1 ? ' over' : ''}"><i style="width:${Math.min(100, Math.round(load * 100))}%"></i></span></div>
       <p class="dim small">${load > 1 ? 'Over the limit: past it, corvettes flipped end over end under boost in flight tests.' : 'Within the limit corvettes flew fine in flight tests, large and small alike.'} Turning can go as high as it likes; boost is what breaks the ship.</p>
@@ -8229,7 +8243,7 @@ function fillFlightCheck(body, i, rerender) {
   const tech = () => g(g(ps(), 'ShipOwnership')[i], 'Inventory_TechOnly');
   const optBtn = body.closest('details')?.querySelector('[data-fl="opt"]');
   if (optBtn) optBtn.hidden = !sp.length;
-  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech(), limit); toast(`Optimised: ${r.spread ? plural(r.spread, 'Flight control module') + ' moved apart, ' : ''}${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / limit * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
+  if (optBtn) optBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); flightSnapshot(i); const r = optimiseFlight(tech(), limit); toast(`Optimised: ${r.spread ? plural(r.spread, 'module') + ' moved so Flight control stands alone, ' : ''}${r.up ? plural(r.up, 'module') + ' to the best class, ' : ''}${r.on} of ${r.n} speed modules supercharged (${Math.round(r.boost / limit * 100)}% of the boost limit). Press Save to game to keep it.`); rerender(); };
   body.querySelector('[data-fl="best"]')?.addEventListener('click', () => { flightSnapshot(i); const n = bestSpeedModules(tech()); toast(`${plural(n, 'module')} set to the best class. Press Save to game to keep it.`); rerender(); });
   body.querySelector('[data-fl="back"]')?.addEventListener('click', async () => {
     if (!(await dialog('Put it back?', '<p>The technology grid goes back to how it was before the first flight-test change, from this PC\'s copy. Anything installed in the game since then is replaced too.</p>', [['Cancel', false, 'ghost'], ['Put it back', true, 'primary']]))) return;
@@ -8243,7 +8257,7 @@ function fillFlightCheck(body, i, rerender) {
   }));
   body.querySelectorAll('[data-fx]').forEach((b) => b.addEventListener('click', () => { const L = flightStore('hse-flight-log') || []; L.splice(+b.dataset.fx, 1); flightStore('hse-flight-log', L); rerender(); }));
   body.querySelector('[data-fl="copies"]')?.addEventListener('click', () => flightCopies(i, rerender));
-  bcSummary(body, `${plural(sp.length, 'speed module')}${touch.length ? ' · Flight control modules touch' : ''}${better.length ? ` · ${better.length} could be a better class` : ' · all best class'} · boost ${Math.round(load * 100)}% of the safe limit`, load > 1 || touch.length ? 'bad' : better.length ? 'warn' : '');
+  bcSummary(body, `${plural(sp.length, 'speed module')}${touch.length ? ' · Flight control modules need moving apart' : ''}${better.length ? ` · ${better.length} could be a better class` : ' · all best class'} · boost ${Math.round(load * 100)}% of the safe limit`, load > 1 || touch.length ? 'bad' : better.length ? 'warn' : '');
 }
 // Test copies: the corvette copied into empty slots, one per level, so every level can be flown in one session
 async function flightCopies(i, rerender) {

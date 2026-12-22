@@ -67,14 +67,14 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
     if (TOUCH) {
       const so = fs.readFileSync(TOUCH, 'utf8').replace(/^\uFEFF/, '');
       const before = await p.evaluate((so) => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); const t = fromPlain(C.parseJSON(so)); const ti = g(t, 'Inventory_TechOnly'); set(inv, 'Slots', g(ti, 'Slots')); set(inv, 'SpecialSlots', g(ti, 'SpecialSlots')); render(); return { pairs: touchingFlightCtl(inv), ids: slotsOf(inv).map((s) => str(idOf(s))).sort().join() }; }, so);
-      ok('finds the two Flight control modules side by side', before.pairs.length === 1);
+      console.log('     pairs ' + JSON.stringify(before.pairs)); ok('finds the Flight control modules that touch each other or a launch thruster', before.pairs.length === 2);
       await p.waitForSelector('.sw-flight .fl-touch');
-      ok('Build check says they touch', /Flight control modules touch/.test(await p.textContent('.sw-flight .bc-sum')));
+      ok('Build check says they touch', /Flight control modules need moving apart/.test(await p.textContent('.sw-flight .bc-sum')));
       await p.evaluate(() => { go('ships'); S.pick.ship = S.wright.slot; render(); });
       await p.waitForTimeout(800);
       const red = await p.evaluate(() => [...document.querySelectorAll('.cell.overload')].map((c) => c.dataset.x + ',' + c.dataset.y + ':' + /Touches another/.test(c.title)));
       console.log('     red cells ' + red.join(' '));
-      ok('the touching modules wear red lightning with the warning', red.length === 2 && red.every((x) => x.endsWith(':true')));
+      ok('the touching modules wear red lightning with the warning', red.length === 3 && red.every((x) => x.endsWith(':true')));
       await p.evaluate(() => go('shipwright')); await p.waitForSelector('[data-fl="opt"]'); await p.click('[data-fl="opt"]');
       const after2 = await p.evaluate(() => { const inv = g(g(ps(), 'ShipOwnership')[S.wright.slot], 'Inventory_TechOnly'); const sp = speedSlots(inv); return { pairs: touchingFlightCtl(inv).length, fc: sp.filter(isFlightCtl).map((x) => x.k + (x.charged ? '*' : '')), b: chargedBoost(sp), ids: slotsOf(inv).map((s) => str(idOf(s)).replace(/#.*/, '')).sort().join(), n: slotsOf(inv).length }; });
       console.log('     after Optimise ' + JSON.stringify(after2));
