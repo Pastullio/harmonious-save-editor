@@ -67,7 +67,8 @@ const [FX, SP, TOUCH] = process.argv.slice(2); const fails = []; const ok = (n, 
       });
       console.log('     developer file ' + JSON.stringify(dev));
       ok('developer zip has the corvette and the check', /corvette for the developer\.zip$/.test(dev.name) && dev.files === 'about.txt,ccd.json,flight-check.json,objects.json,so.json' && dev.n > 0 && dev.lim > 1.7 && dev.stats === 3 && dev.parts > 0 && typeof dev.so === 'string');
-      ok('the button is there', await p.evaluate(() => !!document.querySelector('.sw-flight [data-fl="dev"]')));
+      await p.locator('.sw-livebox').screenshot({ path: path.join(SP, 'livebox.png') });
+      ok('the button sits under Get LiveLink', await p.evaluate(() => { const a = document.querySelector('.sw-livebox #liveAddon'), b = document.querySelector('.sw-livebox #liveDevFile'); return !!a && !!b && a.nextElementSibling === b && !document.querySelector('.sw-flight [data-fl="dev"]'); }));
       await p.check('[data-fl="raise"]');
     }
     // Optimise: best class, boost within the limit found in flight tests
