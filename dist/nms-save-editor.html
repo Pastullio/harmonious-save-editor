@@ -9732,6 +9732,11 @@ PAGES.mods = (el) => {
           : '<p class="dim small">No parts quietened yet. Shipwright\'s Build check shows which parts of a corvette make sounds, loudest first.</p>'}
         <div class="mod-acts">${QUIET.on ? '<button class="btn danger ghost" type="button" data-md="quietoff">Remove the mod</button>' : !qn && lastQuiet ? '<button class="btn ghost" type="button" data-md="quietback">Turn back on</button>' : ''}<button class="btn ghost" type="button" data-md="sw">Pick parts in Shipwright</button><button class="btn primary" type="button" data-md="quiet">${qn ? 'Change…' : 'Paste a crewmate\'s code…'}</button></div>
       </section>
+      <section class="panel mod-card" id="modEmotes"><h3>Emotes <span class="pill">Coming</span></h3>
+        <p class="dim">Add any of your traveller's own animations to the Gestures menu: sitting, lounging, flying poses and hundreds more. You'll pick them here, with each one playing on your own traveller.</p>
+        <p class="dim small">First step: DryDock needs the game's animation files to learn how to read them. Save them and send the zip to the developer in Discord.</p>
+        <div class="mod-acts"><button class="btn primary" type="button" data-md="emotesample">Save emote files for the developer</button></div>
+      </section>
       <section class="panel mod-card"><h3>Your mods folder</h3>
         ${anyOn ? '<p>DryDock\'s mods are on. <button class="btn small danger ghost" type="button" data-md="alloff">Turn off all DryDock mods</button></p>' : (lastCam && camAny(lastCam)) || lastQuiet ? '<p>DryDock\'s mods are off. <button class="btn small" type="button" data-md="allback">Turn them back on</button></p>' : ''}
         ${others.length ? `<h4>Other mods</h4><ul class="mod-parts">${others.map((m) => `<li><span>${esc(m.name)}</span><span class="dim">${plural(m.files, 'file')}${m.camera ? ' · camera settings' : ''}</span></li>`).join('')}</ul>` : '<p class="dim small">No other mods are in it.</p>'}
@@ -9747,6 +9752,7 @@ PAGES.mods = (el) => {
       const k = b.dataset.md, busy = async (fn) => { b.disabled = true; try { await fn(); } catch (e) { toast('Couldn\'t change the mod: ' + e.message, true); } await modsLoad(); draw(); };
       if (k === 'folder') return api('/api/mods?reveal=1', { method: 'POST' }).catch((e) => toast(e.message, true));
       if (k === 'sw') return go('shipwright');
+      if (k === 'emotesample') { b.disabled = true; toast('Collecting the animation files…'); try { const r = await api('/api/model/emote/sample', { method: 'POST' }); if (!r.ok) throw new Error((await r.text()).trim()); const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB, ' + plural(d.files, 'file') + ') in your Exports folder. Send that zip to the developer.'); } catch (e) { toast('Couldn\'t collect the files: ' + e.message, true); } b.disabled = false; return; }
       if (k === 'camsave') return busy(async () => { const c = camFormRead($('#modCam', w)); if (!camAny(c)) { if (!cam.on) { toast('Tick at least one choice, or move the turn speed, first.', true); return; } } const d = await saveCameraMod(c); toast(!d.on ? 'Camera mod removed.' : `Camera mod saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
       if (k === 'camoff') return busy(async () => { await saveCameraMod({}); toast('Camera mod removed. The camera is back to normal from the next time the game starts.'); });
       if (k === 'quiet') { if (await quietDialog([])) { await modsLoad(); draw(); } return; }
