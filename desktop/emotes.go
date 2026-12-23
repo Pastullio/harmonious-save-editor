@@ -428,6 +428,12 @@ func ddsRGBA(img image.Image) []byte { return ddsRGBAAt(img, emoteIconSize) }
 
 // ddsRGBAAt: the picture as an s×s uncompressed BGRA DDS, no mipmaps (the game showed the emote icons made this way)
 func ddsRGBAAt(img image.Image, s int) []byte {
+	dst := fitSquare(img, s)
+	return ddsRGBAOf(dst, s)
+}
+
+// fitSquare: the picture in an s×s square (as is when it already fits, else nearest, centred)
+func fitSquare(img image.Image, s int) *image.NRGBA {
 	dst := image.NewNRGBA(image.Rect(0, 0, s, s))
 	b := img.Bounds()
 	if b.Dx() == s && b.Dy() == s {
@@ -444,6 +450,10 @@ func ddsRGBAAt(img image.Image, s int) []byte {
 			}
 		}
 	}
+	return dst
+}
+
+func ddsRGBAOf(dst *image.NRGBA, s int) []byte {
 	h := make([]byte, 128)
 	copy(h, "DDS ")
 	le := binary.LittleEndian

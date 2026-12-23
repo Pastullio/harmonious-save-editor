@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"math"
+	"os"
 	"testing"
 )
 
@@ -121,11 +122,16 @@ func TestCameraModHud(t *testing.T) {
 		t.Fatal("a hidden dot alone is a mod without camera settings")
 	}
 	f, err := ch.hudFiles()
-	if err != nil || len(f) != 1 || len(f[hudDotFile]) != 128+16*16*4 {
+	// the game's own CROSSHAIRDOT.DDS is 468 bytes: BC7, DX10 header, 16 and 8 px levels
+	if err != nil || len(f) != 1 || len(f[hudDotFile]) != 468 {
 		t.Fatalf("dot: %v %d", err, len(f[hudDotFile]))
 	}
-	for _, b := range f[hudDotFile][128:] {
-		if b != 0 {
+	dot, err := decodeDDS(f[hudDotFile])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 3; i < len(dot.Pix); i += 4 {
+		if dot.Pix[i] != 0 {
 			t.Fatal("the hidden dot isn't see-through")
 		}
 	}
@@ -138,7 +144,7 @@ func TestCameraModHud(t *testing.T) {
 	png.Encode(&buf, img)
 	pic := cameraChoice{Ring: "pic", RingPic: "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}
 	f, err = pic.hudFiles()
-	if err != nil || len(f[hudRingFile]) != 128+128*128*4 {
+	if err != nil || len(f[hudRingFile]) != 20628 { // as the game's own CROSSHAIR.DDS
 		t.Fatalf("ring: %v", err)
 	}
 	if (cameraChoice{Ring: "pic"}).any() {
@@ -146,5 +152,55 @@ func TestCameraModHud(t *testing.T) {
 	}
 	if _, err := (cameraChoice{Ring: "pic", RingPic: "data:image/png;base64,AAAA"}).hudFiles(); err == nil {
 		t.Fatal("a broken picture was accepted")
+	}
+}
+
+// BC7 written here reads back through the game-texture decoder close to the picture, for flat-coloured reticles
+func TestBC7RoundTrip(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 128, 128))
+	for y := 0; y < 128; y++ {
+		for x := 0; x < 128; x++ {
+			dx, dy := float64(x)-64, float64(y)-64
+			r := math.Hypot(dx, dy)
+			o := img.PixOffset(x, y)
+			switch {
+			case r > 40 && r < 48:
+				copy(img.Pix[o:], []byte{255, 255, 255, 240})
+			case r >= 48 && r < 50:
+				copy(img.Pix[o:], []byte{0, 0, 0, 140})
+			case x > 60 && x < 68:
+				copy(img.Pix[o:], []byte{235, 140, 30, 255})
+			}
+		}
+	}
+	dds := ddsBC7(img, 128)
+	got, err := decodeDDS(dds)
+	if err != nil || got.Bounds().Dx() != 128 {
+		t.Fatal(err)
+	}
+	worst := 0
+	for i := range img.Pix {
+		if i%4 != 3 && img.Pix[i|3] < 40 { // the colour of what's nearly see-through doesn't show
+			continue
+		}
+		d := int(img.Pix[i]) - int(got.Pix[i])
+		if d < 0 {
+			d = -d
+		}
+		if d > worst {
+			worst = d
+		}
+	}
+	if worst > 40 { // blocks where four colours meet; flat areas come back exact
+		t.Fatalf("BC7 round trip off by %d", worst)
+	}
+	if g := os.Getenv("HSE_TEST_CROSSHAIR"); g != "" { // the game's own, for the header
+		b, err := os.ReadFile(g)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(b) != len(dds) || !bytes.Equal(b[:148], dds[:148]) {
+			t.Fatalf("header differs from the game's:\n% x\n% x", b[:148], dds[:148])
+		}
 	}
 }

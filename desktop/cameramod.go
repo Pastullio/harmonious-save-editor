@@ -125,7 +125,7 @@ func (c cameraChoice) hud() bool {
 // hudFiles: the HUD pictures the choice replaces, path -> DDS bytes
 func (c cameraChoice) hudFiles() (map[string][]byte, error) {
 	out := map[string][]byte{}
-	clear := func(s int) []byte { return ddsRGBAAt(image.NewNRGBA(image.Rect(0, 0, s, s)), s) }
+	clear := func(s int) []byte { return ddsBC7(image.NewNRGBA(image.Rect(0, 0, s, s)), s) }
 	if c.Dot == "hide" {
 		out[hudDotFile] = clear(16)
 	}
@@ -137,7 +137,7 @@ func (c cameraChoice) hudFiles() (map[string][]byte, error) {
 		if err != nil {
 			return nil, errors.New("the reticle picture couldn't be read: " + err.Error())
 		}
-		out[hudRingFile] = ddsRGBAAt(img, 128)
+		out[hudRingFile] = ddsBC7(img, 128)
 	}
 	return out, nil
 }
