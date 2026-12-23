@@ -8022,7 +8022,7 @@ const CAMERA_CHOICES = [
 // ready-made reticle (RETICLE_IMGS, drawn by tools/reticles.py from the owner's emblem and Aresmar's logo) or the
 // player's own picture, sent as a 128 px PNG
 const RETICLE_IMGS = /*@@RETICLES@@*/{};
-const RETICLES = [['harmonious', 'Harmonious'], ['harmonious-cyan', 'Harmonious, cyan'], ['aresmar', 'Aresmar'], ['aresmar-orange', 'Aresmar, orange']];
+const RETICLES = [['harmonious', 'Harmonious'], ['harmonious-cyan', 'Harmonious, cyan'], ['aresmar', 'Aresmar'], ['aresmar-orange', 'Aresmar, orange'], ['aresmar-badge', 'Aresmar badge']];
 const CAM_SLIDERS = [
   ['turn', 'cmTurn', 'Third-person turn speed', 'How fast the camera turns with the mouse behind your ship and your traveller. Drag the slider or type a number from 30 to 100. First person and aiming stay as they are.', 30, 100, '%', 'Slowest', 'Game\'s normal', (ch) => Math.round((ch.turn || 1) * 100), (v) => v / 100],
   ['look', 'cmLook', 'Starship free look reaches', 'How far free look turns from straight ahead. At 180° you can look at the ship\'s front, but its aiming circle comes into view there; stopping a little short, say 150°, may keep it out of sight. Used when Starship free look is ticked.', 90, 180, '°', 'A quarter turn', 'All the way round', (ch) => Math.round(ch.look || 180), (v) => v],
