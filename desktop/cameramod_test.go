@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/binary"
+	"image"
+	"image/png"
 	"math"
 	"testing"
 )
@@ -108,5 +112,39 @@ func TestPatchCameraGlobals(t *testing.T) {
 	camFile{bad}.set(cgPhotoModeMaxDistance, math.NaN())
 	if _, err := patchCameraGlobals(bad, cameraChoice{Foot: true}); err == nil {
 		t.Fatal("NaN accepted")
+	}
+}
+
+func TestCameraModHud(t *testing.T) {
+	ch := cameraChoice{Dot: "hide"}
+	if !ch.any() || ch.camera() {
+		t.Fatal("a hidden dot alone is a mod without camera settings")
+	}
+	f, err := ch.hudFiles()
+	if err != nil || len(f) != 1 || len(f[hudDotFile]) != 128+16*16*4 {
+		t.Fatalf("dot: %v %d", err, len(f[hudDotFile]))
+	}
+	for _, b := range f[hudDotFile][128:] {
+		if b != 0 {
+			t.Fatal("the hidden dot isn't see-through")
+		}
+	}
+	// a ready-made or own picture goes in the aiming circle's place at 128 px
+	img := image.NewNRGBA(image.Rect(0, 0, 40, 40))
+	for i := range img.Pix {
+		img.Pix[i] = 255
+	}
+	var buf bytes.Buffer
+	png.Encode(&buf, img)
+	pic := cameraChoice{Ring: "pic", RingPic: "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}
+	f, err = pic.hudFiles()
+	if err != nil || len(f[hudRingFile]) != 128+128*128*4 {
+		t.Fatalf("ring: %v", err)
+	}
+	if (cameraChoice{Ring: "pic"}).any() {
+		t.Fatal("pic without a picture made a mod")
+	}
+	if _, err := (cameraChoice{Ring: "pic", RingPic: "data:image/png;base64,AAAA"}).hudFiles(); err == nil {
+		t.Fatal("a broken picture was accepted")
 	}
 }

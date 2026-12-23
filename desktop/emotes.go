@@ -424,8 +424,10 @@ func buildEmoteMenu(em *emoteMenu, picks []emotePick, anims map[string]bool, ico
 // ------------------------------------------------------------------ icons and names
 
 // ddsRGBA: an uncompressed 32-bit DDS (no mipmaps) of a picture, sized to emoteIconSize square
-func ddsRGBA(img image.Image) []byte {
-	s := emoteIconSize
+func ddsRGBA(img image.Image) []byte { return ddsRGBAAt(img, emoteIconSize) }
+
+// ddsRGBAAt: the picture as an s×s uncompressed BGRA DDS, no mipmaps (the game showed the emote icons made this way)
+func ddsRGBAAt(img image.Image, s int) []byte {
 	dst := image.NewNRGBA(image.Rect(0, 0, s, s))
 	b := img.Bounds()
 	if b.Dx() == s && b.Dy() == s {

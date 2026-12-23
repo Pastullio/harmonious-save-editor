@@ -61,6 +61,28 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('other starships one and a half times', near(f32(m2, 0x4110 + 0x1C), before.sb * 1.5));
     ok('the on-foot camera stays', near(f32(m2, 0x2570 + 0x1C), before.fb));
     ok('free look reaches 150°', Math.abs(f32(m2, 0x4110 + 0x5C) - 150) < 1e-3);
+    // reticle: hide the dot, a ready-made aiming circle, then your own picture (owner 2026-12-23)
+    await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
+    ok('the reticle box offers the ready-made ones', (await p.$$('.cm-ret-tile img')).length >= 4);
+    await p.check('input[name="cmDot"][value="hide"]'); await p.click('[data-ret="pic:harmonious"]');
+    await p.locator('.cm-ret').screenshot({ path: path.join(SP, 'reticle-box.png') });
+    const dotF = mod + '/TEXTURES/UI/HUD/CROSSHAIRDOT.DDS', ringF = mod + '/TEXTURES/UI/HUD/CROSSHAIR.DDS';
+    await p.click('[data-md="camsave"]');
+    for (let i = 0; i < 80 && !fs.existsSync(ringF); i++) await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 300));
+    const dotB = fs.existsSync(dotF) && fs.readFileSync(dotF), ringB = fs.existsSync(ringF) && fs.readFileSync(ringF);
+    ok('the centre dot is see-through', dotB && dotB.length === 128 + 16 * 16 * 4 && dotB.subarray(128).every((x) => x === 0));
+    ok('the aiming circle is the Harmonious reticle', ringB && ringB.length === 128 + 128 * 128 * 4 && ringB.subarray(128).some((x, i) => i % 4 === 3 && x > 200));
+    ok('the camera settings stay in the mod', fs.existsSync(file));
+    await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
+    ok('the choice is remembered', await p.isChecked('input[name="cmDot"][value="hide"]') && await p.isChecked('[data-ret="pic:harmonious"] input'));
+    const pngPath = SP + '/my-reticle.png'; fs.copyFileSync(path.join(__dirname, '../../src/assets/reticles/aresmar.png'), pngPath);
+    const fc = p.waitForEvent('filechooser'); await p.click('[data-ret="pic:own"]'); await (await fc).setFiles(pngPath);
+    await p.waitForSelector('[data-ret="pic:own"] img');
+    const t1 = fs.statSync(ringF).mtimeMs; await p.click('[data-md="camsave"]');
+    for (let i = 0; i < 80; i++) { try { if (fs.statSync(ringF).mtimeMs !== t1) break; } catch (_) {} await new Promise((r) => setTimeout(r, 250)); }
+    await new Promise((r) => setTimeout(r, 300));
+    ok('your own picture goes in its place', JSON.parse(fs.readFileSync(mod + '/cameramod.json')).choice.ringKey === 'own');
     await p.click('[data-md="hudsample"]'); await p.waitForFunction(() => /HUD files for the developer|Send that zip|Couldn/.test(document.body.innerText), null, { timeout: 20000 });
     const ex = R + '/home/Documents/Harmonious Save Editor/Exports';
     ok('the HUD developer zip is saved', fs.existsSync(ex) && fs.readdirSync(ex).some((f) => /^HUD files for the developer .*\.zip$/.test(f)));

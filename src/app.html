@@ -624,6 +624,11 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .mod-parts { list-style: none; margin: 8px 0; padding: 0; }
 .mod-parts li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
 .mod-parts li:first-child { border-top: 0; }
+.cm-ret .cm-ret-row{display:flex;gap:16px;align-items:center;margin-top:8px;flex-wrap:wrap}.cm-ret-h{font-weight:600;font-size:13px;min-width:110px}
+.cm-ret-tiles{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.cm-ret-tile{width:96px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:1px solid var(--line);border-radius:10px;cursor:pointer;text-align:center;background:var(--field)}
+.cm-ret-tile input{position:absolute;opacity:0;pointer-events:none}.cm-ret-tile.on{border-color:var(--sec,var(--accent));box-shadow:0 0 0 3px color-mix(in srgb,var(--sec,var(--accent)) 22%,transparent)}
+.cm-ret-pic{width:64px;height:64px;border-radius:8px;background:radial-gradient(circle,#3c5866,#10202a);display:grid;place-items:center;overflow:hidden}.cm-ret-pic img{width:56px;height:56px}.cm-ret-pic .dim{color:#cde}
+.cm-ret-game{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,255,255,.18)}
 .cm-sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:6px}.cm-sliders .cm-turn{margin:0}
 .cm-turn { display: block; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
 .cm-turn .cm-turn-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
@@ -8011,6 +8016,11 @@ const CAMERA_CHOICES = [
   ['follow', 'Steady follow camera (for recording)', 'On foot the camera sits centred behind your traveller, a little further back, and stops swinging ahead when you run.'],
 ];
 // sliders: [key, id, title, help, min, max, unit, low end, high end, from choice, to choice]
+// Reticle (owner 2026-12-23): the on-foot centre dot can be hidden; the aiming circle hidden or swapped for a
+// ready-made reticle (RETICLE_IMGS, drawn by tools/reticles.py from the owner's emblem and Aresmar's logo) or the
+// player's own picture, sent as a 128 px PNG
+const RETICLE_IMGS = /*@@RETICLES@@*/{};
+const RETICLES = [['harmonious', 'Harmonious'], ['harmonious-cyan', 'Harmonious, cyan'], ['aresmar', 'Aresmar'], ['aresmar-orange', 'Aresmar, orange']];
 const CAM_SLIDERS = [
   ['turn', 'cmTurn', 'Third-person turn speed', 'How fast the camera turns with the mouse behind your ship and your traveller. Drag the slider or type a number from 30 to 100. First person and aiming stay as they are.', 30, 100, '%', 'Slowest', 'Game\'s normal', (ch) => Math.round((ch.turn || 1) * 100), (v) => v / 100],
   ['look', 'cmLook', 'Starship free look reaches', 'How far free look turns from straight ahead. At 180° you can look at the ship\'s front, but its aiming circle comes into view there; stopping a little short, say 150°, may keep it out of sight. Used when Starship free look is ticked.', 90, 180, '°', 'A quarter turn', 'All the way round', (ch) => Math.round(ch.look || 180), (v) => v],
@@ -8020,9 +8030,31 @@ const CAM_SLIDERS = [
 function camFormHtml(ch) {
   const slider = ([k, id, tt, d, mn, mx, u, lo, hi, from]) => { const v = from(ch); return `<div class="cm-turn" data-sl="${k}" data-min="${mn}" data-max="${mx}"><b>${tt}</b><br><span class="dim">${d}</span><div class="cm-turn-row"><input type="range" id="${id}" class="cm-r" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(tt)}"><span class="cm-turn-num"><input type="number" id="${id}N" class="cm-n" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(tt)} in ${u === '%' ? 'percent' : 'degrees'}">${u}</span></div><div class="cm-turn-ends dim"><span>${lo}</span><span>${hi}</span></div></div>`; };
   return `<div class="cm-list">${CAMERA_CHOICES.map(([k, tt, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${tt}</b><br><span class="dim">${d}</span></span></label>`).join('')}
-      <div class="cm-sliders">${CAM_SLIDERS.map(slider).join('')}</div></div>`;
+      <div class="cm-sliders">${CAM_SLIDERS.map(slider).join('')}</div>
+      <div class="cm-turn cm-ret"><b>Reticle</b><br><span class="dim">The marks in the middle of the screen. They're pictures in the game's files, so the mod swaps them. The Boltcaster's dot is its own picture and stays as it is.</span>
+        <div class="cm-ret-row"><span class="cm-ret-h">Centre dot</span><label class="check small"><input type="radio" name="cmDot" value=""${ch.dot !== 'hide' ? ' checked' : ''}> The game's own</label><label class="check small"><input type="radio" name="cmDot" value="hide"${ch.dot === 'hide' ? ' checked' : ''}> Hide it</label></div>
+        <div class="cm-ret-h" style="margin-top:8px">Aiming circle <span class="dim small">(on foot and the ship's)</span></div>
+        <div class="cm-ret-tiles" role="radiogroup" aria-label="Aiming circle">
+          ${[['', 'The game\'s own', ''], ['hide', 'Hidden', '']].concat(RETICLES.map(([k, n]) => ['pic:' + k, n, RETICLE_IMGS[k] || ''])).concat([['pic:own', 'Your picture', ch.ringKey === 'own' ? ch.ringPic || '' : '']]).map(([v, n, img]) => {
+            const on = v === '' ? !ch.ring : v === 'hide' ? ch.ring === 'hide' : ch.ring === 'pic' && 'pic:' + (ch.ringKey || '') === v;
+            return `<label class="cm-ret-tile${on ? ' on' : ''}" data-ret="${v}"><input type="radio" name="cmRing" value="${v}"${on ? ' checked' : ''}><span class="cm-ret-pic">${img ? `<img src="${img}" alt="">` : v === 'hide' ? '<span class="dim small">none</span>' : v === 'pic:own' ? '<span class="dim small">Choose…</span>' : '<span class="cm-ret-game"></span>'}</span><span class="small">${n}</span></label>`; }).join('')}
+          <input type="file" id="cmRetFile" accept="image/png,image/jpeg,image/webp" hidden>
+        </div></div></div>`;
 }
 function camFormWire(b) {
+  const tiles = b.querySelectorAll('.cm-ret-tile'), fi = $('#cmRetFile', b);
+  const mark = () => tiles.forEach((t) => t.classList.toggle('on', $('input', t).checked));
+  tiles.forEach((t) => $('input', t).addEventListener('change', () => { if (t.dataset.ret === 'pic:own' && !t.dataset.pic && !$('img', t)) fi.click(); mark(); }));
+  const own = b.querySelector('[data-ret="pic:own"]');
+  if (own) own.addEventListener('dblclick', () => fi.click());
+  if (fi) fi.onchange = async () => {
+    const f = fi.files[0]; fi.value = ''; if (!f) return;
+    try {
+      const img = await createImageBitmap(f), cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const k = Math.min(128 / img.width, 128 / img.height); cv.getContext('2d').drawImage(img, (128 - img.width * k) / 2, (128 - img.height * k) / 2, img.width * k, img.height * k);
+      const url = cv.toDataURL('image/png'); own.dataset.pic = url; $('.cm-ret-pic', own).innerHTML = `<img src="${url}" alt="">`; $('input', own).checked = true; mark();
+    } catch (e) { toast('Couldn\'t read that picture: ' + e.message, true); }
+  };
   b.querySelectorAll('[data-sl]').forEach((box) => {
     const mn = +box.dataset.min, mx = +box.dataset.max, tr = $('.cm-r', box), tn = $('.cm-n', box);
     const fill = () => tr.style.setProperty('--fill', ((tr.value - mn) / (mx - mn) * 100) + '%'); fill();
@@ -8033,10 +8065,14 @@ function camFormWire(b) {
 }
 function camFormRead(b) {
   const ch = {}; b.querySelectorAll('[data-cam]').forEach((c) => { ch[c.dataset.cam] = c.checked; });
+  const dot = b.querySelector('input[name="cmDot"]:checked'); if (dot && dot.value) ch.dot = dot.value;
+  const rv = (b.querySelector('input[name="cmRing"]:checked') || {}).value || '';
+  if (rv === 'hide') ch.ring = 'hide';
+  else if (rv.startsWith('pic:')) { const k = rv.slice(4), t = b.querySelector(`[data-ret="${rv}"]`), img = t && $('img', t); const url = k === 'own' ? (t && t.dataset.pic) || (img && img.src) : RETICLE_IMGS[k]; if (url) { ch.ring = 'pic'; ch.ringKey = k; ch.ringPic = url; } }
   CAM_SLIDERS.forEach(([k, id, , , mn, mx, , , , , to]) => { const n = $('#' + id + 'N', b), r = $('#' + id, b); ch[k] = to(Math.max(mn, Math.min(mx, Math.round(+n.value || +r.value)))); });
   return ch;
 }
-const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001);
+const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001 || ch.dot === 'hide' || !!ch.ring);
 async function saveCameraMod(ch) {
   const d = await (await api('/api/cameramod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ch || {}) })).json();
   if (d.on) try { localStorage.setItem('hse-camera-last', JSON.stringify(ch)); } catch (_) {}
@@ -8265,6 +8301,7 @@ PAGES.mods = (el) => {
     const qn = Object.keys(QUIET.parts).length, anyOn = cam.on || QUIET.on || EMO.on;
     const lastCam = lastMod('hse-camera-last'), lastQuiet = lastMod('hse-quiet-last');
     const camClash = others.filter((m) => m.camera);
+    const hudClash = others.filter((m) => m.hud);
     const nm = (id) => { const i = dbItem(id) || dbItem('^' + soundKey(id)); return i ? i.name : id.replace(/^\^/, ''); };
     let pick = MODS.pick || (() => { try { return localStorage.getItem('hse-mods-pick'); } catch (_) { return null; } })() || 'cam';
     if (!['cam', 'quiet', 'emo', 'folder'].includes(pick)) pick = 'cam';
@@ -8281,6 +8318,7 @@ PAGES.mods = (el) => {
     if (pick === 'cam') pane = `<section class="panel mod-card" id="modCam">${head('cam', 'Turn the camera all the way round, take photo mode further, fly a free camera for filming and slow the third-person swing.')}
         ${cam.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. Save it again so it matches the new files.</p>' : ''}
         ${camClash.length ? `<p class="sw-quietnote warn" data-keep>${camClash.map((m) => '<b>' + esc(m.name) + '</b>').join(', ')} also change${camClash.length > 1 ? '' : 's'} the camera settings. The game only takes one copy of that file, so only one of them works.</p>` : ''}
+        ${hudClash.length ? `<p class="sw-quietnote warn" data-keep>${hudClash.map((m) => '<b>' + esc(m.name) + '</b>').join(', ')} also change${hudClash.length > 1 ? '' : 's'} the centre dot or the aiming circle. If you change them here too, only one of the two shows.</p>` : ''}
         ${camFormHtml(ch)}
         <div class="mod-acts"><span class="dim small" style="margin-right:auto">Hiding the centre dot or the ship's aiming circle? <button class="link small" type="button" data-md="hudsample">Save HUD files for the developer</button></span>${cam.on ? '<button class="btn danger ghost" type="button" data-md="camoff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="camsave">${cam.on ? 'Save changes' : 'Make the mod'}</button></div>
       </section>`;

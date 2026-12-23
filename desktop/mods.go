@@ -17,6 +17,11 @@ type otherMod struct {
 	Name   string `json:"name"`
 	Files  int    `json:"files"`
 	Camera bool   `json:"camera"` // holds its own GCCAMERAGLOBALS.GLOBAL.MBIN
+	Hud    bool   `json:"hud"`    // holds its own centre dot or aiming circle (CROSSHAIRDOT.DDS, CROSSHAIR.DDS)
+}
+
+func hudFileName(n string) bool {
+	return strings.EqualFold(n, "CROSSHAIRDOT.DDS") || strings.EqualFold(n, "CROSSHAIR.DDS")
 }
 
 func modsFolder() (string, bool) {
@@ -58,6 +63,9 @@ func otherMods(dir string) []otherMod {
 				m.Files++
 				if strings.EqualFold(d.Name(), "GCCAMERAGLOBALS.GLOBAL.MBIN") {
 					m.Camera = true
+				}
+				if hudFileName(d.Name()) {
+					m.Hud = true
 				}
 			}
 			return nil
