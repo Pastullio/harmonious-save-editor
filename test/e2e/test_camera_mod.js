@@ -14,6 +14,7 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     { env: { ...process.env, HOME: R + '/home', XDG_CONFIG_HOME: R + '/cfg', HSE_BLENDER: '/nonexistent', HSE_GAME: game + '/PCBANKS' } });
   const url = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  await p.addInitScript(() => { if (!sessionStorage.getItem('hse-t')) { sessionStorage.setItem('hse-t', '1'); localStorage.setItem('hse-folds', JSON.stringify({ 'cam-choices': true, 'cam-turn': true, 'cam-corvDist': true, 'cam-shipDist': true, 'cam-reticle': true })); } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   try {
     await p.goto(url); await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#settingsBtn', { timeout: 60000 });
@@ -52,6 +53,11 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('ship free look all the way round by default', Math.abs(f32(m, 0x4110 + 0x5C) - 180) < 1e-3);
     await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
     const before = { cb: f32(m, 0x3340 + 0x1C), cu: f32(m, 0x3340 + 0xC4), sb: f32(m, 0x4110 + 0x1C), fb: f32(m, 0x2570 + 0x1C) };
+    // folding boxes (owner 2026-12-23): closed until opened, the value on the title line, remembered
+    ok('a slider box starts folded with its value on the title', await p.evaluate(() => { const d = document.querySelector('[data-sl="look"]'); return d && !d.open && /180°/.test(d.querySelector('summary').textContent); }));
+    await p.click('[data-sl="look"] > summary'); await p.waitForTimeout(150);
+    ok('…opens and is remembered', await p.evaluate(() => document.querySelector('[data-sl="look"]').open && JSON.parse(localStorage.getItem('hse-folds'))['cam-look'] === true));
+    ok('the Camera box counts what is on', /\d of 5 on/.test(await p.textContent('[data-val="choices"]')));
     for (const [id, v] of [['cmCorv', '200'], ['cmShip', '150'], ['cmLook', '150']]) { await p.fill('#' + id + 'N', v); await p.press('#' + id + 'N', 'Tab'); }
     await p.click('[data-md="camsave"]');
     for (let i = 0; i < 80; i++) { try { if (Math.abs(f32(fs.readFileSync(file), 0x4110 + 0x5C) - 150) < 1e-3) break; } catch (_) {} await new Promise((r) => setTimeout(r, 250)); }

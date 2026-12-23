@@ -14,7 +14,7 @@ const [FX, BANKS, SP] = process.argv.slice(2); const fails = []; const ok = (n, 
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: +(process.env.VW || 1500), height: 1000 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   try {
-    await p.addInitScript(() => { localStorage.setItem('hse-find-asked', '1'); });
+    await p.addInitScript(() => { localStorage.setItem('hse-find-asked', '1'); localStorage.setItem('hse-folds', JSON.stringify({ 'emo-gestures': true })); });
     await p.goto(url); await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)');
     await p.evaluate(() => go('mods'));
     await p.waitForSelector('[data-mod="emo"]'); await p.click('[data-mod="emo"]');
