@@ -9772,7 +9772,8 @@ function camFormHtml(ch) {
   const nOn = CAMERA_CHOICES.filter(([k]) => ch[k]).length;
   return `<div class="cm-list"><details class="cm-turn mfold cm-choices"${foldAttr('cam-choices')}><summary><b>Camera</b><span class="mf-val" data-val="choices">${nOn} of ${CAMERA_CHOICES.length} on</span></summary>${CAMERA_CHOICES.map(([k, tt, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${tt}</b><br><span class="dim">${d}</span></span></label>`).join('')}</details>
       <div class="cm-sliders">${CAM_SLIDERS.map(slider).join('')}</div>
-      </div>`; // the Reticle box (owner 2026-12-23) is gone: the game ignores replacement pictures in MODS (cameramod.go hudSwapsWork)
+      <details class="cm-turn mfold cm-dot"${foldAttr('cam-dot')}><summary><b>Mouse dot</b><span class="mf-val" data-val="ret">${ch.dot === 'hide' ? 'Hidden' : 'Shown'}</span></summary><label class="check cm-row"><input type="checkbox" name="cmDot" value="hide"${ch.dot === 'hide' ? ' checked' : ''}> <span><b>Hide the dot in the middle of the screen</b><br><span class="dim">Playing with a mouse, a dot sits in the middle of the screen in other views too. It is the Boltcaster's dot, so the Boltcaster loses its dot as well. The aiming circles stay as they are.</span></span></label></details>
+      </div>`; // only the mouse dot of the old Reticle box (owner 2026-12-23): the circle swaps did nothing in the game (cameramod.go hudSwapsWork)
 }
 function camFormWire(b) {
   const tiles = b.querySelectorAll('.cm-ret-tile'), fi = $('#cmRetFile', b);
@@ -9780,10 +9781,7 @@ function camFormWire(b) {
   const sumUp = () => {
     if (chVal) { const all = b.querySelectorAll('[data-cam]'); chVal.textContent = [...all].filter((c) => c.checked).length + ' of ' + all.length + ' on'; }
     if (!retVal) return;
-    const dot = (b.querySelector('input[name="cmDot"]:checked') || {}).value === 'hide' ? 'dot hidden' : '';
-    const t = [...tiles].find((x) => $('input', x).checked), v = t ? t.dataset.ret : '';
-    const ring = !v ? '' : v === 'hide' ? 'circle hidden' : 'circle: ' + t.lastElementChild.textContent;
-    retVal.textContent = [dot, ring].filter(Boolean).join(', ') || 'the game\'s own';
+    retVal.textContent = (b.querySelector('input[name="cmDot"]:checked') || {}).value === 'hide' ? 'Hidden' : 'Shown';
   };
   const mark = () => { tiles.forEach((t) => t.classList.toggle('on', $('input', t).checked)); sumUp(); };
   b.querySelectorAll('[data-cam], input[name="cmDot"]').forEach((c) => c.addEventListener('change', sumUp));
@@ -9816,7 +9814,7 @@ function camFormRead(b) {
   CAM_SLIDERS.forEach(([k, id, , , mn, mx, , , , , to]) => { const n = $('#' + id + 'N', b), r = $('#' + id, b); ch[k] = to(Math.max(mn, Math.min(mx, Math.round(+n.value || +r.value)))); });
   return ch;
 }
-const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001);
+const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || ch.dot === 'hide' || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001);
 async function saveCameraMod(ch) {
   const d = await (await api('/api/cameramod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ch || {}) })).json();
   if (d.on) try { localStorage.setItem('hse-camera-last', JSON.stringify(ch)); } catch (_) {}
@@ -10051,7 +10049,7 @@ PAGES.mods = (el) => {
     const camN = CAMERA_CHOICES.filter(([k]) => cam.on && cam.choice && cam.choice[k]).length, camTurn = cam.on && cam.choice && cam.choice.turn > 0 && cam.choice.turn < 0.999 ? Math.round(cam.choice.turn * 100) : 0;
     const qOff = Object.values(QUIET.parts).filter((v) => v === 'off').length, emN = EMO.on && EMO.mod ? (EMO.mod.picks || []).length : 0;
     const sub = {
-      cam: cam.on ? [camN && plural(camN, 'change'), camTurn && 'turn ' + camTurn + ' %'].filter(Boolean).join(' · ') || 'On' : 'Not made',
+      cam: cam.on ? [camN && plural(camN, 'change'), camTurn && 'turn ' + camTurn + ' %', cam.choice && cam.choice.dot === 'hide' && 'no dot'].filter(Boolean).join(' · ') || 'On' : 'Not made',
       quiet: QUIET.on ? [qOff && plural(qOff, 'sound') + ' off', qn - qOff && (qn - qOff) + ' up close'].filter(Boolean).join(' · ') : 'Not made',
       emo: EMO.on ? plural(emN, 'gesture') : 'Not made',
     };
