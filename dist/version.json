@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.22.1940",
-  "date": "2026-12-22",
-  "size": 15964672,
-  "sha256": "5dae28919df36ab607dfe109156a126c67c679673b79834eef9669c3a0ca57d2",
-  "notes": "Optimise no longer raises the class of a corvette's own modules (Flight Control, Corvette Pulse Engine, Corvette Launch Thruster): the game makes them again from the build's parts every time it loads, so those changes never stuck.\nBuild check › Speed modules lists which part gives each module and which parts would give a better class (the game keeps three of each).\nThe safe boost limit is now 1.30, redone with the classes the game really gave the test corvettes.\nSave to game writes both files of the slot (restore point and autosave), so the game loads your changes whichever it picks.\nSave this corvette for the developer works again (the zip was refused).",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.22.1940/HarmoniousSaveEditor.exe",
+  "version": "2026.12.23.1806",
+  "date": "2026-12-23",
+  "size": 16134144,
+  "sha256": "a9f60fb46427ca9730c89dc097c50a711060abb5596db427824942d8267b0baa",
+  "notes": "New mod: Way of Motion adds any of your traveller's animations to the game's Gestures row, each shown playing on your traveller before you pick it, with its own name and pose icon.\nThe Mods page is now a list with one panel per mod: Harmonious Lens (camera), Silent Meditation (quiet parts) and Way of Motion (gestures).\nHarmonious Lens: separate camera distance sliders for corvettes and other starships (up to 250%), so big ships fit on screen.\nHarmonious Lens: free look range from 90 to 180 degrees; stop a little short to keep the ship's aiming circle out of view.\nMods page sections fold away and show their current setting on the title line.",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.23.1806/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
