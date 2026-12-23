@@ -1,5 +1,16 @@
 [
  {
+  "version": "2026.12.23.1806",
+  "date": "2026-12-23",
+  "notes": [
+   "New mod: Way of Motion adds any of your traveller's animations to the game's Gestures row, each shown playing on your traveller before you pick it, with its own name and pose icon.",
+   "The Mods page is now a list with one panel per mod: Harmonious Lens (camera), Silent Meditation (quiet parts) and Way of Motion (gestures).",
+   "Harmonious Lens: separate camera distance sliders for corvettes and other starships (up to 250%), so big ships fit on screen.",
+   "Harmonious Lens: free look range from 90 to 180 degrees; stop a little short to keep the ship's aiming circle out of view.",
+   "Mods page sections fold away and show their current setting on the title line."
+  ]
+ },
+ {
   "version": "2026.12.22.1940",
   "date": "2026-12-22",
   "notes": [

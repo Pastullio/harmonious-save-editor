@@ -16,11 +16,25 @@ package main
 //          foot) scales how fast the third-person cameras turn: each follow camera's HorizRotationAngleMaxPerFrame and
 //          VertRotationSpeed, and ShipCamLookInterp (the ship's free look). MouseSensitivity is left alone: it also
 //          drives first person and aiming
+//   look   (owner 2026-12-23, a player's screenshot: turned 180° the ship's aiming circle comes into view) how far the
+//          ship's free look turns, 90-180° (LookStickLimitAngle; 180 when not set)
+//   shipDist, corvDist (same player: on his big ship the camera sat on the nose) how far back and up the starship
+//          follow cameras sit, 1-2.5 × the game's (BackMin/MaxDistance, UpMin/MaxDistance); corvettes have their own
+//          (CorvetteFollowCam), as a corvette can be several times a fighter's size. The game reads them when it starts,
+//          so there is no changing them while playing
+//   dot    (owner 2026-12-23, a player asked for the Nexus "remove the white dot" mod) "hide": the on-foot centre dot
+//          (TEXTURES/UI/HUD/CROSSHAIRDOT.DDS, 16 px, named in metadata/ui/hud/playerhud.mbin) see-through
+//   ring   "hide" or "pic": the aiming circle (TEXTURES/UI/HUD/CROSSHAIR.DDS, 128 px, named in both playerhud.mbin
+//          and shiphud.mbin) see-through, or ringPic (a PNG from the page: a ready-made reticle or the player's own)
+//          in its place. Written as uncompressed BGRA DDS like the emote icons, which the game showed; the game's
+//          own are BC7. Which on-screen marks these two files are was read from the HUD files, NOT yet seen in the
+//          game
 
 import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"image"
 	"math"
 	"net/http"
 	"os"
@@ -49,6 +63,8 @@ const (
 	cfVelocityAnticipate = 0xD8
 	cfVertRotationMax    = 0xE8
 	cfVertRotationMin    = 0xEC
+	cfUpMaxDistance      = 0xC4
+	cfUpMinDistance      = 0xC8
 )
 
 // GcCameraGlobals fields used here
@@ -75,18 +91,97 @@ var followCams = []int{0x1250, 0x1470, 0x1AD0, 0x2570, 0x2CE0, 0x2DF0} // Airbor
 // AlienShip, Corvette, Dropship, RobotShip, RoyalShip, SailShip, ScienceShip, Shuttle, Spaceship
 var shipCams = []int{0x09D0, 0x3340, 0x3450, 0x3BC0, 0x3CD0, 0x3DE0, 0x3EF0, 0x4000, 0x4110}
 
+const corvetteCam = 0x3340
+
 type cameraChoice struct {
-	Foot   bool `json:"foot"`
-	Ship   bool `json:"ship"`
-	Photo  bool `json:"photo"`
-	Film   bool `json:"film"`
-	Follow bool    `json:"follow"`
-	Turn   float64 `json:"turn,omitempty"` // 0.3-1 of the game's speed; 0 or 1 leaves it
+	Foot     bool    `json:"foot"`
+	Ship     bool    `json:"ship"`
+	Photo    bool    `json:"photo"`
+	Film     bool    `json:"film"`
+	Follow   bool    `json:"follow"`
+	Turn     float64 `json:"turn,omitempty"`     // 0.3-1 of the game's speed; 0 or 1 leaves it
+	Look     float64 `json:"look,omitempty"`     // ship free look in degrees, 90-180; 0 = 180
+	ShipDist float64 `json:"shipDist,omitempty"` // starship cameras' distance, 1-2.5 × the game's; 0 or 1 leaves it
+	CorvDist float64 `json:"corvDist,omitempty"` // the corvette camera's, the same
+	Dot      string  `json:"dot,omitempty"`      // "hide"
+	Ring     string  `json:"ring,omitempty"`     // "hide" or "pic"
+	RingPic  string  `json:"ringPic,omitempty"`  // data:image/png;base64 for "pic"
+	RingKey  string  `json:"ringKey,omitempty"`  // which ready-made one, or "own" (for the page)
+}
+
+// The HUD pictures, matched by eye to the owner's flight recording (2026-12-23) after a swapped CROSSHAIR.DDS
+// changed nothing on the ship: the starship's aiming circle is CROSSHAIRS/SHIP/OUTERCROSSHAIRSMALL (256 px ring)
+// with the faint OUTERCROSSHAIRLARGE (512) round it; the white dot in the middle on foot is the Boltcaster's
+// dot, which the game uses as the general reticle (Nexus "No Man's Reticle" swaps the same file), plus
+// CROSSHAIRDOT. Every one is written at the game's own size, BC7 with two mip levels.
+const (
+	// lower case: the game finds a replacement picture in MODS only by its lower-case path (owner 2026-12-23: 69
+	// pictures written in capitals, at the game's own size and format, changed nothing; the Nexus No Man's
+	// Reticle mod, which works, is textures/ui/hud/crosshairs/boltcaster.dot.dds, a 16 px DXT1). .MBIN files in
+	// capitals do load (the camera settings, the emote list).
+	hudDotFile       = "textures/ui/hud/crosshairdot.dds"
+	hudBoltDotFile   = "textures/ui/hud/crosshairs/boltcaster.dot.dds"
+	hudRingFile      = "textures/ui/hud/crosshairs/ship/outercrosshairsmall.dds"
+	hudRingOuterFile = "textures/ui/hud/crosshairs/ship/outercrosshairlarge.dds"
+	hudRingSize      = 256
+)
+
+func (c cameraChoice) camera() bool {
+	return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() || distOf(c.ShipDist) > 1 || distOf(c.CorvDist) > 1
+}
+
+// hudSwapsWork: the game on 7.x ignores replacement pictures in GAMEDATA\MODS (owner 2026-12-23: three numbered
+// test packs of 69 HUD pictures, capitals or lower case, BC7 or plain, and the Nexus No Man's Reticle mod itself,
+// all changed nothing). The reticle choices are kept but never written until that changes.
+const hudSwapsWork = false
+
+func (c cameraChoice) hud() bool {
+	if !hudSwapsWork {
+		return false
+	}
+	return c.Dot == "hide" || c.Ring == "hide" || (c.Ring == "pic" && c.RingPic != "")
+}
+
+// hudFiles: the HUD pictures the choice replaces, path -> DDS bytes
+func (c cameraChoice) hudFiles() (map[string][]byte, error) {
+	out := map[string][]byte{}
+	clear := func(s int) []byte { return ddsBC7(image.NewNRGBA(image.Rect(0, 0, s, s)), s) }
+	if c.Dot == "hide" {
+		out[hudDotFile] = clear(16)
+		out[hudBoltDotFile] = clear(128)
+	}
+	switch c.Ring {
+	case "hide":
+		out[hudRingFile] = clear(hudRingSize)
+		out[hudRingOuterFile] = clear(512)
+	case "pic":
+		img, err := decodeDataPNG(c.RingPic)
+		if err != nil {
+			return nil, errors.New("the reticle picture couldn't be read: " + err.Error())
+		}
+		out[hudRingFile] = ddsBC7(img, hudRingSize)
+		out[hudRingOuterFile] = clear(512) // the faint outer ring belongs to the game's circle
+	}
+	return out, nil
 }
 
 func (c cameraChoice) turning() bool { return c.Turn > 0 && c.Turn < 0.999 }
 
-func (c cameraChoice) any() bool { return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() }
+func distOf(v float64) float64 {
+	if v <= 1.001 {
+		return 1
+	}
+	return math.Min(v, 2.5)
+}
+
+func (c cameraChoice) lookDeg() float64 {
+	if c.Look <= 0 {
+		return 180
+	}
+	return math.Max(90, math.Min(180, c.Look))
+}
+
+func (c cameraChoice) any() bool { return c.camera() || c.hud() }
 
 type cameraMod struct {
 	By     string            `json:"by"`
@@ -128,7 +223,9 @@ func cameraGlobalsPath() string {
 
 type camFile struct{ b []byte }
 
-func (c camFile) f(p int) float64 { return float64(math.Float32frombits(binary.LittleEndian.Uint32(c.b[camData+p:]))) }
+func (c camFile) f(p int) float64 {
+	return float64(math.Float32frombits(binary.LittleEndian.Uint32(c.b[camData+p:])))
+}
 func (c camFile) set(p int, v float64) {
 	binary.LittleEndian.PutUint32(c.b[camData+p:], math.Float32bits(float32(v)))
 }
@@ -171,7 +268,7 @@ func patchCameraGlobals(b []byte, ch cameraChoice) ([]byte, error) {
 		if !followNameOK(c, p) {
 			return nil, errors.New("the game's camera settings aren't laid out as expected")
 		}
-		for _, f := range []int{cfHorizRotMaxFrame, cfVertRotationSpeed, cfBackMaxDistance, cfBackMinDistance, cfLookStickLimit, cfOffsetX, cfVelocityAnticipate, cfVertRotationMax, cfVertRotationMin} {
+		for _, f := range []int{cfHorizRotMaxFrame, cfVertRotationSpeed, cfBackMaxDistance, cfBackMinDistance, cfLookStickLimit, cfOffsetX, cfVelocityAnticipate, cfVertRotationMax, cfVertRotationMin, cfUpMaxDistance, cfUpMinDistance} {
 			if !sane(c.f(p + f)) {
 				return nil, errors.New("the game's camera settings aren't laid out as expected")
 			}
@@ -198,7 +295,18 @@ func patchCameraGlobals(b []byte, ch cameraChoice) ([]byte, error) {
 	if ch.Ship {
 		for _, p := range shipCams {
 			vert(p)
-			c.set(p+cfLookStickLimit, camAngle(c.f(p+cfLookStickLimit), 180))
+			c.set(p+cfLookStickLimit, camAngle(c.f(p+cfLookStickLimit), ch.lookDeg()))
+		}
+	}
+	for _, p := range shipCams {
+		k := distOf(ch.ShipDist)
+		if p == corvetteCam {
+			k = distOf(ch.CorvDist)
+		}
+		if k > 1 {
+			for _, f := range []int{cfBackMinDistance, cfBackMaxDistance, cfUpMinDistance, cfUpMaxDistance} {
+				c.set(p+f, c.f(p+f)*k)
+			}
 		}
 	}
 	if ch.Photo {
@@ -241,30 +349,44 @@ func writeCameraMod(ch cameraChoice) (*cameraMod, string, error) {
 	if !ch.any() {
 		return nil, dir, os.RemoveAll(dir)
 	}
-	src := cameraGlobalsPath()
-	if src == "" {
-		return nil, dir, errors.New("DryDock couldn't find the game's camera settings in its files")
+	files := map[string][]byte{}
+	if hudSwapsWork {
+		f, err := ch.hudFiles()
+		if err != nil {
+			return nil, dir, err
+		}
+		files = f
 	}
-	b, err := gameFile(src)
-	if err != nil {
-		return nil, dir, err
-	}
-	out, err := patchCameraGlobals(b, ch)
-	if err != nil {
-		return nil, dir, err
+	if ch.camera() {
+		src := cameraGlobalsPath()
+		if src == "" {
+			return nil, dir, errors.New("DryDock couldn't find the game's camera settings in its files")
+		}
+		b, err := gameFile(src)
+		if err != nil {
+			return nil, dir, err
+		}
+		out, err := patchCameraGlobals(b, ch)
+		if err != nil {
+			return nil, dir, err
+		}
+		files[strings.ToUpper(src)] = out
 	}
 	tmp := dir + ".new"
 	os.RemoveAll(tmp)
-	rel := strings.ToUpper(src)
-	p := filepath.Join(tmp, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return nil, dir, err
+	m := &cameraMod{By: "Harmonious DryDock", Made: time.Now().Format(time.RFC3339), Stamp: gameStamp(), Choice: ch}
+	for rel, out := range files {
+		p := filepath.Join(tmp, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			os.RemoveAll(tmp)
+			return nil, dir, err
+		}
+		if err := os.WriteFile(p, out, 0o644); err != nil {
+			os.RemoveAll(tmp)
+			return nil, dir, err
+		}
+		m.Files = append(m.Files, rel)
 	}
-	if err := os.WriteFile(p, out, 0o644); err != nil {
-		os.RemoveAll(tmp)
-		return nil, dir, err
-	}
-	m := &cameraMod{By: "Harmonious DryDock", Made: time.Now().Format(time.RFC3339), Stamp: gameStamp(), Choice: ch, Files: []string{rel}}
 	sort.Strings(m.Files)
 	mb, _ := json.MarshalIndent(m, "", "  ")
 	if err := os.WriteFile(filepath.Join(tmp, cameraManifest), mb, 0o644); err != nil {
@@ -315,7 +437,7 @@ func handleCameraMod(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var ch cameraChoice
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&ch); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 6<<20)).Decode(&ch); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}

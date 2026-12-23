@@ -17,6 +17,16 @@ type otherMod struct {
 	Name   string `json:"name"`
 	Files  int    `json:"files"`
 	Camera bool   `json:"camera"` // holds its own GCCAMERAGLOBALS.GLOBAL.MBIN
+	Hud    bool   `json:"hud"`    // holds its own centre dot or aiming circle (CROSSHAIRDOT.DDS, CROSSHAIR.DDS)
+}
+
+func hudFileName(n string) bool {
+	for _, f := range []string{"CROSSHAIRDOT.DDS", "BOLTCASTER.DOT.DDS", "OUTERCROSSHAIRSMALL.DDS", "OUTERCROSSHAIRLARGE.DDS"} {
+		if strings.EqualFold(n, f) {
+			return true
+		}
+	}
+	return false
 }
 
 func modsFolder() (string, bool) {
@@ -36,7 +46,7 @@ func otherMods(dir string) []otherMod {
 	out := []otherMod{}
 	for _, e := range ents {
 		name := e.Name()
-		if name == cameraModName || name == quietModName || strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".new") || strings.HasSuffix(name, ".old") {
+		if name == cameraModName || name == quietModName || name == emoteModName || strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".new") || strings.HasSuffix(name, ".old") {
 			continue
 		}
 		m := otherMod{Name: name}
@@ -58,6 +68,9 @@ func otherMods(dir string) []otherMod {
 				m.Files++
 				if strings.EqualFold(d.Name(), "GCCAMERAGLOBALS.GLOBAL.MBIN") {
 					m.Camera = true
+				}
+				if hudFileName(d.Name()) {
+					m.Hud = true
 				}
 			}
 			return nil

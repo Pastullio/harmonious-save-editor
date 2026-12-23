@@ -14,6 +14,7 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     { env: { ...process.env, HOME: R + '/home', XDG_CONFIG_HOME: R + '/cfg', HSE_BLENDER: '/nonexistent', HSE_GAME: game + '/PCBANKS' } });
   const url = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  await p.addInitScript(() => { if (!sessionStorage.getItem('hse-t')) { sessionStorage.setItem('hse-t', '1'); localStorage.setItem('hse-folds', JSON.stringify({ 'cam-choices': true, 'cam-turn': true, 'cam-corvDist': true, 'cam-shipDist': true, 'cam-reticle': true })); } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   try {
     await p.goto(url); await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#settingsBtn', { timeout: 60000 });
@@ -25,8 +26,12 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('Settings opens the Mods page', await p.isVisible('[data-s="mods"][aria-current="page"]'));
     ok('the page lists the five choices', (await p.$$('[data-cam]')).length === 5);
     ok('no Remove before there is a mod', !(await p.$('[data-md="camoff"]')));
-    ok('the other mods are listed', /FarCam/.test(await p.textContent('#modsWrap')) && /Clouds/.test(await p.textContent('#modsWrap')));
     ok('the clash with another camera mod is pointed out', /FarCam<\/b> also changes the camera/.test(await p.innerHTML('#modCam')));
+    ok('the list counts the other mods', /2 other mods/.test(await p.textContent('[data-mod="folder"]')));
+    await p.click('[data-mod="folder"]'); await p.waitForSelector('#modFolder');
+    ok('the other mods are listed', /FarCam/.test(await p.textContent('#modFolder')) && /Clouds/.test(await p.textContent('#modFolder')));
+    await p.click('[data-mod="cam"]'); await p.waitForSelector('#modCam [data-cam="foot"]');
+    ok('the list names the mods', /Harmonious Lens/.test(await p.textContent('.mods-nav')) && /Silent Meditation/.test(await p.textContent('.mods-nav')) && /Way of Motion/.test(await p.textContent('.mods-nav')));
     for (const k of ['foot', 'ship', 'film']) await p.check(`[data-cam="${k}"]`);
     await p.$eval('#cmTurn', (r) => { r.value = '60'; r.dispatchEvent(new Event('input')); });
     ok('the box follows the slider', (await p.inputValue('#cmTurnN')) === '60');
@@ -35,7 +40,7 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     await p.fill('#cmTurnN', '60'); await p.press('#cmTurnN', 'Tab');
     await p.evaluate(() => document.querySelectorAll('*').forEach((e) => { if (e.scrollTop) e.scrollTop = 0; })); await p.screenshot({ path: path.join(SP, 'mods-page.png') });
     await p.click('[data-md="camsave"]');
-    await p.waitForFunction(() => /Camera mod saved/.test(document.body.innerText), null, { timeout: 15000 });
+    await p.waitForFunction(() => /Harmonious Lens saved/.test(document.body.innerText), null, { timeout: 15000 });
     const file = mod + '/GCCAMERAGLOBALS.GLOBAL.MBIN';
     ok('the mod is written', fs.existsSync(file) && fs.existsSync(mod + '/cameramod.json'));
     const m = fs.readFileSync(file);
@@ -44,6 +49,28 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('the build camera flies 100 km', Math.abs(f32(m, 0x4D08) - 100000) < 1);
     ok('photo mode left alone', Math.abs(f32(m, 0x4F38) - 150) < 1e-3);
     ok('the ship turns at 60%', Math.abs(f32(m, 0x4110 + 0x50) - 0.6 * 10) < 1e-3 && Math.abs(f32(m, 0x4FA4) - 0.6 * 8) < 1e-3);
+    // ship and corvette distances, free look range (owner 2026-12-23)
+    ok('ship free look all the way round by default', Math.abs(f32(m, 0x4110 + 0x5C) - 180) < 1e-3);
+    await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
+    const before = { cb: f32(m, 0x3340 + 0x1C), cu: f32(m, 0x3340 + 0xC4), sb: f32(m, 0x4110 + 0x1C), fb: f32(m, 0x2570 + 0x1C) };
+    // folding boxes (owner 2026-12-23): closed until opened, the value on the title line, remembered
+    ok('a slider box starts folded with its value on the title', await p.evaluate(() => { const d = document.querySelector('[data-sl="look"]'); return d && !d.open && /180°/.test(d.querySelector('summary').textContent); }));
+    await p.click('[data-sl="look"] > summary'); await p.waitForTimeout(150);
+    ok('…opens and is remembered', await p.evaluate(() => document.querySelector('[data-sl="look"]').open && JSON.parse(localStorage.getItem('hse-folds'))['cam-look'] === true));
+    ok('the Camera box counts what is on', /\d of 5 on/.test(await p.textContent('[data-val="choices"]')));
+    for (const [id, v] of [['cmCorv', '200'], ['cmShip', '150'], ['cmLook', '150']]) { await p.fill('#' + id + 'N', v); await p.press('#' + id + 'N', 'Tab'); }
+    await p.click('[data-md="camsave"]');
+    for (let i = 0; i < 80; i++) { try { if (Math.abs(f32(fs.readFileSync(file), 0x4110 + 0x5C) - 150) < 1e-3) break; } catch (_) {} await new Promise((r) => setTimeout(r, 250)); }
+    await new Promise((r) => setTimeout(r, 300));
+    const m2 = fs.readFileSync(file), near = (a, b) => Math.abs(a - b) < 1e-3 * Math.max(1, Math.abs(b));
+    ok('the corvette camera sits twice as far back and up', near(f32(m2, 0x3340 + 0x1C), before.cb * 2) && near(f32(m2, 0x3340 + 0xC4), before.cu * 2));
+    ok('other starships one and a half times', near(f32(m2, 0x4110 + 0x1C), before.sb * 1.5));
+    ok('the on-foot camera stays', near(f32(m2, 0x2570 + 0x1C), before.fb));
+    ok('free look reaches 150°', Math.abs(f32(m2, 0x4110 + 0x5C) - 150) < 1e-3);
+    // no Reticle box: the game ignores replacement pictures in MODS (owner 2026-12-23)
+    await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
+    ok('there is no reticle box', (await p.$$('.cm-ret')).length === 0 && (await p.$$('[data-md="hudsample"]')).length === 0);
+    ok('no HUD pictures are written', !fs.existsSync(mod + '/textures'));
     // the dialog remembers, and Remove takes it away
     await p.waitForSelector('[data-md="camoff"]');
     ok('the page says it is on', /On/.test(await p.textContent('#modCam .mod-pill')));
@@ -55,9 +82,10 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('Turn off all takes the camera mod away', !fs.existsSync(mod) && fs.existsSync(game + '/MODS/FarCam'));
     await p.waitForSelector('[data-md="allback"]'); await p.click('[data-md="allback"]');
     await p.waitForFunction(() => /back on/.test(document.body.innerText), null, { timeout: 15000 });
+    for (let i = 0; i < 30 && !fs.existsSync(file); i++) await p.waitForTimeout(200);
     ok('Turn them back on puts it back as it was', fs.existsSync(file) && Math.abs(f32(fs.readFileSync(file), 0x4110 + 0x50) - 6) < 1e-3);
     await p.waitForSelector('[data-md="camoff"]'); await p.click('[data-md="camoff"]');
-    await p.waitForFunction(() => /Camera mod removed/.test(document.body.innerText), null, { timeout: 15000 });
+    await p.waitForFunction(() => /Harmonious Lens removed/.test(document.body.innerText), null, { timeout: 15000 });
     ok('Remove takes the folder away', !fs.existsSync(mod));
     // a folder DryDock didn't make is left alone
     fs.mkdirSync(mod, { recursive: true }); fs.writeFileSync(mod + '/someone-elses.txt', 'x');
