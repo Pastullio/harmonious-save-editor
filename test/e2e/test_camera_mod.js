@@ -67,31 +67,10 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('other starships one and a half times', near(f32(m2, 0x4110 + 0x1C), before.sb * 1.5));
     ok('the on-foot camera stays', near(f32(m2, 0x2570 + 0x1C), before.fb));
     ok('free look reaches 150°', Math.abs(f32(m2, 0x4110 + 0x5C) - 150) < 1e-3);
-    // reticle: hide the dot, a ready-made aiming circle, then your own picture (owner 2026-12-23)
+    // no Reticle box: the game ignores replacement pictures in MODS (owner 2026-12-23)
     await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
-    ok('the reticle box offers the ready-made ones', (await p.$$('.cm-ret-tile img')).length >= 4);
-    await p.check('input[name="cmDot"][value="hide"]'); await p.click('[data-ret="pic:harmonious"]');
-    await p.locator('.cm-ret').screenshot({ path: path.join(SP, 'reticle-box.png') });
-    const dotF = mod + '/textures/ui/hud/crosshairs/boltcaster.dot.dds', ringF = mod + '/textures/ui/hud/crosshairs/ship/outercrosshairsmall.dds';
-    await p.click('[data-md="camsave"]');
-    for (let i = 0; i < 80 && !fs.existsSync(ringF); i++) await new Promise((r) => setTimeout(r, 250));
-    await new Promise((r) => setTimeout(r, 300));
-    const dotB = fs.existsSync(dotF) && fs.readFileSync(dotF), ringB = fs.existsSync(ringF) && fs.readFileSync(ringF);
-    ok('the centre dot is see-through', dotB && dotB.length === 20628 && dotB.subarray(84, 88).toString() === 'DX10' && dotB.readUInt32LE(128) === 98);
-    ok('the aiming circle is the Harmonious reticle', ringB && ringB.length === 82068 && ringB.readUInt32LE(128) === 98 && ringB.subarray(148).some((x) => x !== 0));
-    ok('the camera settings stay in the mod', fs.existsSync(file));
-    await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
-    ok('the choice is remembered', await p.isChecked('input[name="cmDot"][value="hide"]') && await p.isChecked('[data-ret="pic:harmonious"] input'));
-    const pngPath = SP + '/my-reticle.png'; fs.copyFileSync(path.join(__dirname, '../../src/assets/reticles/aresmar.png'), pngPath);
-    const fc = p.waitForEvent('filechooser'); await p.click('[data-ret="pic:own"]'); await (await fc).setFiles(pngPath);
-    await p.waitForSelector('[data-ret="pic:own"] img');
-    const t1 = fs.statSync(ringF).mtimeMs; await p.click('[data-md="camsave"]');
-    for (let i = 0; i < 80; i++) { try { if (fs.statSync(ringF).mtimeMs !== t1) break; } catch (_) {} await new Promise((r) => setTimeout(r, 250)); }
-    await new Promise((r) => setTimeout(r, 300));
-    ok('your own picture goes in its place', JSON.parse(fs.readFileSync(mod + '/cameramod.json')).choice.ringKey === 'own');
-    await p.click('[data-md="hudsample"]'); await p.waitForFunction(() => /HUD files for the developer|Send that zip|Couldn/.test(document.body.innerText), null, { timeout: 20000 });
-    const ex = R + '/home/Documents/Harmonious Save Editor/Exports';
-    ok('the HUD developer zip is saved', fs.existsSync(ex) && fs.readdirSync(ex).some((f) => /^HUD files for the developer .*\.zip$/.test(f)));
+    ok('there is no reticle box', (await p.$$('.cm-ret')).length === 0 && (await p.$$('[data-md="hudsample"]')).length === 0);
+    ok('no HUD pictures are written', !fs.existsSync(mod + '/textures'));
     // the dialog remembers, and Remove takes it away
     await p.waitForSelector('[data-md="camoff"]');
     ok('the page says it is on', /On/.test(await p.textContent('#modCam .mod-pill')));

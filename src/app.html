@@ -8034,15 +8034,7 @@ function camFormHtml(ch) {
   const nOn = CAMERA_CHOICES.filter(([k]) => ch[k]).length;
   return `<div class="cm-list"><details class="cm-turn mfold cm-choices"${foldAttr('cam-choices')}><summary><b>Camera</b><span class="mf-val" data-val="choices">${nOn} of ${CAMERA_CHOICES.length} on</span></summary>${CAMERA_CHOICES.map(([k, tt, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${tt}</b><br><span class="dim">${d}</span></span></label>`).join('')}</details>
       <div class="cm-sliders">${CAM_SLIDERS.map(slider).join('')}</div>
-      <details class="cm-turn cm-ret mfold"${foldAttr('cam-reticle')}><summary><b>Reticle</b><span class="mf-val" data-val="ret"></span></summary><span class="dim">The marks in the middle of the screen. They're pictures in the game's files, so the mod swaps them. Hiding the centre dot hides the white dot you see on foot; the Boltcaster uses the same dot, so it goes there too. The aiming circle is the starship's only: weapons' own reticles and anything on foot stay as they are.</span>
-        <div class="cm-ret-row"><span class="cm-ret-h">Centre dot</span><label class="check small"><input type="radio" name="cmDot" value=""${ch.dot !== 'hide' ? ' checked' : ''}> The game's own</label><label class="check small"><input type="radio" name="cmDot" value="hide"${ch.dot === 'hide' ? ' checked' : ''}> Hide it</label></div>
-        <div class="cm-ret-h" style="margin-top:8px">Starship aiming circle</div>
-        <div class="cm-ret-tiles" role="radiogroup" aria-label="Starship aiming circle">
-          ${[['', 'The game\'s own', ''], ['hide', 'Hidden', '']].concat(RETICLES.map(([k, n]) => ['pic:' + k, n, RETICLE_IMGS[k] || ''])).concat([['pic:own', 'Your picture', ch.ringKey === 'own' ? ch.ringPic || '' : '']]).map(([v, n, img]) => {
-            const on = v === '' ? !ch.ring : v === 'hide' ? ch.ring === 'hide' : ch.ring === 'pic' && 'pic:' + (ch.ringKey || '') === v;
-            return `<label class="cm-ret-tile${on ? ' on' : ''}" data-ret="${v}"><input type="radio" name="cmRing" value="${v}"${on ? ' checked' : ''}><span class="cm-ret-pic">${img ? `<img src="${img}" alt="">` : v === 'hide' ? '<span class="dim small">none</span>' : v === 'pic:own' ? '<span class="dim small">Choose…</span>' : '<span class="cm-ret-game"></span>'}</span><span class="small">${n}</span></label>`; }).join('')}
-          <input type="file" id="cmRetFile" accept="image/png,image/jpeg,image/webp" hidden>
-        </div></details></div>`;
+      </div>`; // the Reticle box (owner 2026-12-23) is gone: the game ignores replacement pictures in MODS (cameramod.go hudSwapsWork)
 }
 function camFormWire(b) {
   const tiles = b.querySelectorAll('.cm-ret-tile'), fi = $('#cmRetFile', b);
@@ -8086,7 +8078,7 @@ function camFormRead(b) {
   CAM_SLIDERS.forEach(([k, id, , , mn, mx, , , , , to]) => { const n = $('#' + id + 'N', b), r = $('#' + id, b); ch[k] = to(Math.max(mn, Math.min(mx, Math.round(+n.value || +r.value)))); });
   return ch;
 }
-const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001 || ch.dot === 'hide' || !!ch.ring);
+const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001);
 async function saveCameraMod(ch) {
   const d = await (await api('/api/cameramod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ch || {}) })).json();
   if (d.on) try { localStorage.setItem('hse-camera-last', JSON.stringify(ch)); } catch (_) {}
@@ -8315,7 +8307,6 @@ PAGES.mods = (el) => {
     const qn = Object.keys(QUIET.parts).length, anyOn = cam.on || QUIET.on || EMO.on;
     const lastCam = lastMod('hse-camera-last'), lastQuiet = lastMod('hse-quiet-last');
     const camClash = others.filter((m) => m.camera);
-    const hudClash = others.filter((m) => m.hud);
     const nm = (id) => { const i = dbItem(id) || dbItem('^' + soundKey(id)); return i ? i.name : id.replace(/^\^/, ''); };
     let pick = MODS.pick || (() => { try { return localStorage.getItem('hse-mods-pick'); } catch (_) { return null; } })() || 'cam';
     if (!['cam', 'quiet', 'emo', 'folder'].includes(pick)) pick = 'cam';
@@ -8332,9 +8323,9 @@ PAGES.mods = (el) => {
     if (pick === 'cam') pane = `<section class="panel mod-card" id="modCam">${head('cam', 'Turn the camera all the way round, take photo mode further, fly a free camera for filming and slow the third-person swing.')}
         ${cam.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. Save it again so it matches the new files.</p>' : ''}
         ${camClash.length ? `<p class="sw-quietnote warn" data-keep>${camClash.map((m) => '<b>' + esc(m.name) + '</b>').join(', ')} also change${camClash.length > 1 ? '' : 's'} the camera settings. The game only takes one copy of that file, so only one of them works.</p>` : ''}
-        ${hudClash.length ? `<p class="sw-quietnote warn" data-keep>${hudClash.map((m) => '<b>' + esc(m.name) + '</b>').join(', ')} also change${hudClash.length > 1 ? '' : 's'} the centre dot or the aiming circle. If you change them here too, only one of the two shows.</p>` : ''}
+        
         ${camFormHtml(ch)}
-        <div class="mod-acts"><span class="dim small" style="margin-right:auto">Hiding the centre dot or the ship's aiming circle? <button class="link small" type="button" data-md="hudsample">Save HUD files for the developer</button></span>${cam.on ? '<button class="btn danger ghost" type="button" data-md="camoff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="camsave">${cam.on ? 'Save changes' : 'Make the mod'}</button></div>
+        <div class="mod-acts"><span style="margin-right:auto"></span>${cam.on ? '<button class="btn danger ghost" type="button" data-md="camoff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="camsave">${cam.on ? 'Save changes' : 'Make the mod'}</button></div>
       </section>`;
     if (pick === 'quiet') pane = `<section class="panel mod-card" id="modQuiet">${head('quiet', 'Turn off, or keep to close range, the sounds of parts on your corvettes and bases, such as the space station\'s Condensed Stellar Ice.')}
         ${QUIET.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. <button class="link" type="button" data-md="quietredo">Make it again</button></p>' : ''}

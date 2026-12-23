@@ -118,8 +118,8 @@ func TestPatchCameraGlobals(t *testing.T) {
 
 func TestCameraModHud(t *testing.T) {
 	ch := cameraChoice{Dot: "hide"}
-	if !ch.any() || ch.camera() {
-		t.Fatal("a hidden dot alone is a mod without camera settings")
+	if ch.any() != hudSwapsWork || ch.camera() {
+		t.Fatal("a hidden dot alone is a mod only while picture swaps work")
 	}
 	f, err := ch.hudFiles()
 	// the game's own CROSSHAIRDOT.DDS is 468 bytes: BC7, DX10 header, 16 and 8 px levels; the Boltcaster's dot 20,628

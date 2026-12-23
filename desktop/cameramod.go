@@ -130,7 +130,15 @@ func (c cameraChoice) camera() bool {
 	return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() || distOf(c.ShipDist) > 1 || distOf(c.CorvDist) > 1
 }
 
+// hudSwapsWork: the game on 7.x ignores replacement pictures in GAMEDATA\MODS (owner 2026-12-23: three numbered
+// test packs of 69 HUD pictures, capitals or lower case, BC7 or plain, and the Nexus No Man's Reticle mod itself,
+// all changed nothing). The reticle choices are kept but never written until that changes.
+const hudSwapsWork = false
+
 func (c cameraChoice) hud() bool {
+	if !hudSwapsWork {
+		return false
+	}
 	return c.Dot == "hide" || c.Ring == "hide" || (c.Ring == "pic" && c.RingPic != "")
 }
 
@@ -341,9 +349,13 @@ func writeCameraMod(ch cameraChoice) (*cameraMod, string, error) {
 	if !ch.any() {
 		return nil, dir, os.RemoveAll(dir)
 	}
-	files, err := ch.hudFiles()
-	if err != nil {
-		return nil, dir, err
+	files := map[string][]byte{}
+	if hudSwapsWork {
+		f, err := ch.hudFiles()
+		if err != nil {
+			return nil, dir, err
+		}
+		files = f
 	}
 	if ch.camera() {
 		src := cameraGlobalsPath()

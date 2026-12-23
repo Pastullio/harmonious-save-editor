@@ -40,7 +40,7 @@ const hero = 'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, 's
 const updArt = 'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, 'src/assets/updating.webp')).toString('base64');
 // the Traveller page's space backgrounds (the owner's pictures, 2026-11-12)
 // Harmonious Lens's ready-made reticles (owner 2026-12-23; drawn by tools/reticles.py)
-const RETICLES = ['harmonious', 'harmonious-cyan', 'aresmar', 'aresmar-orange', 'aresmar-badge'];
+const RETICLES = []; // the Reticle box is gone (owner 2026-12-23); src/assets/reticles kept for when picture swaps work
 const reticles = '{' + RETICLES.map((n) => JSON.stringify(n) + ': "data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'src/assets/reticles', n + '.png')).toString('base64') + '"').join(', ') + '}';
 const SPACE_BGS = ['eclipse', 'blue-nebula', 'violet-clouds', 'meteor-storm', 'ringed-planets'];
 const spaceBgs = '{' + SPACE_BGS.map((n) => JSON.stringify(n) + ': "data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, 'src/assets/backgrounds', n + '.webp')).toString('base64') + '"').join(', ') + '}';
