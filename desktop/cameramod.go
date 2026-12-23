@@ -115,10 +115,14 @@ type cameraChoice struct {
 // dot, which the game uses as the general reticle (Nexus "No Man's Reticle" swaps the same file), plus
 // CROSSHAIRDOT. Every one is written at the game's own size, BC7 with two mip levels.
 const (
-	hudDotFile       = "TEXTURES/UI/HUD/CROSSHAIRDOT.DDS"
-	hudBoltDotFile   = "TEXTURES/UI/HUD/CROSSHAIRS/BOLTCASTER.DOT.DDS"
-	hudRingFile      = "TEXTURES/UI/HUD/CROSSHAIRS/SHIP/OUTERCROSSHAIRSMALL.DDS"
-	hudRingOuterFile = "TEXTURES/UI/HUD/CROSSHAIRS/SHIP/OUTERCROSSHAIRLARGE.DDS"
+	// lower case: the game finds a replacement picture in MODS only by its lower-case path (owner 2026-12-23: 69
+	// pictures written in capitals, at the game's own size and format, changed nothing; the Nexus No Man's
+	// Reticle mod, which works, is textures/ui/hud/crosshairs/boltcaster.dot.dds, a 16 px DXT1). .MBIN files in
+	// capitals do load (the camera settings, the emote list).
+	hudDotFile       = "textures/ui/hud/crosshairdot.dds"
+	hudBoltDotFile   = "textures/ui/hud/crosshairs/boltcaster.dot.dds"
+	hudRingFile      = "textures/ui/hud/crosshairs/ship/outercrosshairsmall.dds"
+	hudRingOuterFile = "textures/ui/hud/crosshairs/ship/outercrosshairlarge.dds"
 	hudRingSize      = 256
 )
 

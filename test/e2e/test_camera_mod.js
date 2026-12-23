@@ -72,7 +72,7 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('the reticle box offers the ready-made ones', (await p.$$('.cm-ret-tile img')).length >= 4);
     await p.check('input[name="cmDot"][value="hide"]'); await p.click('[data-ret="pic:harmonious"]');
     await p.locator('.cm-ret').screenshot({ path: path.join(SP, 'reticle-box.png') });
-    const dotF = mod + '/TEXTURES/UI/HUD/CROSSHAIRS/BOLTCASTER.DOT.DDS', ringF = mod + '/TEXTURES/UI/HUD/CROSSHAIRS/SHIP/OUTERCROSSHAIRSMALL.DDS';
+    const dotF = mod + '/textures/ui/hud/crosshairs/boltcaster.dot.dds', ringF = mod + '/textures/ui/hud/crosshairs/ship/outercrosshairsmall.dds';
     await p.click('[data-md="camsave"]');
     for (let i = 0; i < 80 && !fs.existsSync(ringF); i++) await new Promise((r) => setTimeout(r, 250));
     await new Promise((r) => setTimeout(r, 300));
