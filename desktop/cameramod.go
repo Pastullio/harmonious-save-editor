@@ -109,9 +109,17 @@ type cameraChoice struct {
 	RingKey  string  `json:"ringKey,omitempty"`  // which ready-made one, or "own" (for the page)
 }
 
+// The HUD pictures, matched by eye to the owner's flight recording (2026-12-23) after a swapped CROSSHAIR.DDS
+// changed nothing on the ship: the starship's aiming circle is CROSSHAIRS/SHIP/OUTERCROSSHAIRSMALL (256 px ring)
+// with the faint OUTERCROSSHAIRLARGE (512) round it; the white dot in the middle on foot is the Boltcaster's
+// dot, which the game uses as the general reticle (Nexus "No Man's Reticle" swaps the same file), plus
+// CROSSHAIRDOT. Every one is written at the game's own size, BC7 with two mip levels.
 const (
-	hudDotFile  = "TEXTURES/UI/HUD/CROSSHAIRDOT.DDS"
-	hudRingFile = "TEXTURES/UI/HUD/CROSSHAIR.DDS"
+	hudDotFile       = "TEXTURES/UI/HUD/CROSSHAIRDOT.DDS"
+	hudBoltDotFile   = "TEXTURES/UI/HUD/CROSSHAIRS/BOLTCASTER.DOT.DDS"
+	hudRingFile      = "TEXTURES/UI/HUD/CROSSHAIRS/SHIP/OUTERCROSSHAIRSMALL.DDS"
+	hudRingOuterFile = "TEXTURES/UI/HUD/CROSSHAIRS/SHIP/OUTERCROSSHAIRLARGE.DDS"
+	hudRingSize      = 256
 )
 
 func (c cameraChoice) camera() bool {
@@ -128,16 +136,19 @@ func (c cameraChoice) hudFiles() (map[string][]byte, error) {
 	clear := func(s int) []byte { return ddsBC7(image.NewNRGBA(image.Rect(0, 0, s, s)), s) }
 	if c.Dot == "hide" {
 		out[hudDotFile] = clear(16)
+		out[hudBoltDotFile] = clear(128)
 	}
 	switch c.Ring {
 	case "hide":
-		out[hudRingFile] = clear(128)
+		out[hudRingFile] = clear(hudRingSize)
+		out[hudRingOuterFile] = clear(512)
 	case "pic":
 		img, err := decodeDataPNG(c.RingPic)
 		if err != nil {
 			return nil, errors.New("the reticle picture couldn't be read: " + err.Error())
 		}
-		out[hudRingFile] = ddsBC7(img, 128)
+		out[hudRingFile] = ddsBC7(img, hudRingSize)
+		out[hudRingOuterFile] = clear(512) // the faint outer ring belongs to the game's circle
 	}
 	return out, nil
 }

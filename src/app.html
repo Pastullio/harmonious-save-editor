@@ -8034,10 +8034,10 @@ function camFormHtml(ch) {
   const nOn = CAMERA_CHOICES.filter(([k]) => ch[k]).length;
   return `<div class="cm-list"><details class="cm-turn mfold cm-choices"${foldAttr('cam-choices')}><summary><b>Camera</b><span class="mf-val" data-val="choices">${nOn} of ${CAMERA_CHOICES.length} on</span></summary>${CAMERA_CHOICES.map(([k, tt, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${tt}</b><br><span class="dim">${d}</span></span></label>`).join('')}</details>
       <div class="cm-sliders">${CAM_SLIDERS.map(slider).join('')}</div>
-      <details class="cm-turn cm-ret mfold"${foldAttr('cam-reticle')}><summary><b>Reticle</b><span class="mf-val" data-val="ret"></span></summary><span class="dim">The marks in the middle of the screen. They're pictures in the game's files, so the mod swaps them. The Boltcaster's dot is its own picture and stays as it is.</span>
+      <details class="cm-turn cm-ret mfold"${foldAttr('cam-reticle')}><summary><b>Reticle</b><span class="mf-val" data-val="ret"></span></summary><span class="dim">The marks in the middle of the screen. They're pictures in the game's files, so the mod swaps them. Hiding the centre dot hides the white dot you see on foot; the Boltcaster uses the same dot, so it goes there too. The aiming circle is the starship's only: weapons' own reticles and anything on foot stay as they are.</span>
         <div class="cm-ret-row"><span class="cm-ret-h">Centre dot</span><label class="check small"><input type="radio" name="cmDot" value=""${ch.dot !== 'hide' ? ' checked' : ''}> The game's own</label><label class="check small"><input type="radio" name="cmDot" value="hide"${ch.dot === 'hide' ? ' checked' : ''}> Hide it</label></div>
-        <div class="cm-ret-h" style="margin-top:8px">Aiming circle <span class="dim small">(on foot and the ship's)</span></div>
-        <div class="cm-ret-tiles" role="radiogroup" aria-label="Aiming circle">
+        <div class="cm-ret-h" style="margin-top:8px">Starship aiming circle</div>
+        <div class="cm-ret-tiles" role="radiogroup" aria-label="Starship aiming circle">
           ${[['', 'The game\'s own', ''], ['hide', 'Hidden', '']].concat(RETICLES.map(([k, n]) => ['pic:' + k, n, RETICLE_IMGS[k] || ''])).concat([['pic:own', 'Your picture', ch.ringKey === 'own' ? ch.ringPic || '' : '']]).map(([v, n, img]) => {
             const on = v === '' ? !ch.ring : v === 'hide' ? ch.ring === 'hide' : ch.ring === 'pic' && 'pic:' + (ch.ringKey || '') === v;
             return `<label class="cm-ret-tile${on ? ' on' : ''}" data-ret="${v}"><input type="radio" name="cmRing" value="${v}"${on ? ' checked' : ''}><span class="cm-ret-pic">${img ? `<img src="${img}" alt="">` : v === 'hide' ? '<span class="dim small">none</span>' : v === 'pic:own' ? '<span class="dim small">Choose…</span>' : '<span class="cm-ret-game"></span>'}</span><span class="small">${n}</span></label>`; }).join('')}
@@ -8063,8 +8063,8 @@ function camFormWire(b) {
   if (fi) fi.onchange = async () => {
     const f = fi.files[0]; fi.value = ''; if (!f) return;
     try {
-      const img = await createImageBitmap(f), cv = document.createElement('canvas'); cv.width = cv.height = 128;
-      const k = Math.min(128 / img.width, 128 / img.height); cv.getContext('2d').drawImage(img, (128 - img.width * k) / 2, (128 - img.height * k) / 2, img.width * k, img.height * k);
+      const img = await createImageBitmap(f), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      const k = Math.min(256 / img.width, 256 / img.height); cv.getContext('2d').drawImage(img, (256 - img.width * k) / 2, (256 - img.height * k) / 2, img.width * k, img.height * k);
       const url = cv.toDataURL('image/png'); own.dataset.pic = url; $('.cm-ret-pic', own).innerHTML = `<img src="${url}" alt="">`; $('input', own).checked = true; mark();
     } catch (e) { toast('Couldn\'t read that picture: ' + e.message, true); }
   };

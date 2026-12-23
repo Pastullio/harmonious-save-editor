@@ -122,8 +122,8 @@ func TestCameraModHud(t *testing.T) {
 		t.Fatal("a hidden dot alone is a mod without camera settings")
 	}
 	f, err := ch.hudFiles()
-	// the game's own CROSSHAIRDOT.DDS is 468 bytes: BC7, DX10 header, 16 and 8 px levels
-	if err != nil || len(f) != 1 || len(f[hudDotFile]) != 468 {
+	// the game's own CROSSHAIRDOT.DDS is 468 bytes: BC7, DX10 header, 16 and 8 px levels; the Boltcaster's dot 20,628
+	if err != nil || len(f) != 2 || len(f[hudDotFile]) != 468 || len(f[hudBoltDotFile]) != 20628 {
 		t.Fatalf("dot: %v %d", err, len(f[hudDotFile]))
 	}
 	dot, err := decodeDDS(f[hudDotFile])
@@ -144,7 +144,7 @@ func TestCameraModHud(t *testing.T) {
 	png.Encode(&buf, img)
 	pic := cameraChoice{Ring: "pic", RingPic: "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}
 	f, err = pic.hudFiles()
-	if err != nil || len(f[hudRingFile]) != 20628 { // as the game's own CROSSHAIR.DDS
+	if err != nil || len(f[hudRingFile]) != 82068 || len(f[hudRingOuterFile]) != 327828 { // as the game's own
 		t.Fatalf("ring: %v", err)
 	}
 	if (cameraChoice{Ring: "pic"}).any() {

@@ -21,7 +21,12 @@ type otherMod struct {
 }
 
 func hudFileName(n string) bool {
-	return strings.EqualFold(n, "CROSSHAIRDOT.DDS") || strings.EqualFold(n, "CROSSHAIR.DDS")
+	for _, f := range []string{"CROSSHAIRDOT.DDS", "BOLTCASTER.DOT.DDS", "OUTERCROSSHAIRSMALL.DDS", "OUTERCROSSHAIRLARGE.DDS"} {
+		if strings.EqualFold(n, f) {
+			return true
+		}
+	}
+	return false
 }
 
 func modsFolder() (string, bool) {
