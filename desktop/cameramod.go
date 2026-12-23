@@ -16,6 +16,12 @@ package main
 //          foot) scales how fast the third-person cameras turn: each follow camera's HorizRotationAngleMaxPerFrame and
 //          VertRotationSpeed, and ShipCamLookInterp (the ship's free look). MouseSensitivity is left alone: it also
 //          drives first person and aiming
+//   look   (owner 2026-12-23, a player's screenshot: turned 180° the ship's aiming circle comes into view) how far the
+//          ship's free look turns, 90-180° (LookStickLimitAngle; 180 when not set)
+//   shipDist, corvDist (same player: on his big ship the camera sat on the nose) how far back and up the starship
+//          follow cameras sit, 1-2.5 × the game's (BackMin/MaxDistance, UpMin/MaxDistance); corvettes have their own
+//          (CorvetteFollowCam), as a corvette can be several times a fighter's size. The game reads them when it starts,
+//          so there is no changing them while playing
 
 import (
 	"encoding/binary"
@@ -49,6 +55,8 @@ const (
 	cfVelocityAnticipate = 0xD8
 	cfVertRotationMax    = 0xE8
 	cfVertRotationMin    = 0xEC
+	cfUpMaxDistance      = 0xC4
+	cfUpMinDistance      = 0xC8
 )
 
 // GcCameraGlobals fields used here
@@ -75,18 +83,39 @@ var followCams = []int{0x1250, 0x1470, 0x1AD0, 0x2570, 0x2CE0, 0x2DF0} // Airbor
 // AlienShip, Corvette, Dropship, RobotShip, RoyalShip, SailShip, ScienceShip, Shuttle, Spaceship
 var shipCams = []int{0x09D0, 0x3340, 0x3450, 0x3BC0, 0x3CD0, 0x3DE0, 0x3EF0, 0x4000, 0x4110}
 
+const corvetteCam = 0x3340
+
 type cameraChoice struct {
-	Foot   bool `json:"foot"`
-	Ship   bool `json:"ship"`
-	Photo  bool `json:"photo"`
-	Film   bool `json:"film"`
-	Follow bool    `json:"follow"`
-	Turn   float64 `json:"turn,omitempty"` // 0.3-1 of the game's speed; 0 or 1 leaves it
+	Foot     bool    `json:"foot"`
+	Ship     bool    `json:"ship"`
+	Photo    bool    `json:"photo"`
+	Film     bool    `json:"film"`
+	Follow   bool    `json:"follow"`
+	Turn     float64 `json:"turn,omitempty"`     // 0.3-1 of the game's speed; 0 or 1 leaves it
+	Look     float64 `json:"look,omitempty"`     // ship free look in degrees, 90-180; 0 = 180
+	ShipDist float64 `json:"shipDist,omitempty"` // starship cameras' distance, 1-2.5 × the game's; 0 or 1 leaves it
+	CorvDist float64 `json:"corvDist,omitempty"` // the corvette camera's, the same
 }
 
 func (c cameraChoice) turning() bool { return c.Turn > 0 && c.Turn < 0.999 }
 
-func (c cameraChoice) any() bool { return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() }
+func distOf(v float64) float64 {
+	if v <= 1.001 {
+		return 1
+	}
+	return math.Min(v, 2.5)
+}
+
+func (c cameraChoice) lookDeg() float64 {
+	if c.Look <= 0 {
+		return 180
+	}
+	return math.Max(90, math.Min(180, c.Look))
+}
+
+func (c cameraChoice) any() bool {
+	return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() || distOf(c.ShipDist) > 1 || distOf(c.CorvDist) > 1
+}
 
 type cameraMod struct {
 	By     string            `json:"by"`
@@ -128,7 +157,9 @@ func cameraGlobalsPath() string {
 
 type camFile struct{ b []byte }
 
-func (c camFile) f(p int) float64 { return float64(math.Float32frombits(binary.LittleEndian.Uint32(c.b[camData+p:]))) }
+func (c camFile) f(p int) float64 {
+	return float64(math.Float32frombits(binary.LittleEndian.Uint32(c.b[camData+p:])))
+}
 func (c camFile) set(p int, v float64) {
 	binary.LittleEndian.PutUint32(c.b[camData+p:], math.Float32bits(float32(v)))
 }
@@ -171,7 +202,7 @@ func patchCameraGlobals(b []byte, ch cameraChoice) ([]byte, error) {
 		if !followNameOK(c, p) {
 			return nil, errors.New("the game's camera settings aren't laid out as expected")
 		}
-		for _, f := range []int{cfHorizRotMaxFrame, cfVertRotationSpeed, cfBackMaxDistance, cfBackMinDistance, cfLookStickLimit, cfOffsetX, cfVelocityAnticipate, cfVertRotationMax, cfVertRotationMin} {
+		for _, f := range []int{cfHorizRotMaxFrame, cfVertRotationSpeed, cfBackMaxDistance, cfBackMinDistance, cfLookStickLimit, cfOffsetX, cfVelocityAnticipate, cfVertRotationMax, cfVertRotationMin, cfUpMaxDistance, cfUpMinDistance} {
 			if !sane(c.f(p + f)) {
 				return nil, errors.New("the game's camera settings aren't laid out as expected")
 			}
@@ -198,7 +229,18 @@ func patchCameraGlobals(b []byte, ch cameraChoice) ([]byte, error) {
 	if ch.Ship {
 		for _, p := range shipCams {
 			vert(p)
-			c.set(p+cfLookStickLimit, camAngle(c.f(p+cfLookStickLimit), 180))
+			c.set(p+cfLookStickLimit, camAngle(c.f(p+cfLookStickLimit), ch.lookDeg()))
+		}
+	}
+	for _, p := range shipCams {
+		k := distOf(ch.ShipDist)
+		if p == corvetteCam {
+			k = distOf(ch.CorvDist)
+		}
+		if k > 1 {
+			for _, f := range []int{cfBackMinDistance, cfBackMaxDistance, cfUpMinDistance, cfUpMaxDistance} {
+				c.set(p+f, c.f(p+f)*k)
+			}
 		}
 	}
 	if ch.Photo {

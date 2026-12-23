@@ -48,6 +48,22 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('the build camera flies 100 km', Math.abs(f32(m, 0x4D08) - 100000) < 1);
     ok('photo mode left alone', Math.abs(f32(m, 0x4F38) - 150) < 1e-3);
     ok('the ship turns at 60%', Math.abs(f32(m, 0x4110 + 0x50) - 0.6 * 10) < 1e-3 && Math.abs(f32(m, 0x4FA4) - 0.6 * 8) < 1e-3);
+    // ship and corvette distances, free look range (owner 2026-12-23)
+    ok('ship free look all the way round by default', Math.abs(f32(m, 0x4110 + 0x5C) - 180) < 1e-3);
+    await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
+    const before = { cb: f32(m, 0x3340 + 0x1C), cu: f32(m, 0x3340 + 0xC4), sb: f32(m, 0x4110 + 0x1C), fb: f32(m, 0x2570 + 0x1C) };
+    for (const [id, v] of [['cmCorv', '200'], ['cmShip', '150'], ['cmLook', '150']]) { await p.fill('#' + id + 'N', v); await p.press('#' + id + 'N', 'Tab'); }
+    await p.click('[data-md="camsave"]');
+    for (let i = 0; i < 80; i++) { try { if (Math.abs(f32(fs.readFileSync(file), 0x4110 + 0x5C) - 150) < 1e-3) break; } catch (_) {} await new Promise((r) => setTimeout(r, 250)); }
+    await new Promise((r) => setTimeout(r, 300));
+    const m2 = fs.readFileSync(file), near = (a, b) => Math.abs(a - b) < 1e-3 * Math.max(1, Math.abs(b));
+    ok('the corvette camera sits twice as far back and up', near(f32(m2, 0x3340 + 0x1C), before.cb * 2) && near(f32(m2, 0x3340 + 0xC4), before.cu * 2));
+    ok('other starships one and a half times', near(f32(m2, 0x4110 + 0x1C), before.sb * 1.5));
+    ok('the on-foot camera stays', near(f32(m2, 0x2570 + 0x1C), before.fb));
+    ok('free look reaches 150°', Math.abs(f32(m2, 0x4110 + 0x5C) - 150) < 1e-3);
+    await p.click('[data-md="hudsample"]'); await p.waitForFunction(() => /HUD files for the developer|Send that zip|Couldn/.test(document.body.innerText), null, { timeout: 20000 });
+    const ex = R + '/home/Documents/Harmonious Save Editor/Exports';
+    ok('the HUD developer zip is saved', fs.existsSync(ex) && fs.readdirSync(ex).some((f) => /^HUD files for the developer .*\.zip$/.test(f)));
     // the dialog remembers, and Remove takes it away
     await p.waitForSelector('[data-md="camoff"]');
     ok('the page says it is on', /On/.test(await p.textContent('#modCam .mod-pill')));

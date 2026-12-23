@@ -631,6 +631,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .mod-parts { list-style: none; margin: 8px 0; padding: 0; }
 .mod-parts li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
 .mod-parts li:first-child { border-top: 0; }
+.cm-sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:6px}.cm-sliders .cm-turn{margin:0}
 .cm-turn { display: block; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
 .cm-turn .cm-turn-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
 .cm-turn input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 8px; border-radius: 99px; cursor: pointer; margin: 0;
@@ -9747,22 +9748,33 @@ const CAMERA_CHOICES = [
   ['film', 'Free camera while the game runs (for filming)', 'The build camera can fly 100 km out instead of staying near you. Open build mode and fly it round your traveller, ship or base while everything keeps moving. Turn the build menu off with its hide button for clean footage.'],
   ['follow', 'Steady follow camera (for recording)', 'On foot the camera sits centred behind your traveller, a little further back, and stops swinging ahead when you run.'],
 ];
+// sliders: [key, id, title, help, min, max, unit, low end, high end, from choice, to choice]
+const CAM_SLIDERS = [
+  ['turn', 'cmTurn', 'Third-person turn speed', 'How fast the camera turns with the mouse behind your ship and your traveller. Drag the slider or type a number from 30 to 100. First person and aiming stay as they are.', 30, 100, '%', 'Slowest', 'Game\'s normal', (ch) => Math.round((ch.turn || 1) * 100), (v) => v / 100],
+  ['look', 'cmLook', 'Starship free look reaches', 'How far free look turns from straight ahead. At 180° you can look at the ship\'s front, but its aiming circle comes into view there; stopping a little short, say 150°, may keep it out of sight. Used when Starship free look is ticked.', 90, 180, '°', 'A quarter turn', 'All the way round', (ch) => Math.round(ch.look || 180), (v) => v],
+  ['corvDist', 'cmCorv', 'Corvette camera distance', 'How far behind and above your corvette the third-person camera sits. The game reads it when it starts, so pick a distance that suits your biggest corvette.', 100, 250, '%', 'Game\'s normal', 'Furthest', (ch) => Math.round((ch.corvDist || 1) * 100), (v) => v / 100],
+  ['shipDist', 'cmShip', 'Other starships camera distance', 'The same for every other starship: fighters, haulers, explorers, shuttles, exotics, solar, living and Sentinel ships.', 100, 250, '%', 'Game\'s normal', 'Furthest', (ch) => Math.round((ch.shipDist || 1) * 100), (v) => v / 100],
+];
 function camFormHtml(ch) {
-  const t = Math.round((ch.turn || 1) * 100);
+  const slider = ([k, id, tt, d, mn, mx, u, lo, hi, from]) => { const v = from(ch); return `<div class="cm-turn" data-sl="${k}" data-min="${mn}" data-max="${mx}"><b>${tt}</b><br><span class="dim">${d}</span><div class="cm-turn-row"><input type="range" id="${id}" class="cm-r" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(tt)}"><span class="cm-turn-num"><input type="number" id="${id}N" class="cm-n" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(tt)} in ${u === '%' ? 'percent' : 'degrees'}">${u}</span></div><div class="cm-turn-ends dim"><span>${lo}</span><span>${hi}</span></div></div>`; };
   return `<div class="cm-list">${CAMERA_CHOICES.map(([k, tt, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${tt}</b><br><span class="dim">${d}</span></span></label>`).join('')}
-      <div class="cm-turn"><b>Third-person turn speed</b><br><span class="dim">How fast the camera turns with the mouse behind your ship and your traveller. Drag the slider or type a number from 30 to 100. First person and aiming stay as they are.</span><div class="cm-turn-row"><input type="range" id="cmTurn" min="30" max="100" step="1" value="${t}" aria-label="Third-person turn speed"><span class="cm-turn-num"><input type="number" id="cmTurnN" min="30" max="100" step="1" value="${t}" aria-label="Turn speed in percent">%</span></div><div class="cm-turn-ends dim"><span>30% slowest</span><span>100% game's normal speed</span></div></div></div>`;
+      <div class="cm-sliders">${CAM_SLIDERS.map(slider).join('')}</div></div>`;
 }
 function camFormWire(b) {
-  const tr = $('#cmTurn', b), tn = $('#cmTurnN', b); const fill = () => tr.style.setProperty('--fill', ((tr.value - 30) / 70 * 100) + '%'); fill();
-  tr.oninput = () => { tn.value = tr.value; fill(); };
-  tn.oninput = () => { const n = +tn.value; if (tn.value !== '' && n >= 30 && n <= 100) { tr.value = Math.round(n); fill(); } };
-  tn.onchange = () => { tn.value = tr.value = Math.max(30, Math.min(100, Math.round(+tn.value || 100))); fill(); };
+  b.querySelectorAll('[data-sl]').forEach((box) => {
+    const mn = +box.dataset.min, mx = +box.dataset.max, tr = $('.cm-r', box), tn = $('.cm-n', box);
+    const fill = () => tr.style.setProperty('--fill', ((tr.value - mn) / (mx - mn) * 100) + '%'); fill();
+    tr.oninput = () => { tn.value = tr.value; fill(); };
+    tn.oninput = () => { const n = +tn.value; if (tn.value !== '' && n >= mn && n <= mx) { tr.value = Math.round(n); fill(); } };
+    tn.onchange = () => { tn.value = tr.value = Math.max(mn, Math.min(mx, Math.round(+tn.value || +tr.value))); fill(); };
+  });
 }
 function camFormRead(b) {
   const ch = {}; b.querySelectorAll('[data-cam]').forEach((c) => { ch[c.dataset.cam] = c.checked; });
-  ch.turn = Math.max(30, Math.min(100, Math.round(+$('#cmTurnN', b).value || +$('#cmTurn', b).value))) / 100; return ch;
+  CAM_SLIDERS.forEach(([k, id, , , mn, mx, , , , , to]) => { const n = $('#' + id + 'N', b), r = $('#' + id, b); ch[k] = to(Math.max(mn, Math.min(mx, Math.round(+n.value || +r.value)))); });
+  return ch;
 }
-const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || (ch.turn > 0 && ch.turn < 0.999));
+const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001);
 async function saveCameraMod(ch) {
   const d = await (await api('/api/cameramod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ch || {}) })).json();
   if (d.on) try { localStorage.setItem('hse-camera-last', JSON.stringify(ch)); } catch (_) {}
@@ -10008,7 +10020,7 @@ PAGES.mods = (el) => {
         ${cam.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. Save it again so it matches the new files.</p>' : ''}
         ${camClash.length ? `<p class="sw-quietnote warn" data-keep>${camClash.map((m) => '<b>' + esc(m.name) + '</b>').join(', ')} also change${camClash.length > 1 ? '' : 's'} the camera settings. The game only takes one copy of that file, so only one of them works.</p>` : ''}
         ${camFormHtml(ch)}
-        <div class="mod-acts">${cam.on ? '<button class="btn danger ghost" type="button" data-md="camoff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="camsave">${cam.on ? 'Save changes' : 'Make the mod'}</button></div>
+        <div class="mod-acts"><span class="dim small" style="margin-right:auto">Hiding the centre dot or the ship's aiming circle? <button class="link small" type="button" data-md="hudsample">Save HUD files for the developer</button></span>${cam.on ? '<button class="btn danger ghost" type="button" data-md="camoff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="camsave">${cam.on ? 'Save changes' : 'Make the mod'}</button></div>
       </section>`;
     if (pick === 'quiet') pane = `<section class="panel mod-card" id="modQuiet">${head('quiet', 'Turn off, or keep to close range, the sounds of parts on your corvettes and bases, such as the space station\'s Condensed Stellar Ice.')}
         ${QUIET.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. <button class="link" type="button" data-md="quietredo">Make it again</button></p>' : ''}
@@ -10054,8 +10066,9 @@ PAGES.mods = (el) => {
       });
       if (k === 'emoredo') return busy(async () => { await makeEmoteMod((EMO.mod && EMO.mod.picks) || emoteDraft() || []); toast('Way of Motion made again from this version of the game.'); });
       if (k === 'emooff') { if ((await dialog('Remove Way of Motion?', '<p>Your gestures go back to the game\'s own from the next time it starts. DryDock keeps your list, so you can make it again.</p>', [['Cancel', false, 'ghost'], ['Remove it', true, 'danger']])) !== true) return; return busy(async () => { await makeEmoteMod([], false); toast('Way of Motion removed.'); }); }
+      if (k === 'hudsample') { b.disabled = true; toast('Collecting the HUD pictures…'); try { const r = await api('/api/model/hud/sample', { method: 'POST' }); if (!r.ok) throw new Error((await r.text()).trim()); const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB, ' + plural(d.files, 'file') + ') in your Exports folder. Send that zip to the developer.'); } catch (e) { toast('Couldn\'t collect the files: ' + e.message, true); } b.disabled = false; return; }
       if (k === 'emotesample') { b.disabled = true; toast('Collecting the animation files…'); try { const r = await api('/api/model/emote/sample', { method: 'POST' }); if (!r.ok) throw new Error((await r.text()).trim()); const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB, ' + plural(d.files, 'file') + ') in your Exports folder. Send that zip to the developer.'); } catch (e) { toast('Couldn\'t collect the files: ' + e.message, true); } b.disabled = false; return; }
-      if (k === 'camsave') return busy(async () => { const c = camFormRead($('#modCam', w)); if (!camAny(c)) { if (!cam.on) { toast('Tick at least one choice, or move the turn speed, first.', true); return; } } const d = await saveCameraMod(c); toast(!d.on ? 'Harmonious Lens removed.' : `Harmonious Lens saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
+      if (k === 'camsave') return busy(async () => { const c = camFormRead($('#modCam', w)); if (!camAny(c)) { if (!cam.on) { toast('Tick at least one choice, or move a slider, first.', true); return; } } const d = await saveCameraMod(c); toast(!d.on ? 'Harmonious Lens removed.' : `Harmonious Lens saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
       if (k === 'camoff') return busy(async () => { await saveCameraMod({}); toast('Harmonious Lens removed. The camera is back to normal from the next time the game starts.'); });
       if (k === 'quiet') { if (await quietDialog([])) { await modsLoad(); draw(); } return; }
       if (k === 'quietredo') return busy(async () => { await saveQuiet(QUIET.parts); toast('Silent Meditation made again from this version of the game.'); });

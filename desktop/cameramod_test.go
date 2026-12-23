@@ -20,6 +20,8 @@ func fakeCameraGlobals() []byte {
 		c.set(p+cfOffsetX, 0.6)
 		c.set(p+cfBackMinDistance, 2.5)
 		c.set(p+cfBackMaxDistance, 3)
+		c.set(p+cfUpMinDistance, 1)
+		c.set(p+cfUpMaxDistance, 2)
 		c.set(p+cfVelocityAnticipate, 0.4)
 		c.set(p+cfHorizRotMaxFrame, 10)
 		c.set(p+cfVertRotationSpeed, 2)
@@ -69,6 +71,25 @@ func TestPatchCameraGlobals(t *testing.T) {
 	}
 	if !(cameraChoice{Turn: 0.6}).any() || (cameraChoice{Turn: 1}).any() {
 		t.Fatal("turn alone should make a mod; 100% should not")
+	}
+	// ship and corvette distances, free look range
+	far, _ := patchCameraGlobals(src, cameraChoice{Ship: true, Look: 150, ShipDist: 1.5, CorvDist: 2})
+	fc := camFile{far}
+	if !near(fc.f(spaceship+cfLookStickLimit), 150) || !near(fc.f(spaceship+cfBackMaxDistance), 4.5) || !near(fc.f(spaceship+cfUpMaxDistance), 3) {
+		t.Fatalf("starship distance/look: %v %v", fc.f(spaceship+cfBackMaxDistance), fc.f(spaceship+cfLookStickLimit))
+	}
+	if !near(fc.f(corvetteCam+cfBackMinDistance), 5) || !near(fc.f(corvetteCam+cfUpMinDistance), 2) {
+		t.Fatal("corvette distance")
+	}
+	if !near(fc.f(run+cfBackMaxDistance), 3) {
+		t.Fatal("ship distance moved the on-foot camera")
+	}
+	if !(cameraChoice{CorvDist: 1.4}).any() || (cameraChoice{ShipDist: 1}).any() {
+		t.Fatal("distance alone should make a mod; 100% should not")
+	}
+	big, _ := patchCameraGlobals(src, cameraChoice{ShipDist: 9, Ship: true, Look: 20})
+	if !near(camFile{big}.f(spaceship+cfBackMaxDistance), 7.5) || !near(camFile{big}.f(spaceship+cfLookStickLimit), 90) {
+		t.Fatal("limits")
 	}
 	// radians stay radians
 	r := fakeCameraGlobals()
