@@ -1,5 +1,13 @@
 [
  {
+  "version": "2026.12.25.2142",
+  "date": "2026-12-25",
+  "notes": [
+   "Way of Motion: Your gestures is now one row each, with the pose picture on the left and the name and Loop beside it (Keep going is now called Loop).",
+   "Harmonious Lens: new Mouse dot box hides the dot in the middle of the screen when playing with a mouse (it is the Boltcaster's dot, so the Boltcaster loses it too)."
+  ]
+ },
+ {
   "version": "2026.12.23.1806",
   "date": "2026-12-23",
   "notes": [
