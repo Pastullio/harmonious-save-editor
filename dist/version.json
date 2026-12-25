@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.23.1806",
-  "date": "2026-12-23",
-  "size": 16134144,
-  "sha256": "a9f60fb46427ca9730c89dc097c50a711060abb5596db427824942d8267b0baa",
-  "notes": "New mod: Way of Motion adds any of your traveller's animations to the game's Gestures row, each shown playing on your traveller before you pick it, with its own name and pose icon.\nThe Mods page is now a list with one panel per mod: Harmonious Lens (camera), Silent Meditation (quiet parts) and Way of Motion (gestures).\nHarmonious Lens: separate camera distance sliders for corvettes and other starships (up to 250%), so big ships fit on screen.\nHarmonious Lens: free look range from 90 to 180 degrees; stop a little short to keep the ship's aiming circle out of view.\nMods page sections fold away and show their current setting on the title line.",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.23.1806/HarmoniousSaveEditor.exe",
+  "version": "2026.12.25.2142",
+  "date": "2026-12-25",
+  "size": 16137216,
+  "sha256": "9042da02014eb7c0903307b40df49751e44e222cd4ef2c0b011d1e823bdc417b",
+  "notes": "Way of Motion: Your gestures is now one row each, with the pose picture on the left and the name and Loop beside it (Keep going is now called Loop).\nHarmonious Lens: new Mouse dot box hides the dot in the middle of the screen when playing with a mouse (it is the Boltcaster's dot, so the Boltcaster loses it too).",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.25.2142/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }

@@ -613,15 +613,15 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .mods-tx{flex:1;min-width:0;display:flex;flex-direction:column}.mods-tx b{font-weight:600;white-space:nowrap}.mods-tx>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mods-sep{height:1px;background:var(--line);margin:6px 8px}.mods-foot{padding:6px 10px 2px}
 .mod-kind{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:500}
-.emo-gest{list-style:none;margin:6px 0 14px;padding:0;display:flex;gap:10px;flex-wrap:wrap}
-.emo-gest li[data-i]{width:118px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:8px 8px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;cursor:grab}
+.emo-gest{list-style:none;margin:6px 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.emo-gest li[data-i]{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;align-items:center;gap:12px;cursor:grab}.emo-gmain{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .emo-gest li.sel{border-color:var(--sec,var(--accent));box-shadow:0 0 0 3px color-mix(in srgb,var(--sec,var(--accent)) 20%,transparent)}.emo-gest li.dragging{opacity:.4}
 .emo-gest .emo-ic{width:64px;height:64px;border-radius:50%;border:0;padding:0;background:#0c1d25;overflow:hidden;cursor:pointer}.emo-gest .emo-ic img{width:100%;height:100%;display:block}
-.emo-gest input[type=text]{width:100%;font-size:12px;text-align:center;padding:3px 4px;border:1px solid transparent;border-radius:6px;background:none;color:inherit;font-family:inherit}.emo-gest input[type=text]:hover,.emo-gest input[type=text]:focus{border-color:var(--line-2);background:var(--field)}
-.emo-gest label{font-size:11px}.emo-x{position:absolute;top:2px;right:6px;border:0;background:none;color:var(--faint);cursor:pointer;font-size:15px}.emo-x:hover{color:var(--danger)}
-.emo-gest .emo-mv{display:flex;gap:14px}.emo-gest .emo-mv .link{text-decoration:none;font-size:15px}.emo-gest .emo-mv .link:disabled{opacity:.3}
-.emo-gest .emo-hint{align-self:center;max-width:160px}
-#modEmotes>p.dim{max-width:none;margin-bottom:0}#modEmotes>p.emo-count{margin-top:2px}#modEmotes .emo{margin-top:12px;min-height:0}#modEmotes .emo-r .sw-sndhead{margin-top:6px}#modEmotes .emo-gest{margin:2px 0 0;gap:8px}#modEmotes .emo-gest li[data-i]{width:104px}#modEmotes .emo-gest .emo-ic{width:56px;height:56px}#modEmotes .emo-gest .emo-hint{flex-basis:100%;max-width:none}#modEmotes .emo{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}#modEmotes .emo-find select{flex:0 1 150px;min-width:0}#modEmotes .emo-find input{flex:1 1 120px}.emo-filt{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--field)}.emo-filt>summary{cursor:pointer;font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.emo-filt[open]>summary{margin-bottom:6px}#modEmotes .emo-opts{flex-direction:column;gap:4px}#modEmotes .emo-opts .check{margin:0}.emo-lbox{position:relative;flex:1;min-height:420px}.emo-lbox .emo-list{position:absolute;inset:0;max-height:none}#modEmotes .emo-list{max-height:520px}#modEmotes .emo-stage{max-width:400px}
+.emo-gest input[type=text]{width:100%;font-size:14px;font-weight:600;text-align:left;padding:3px 4px;border:1px solid transparent;border-radius:6px;background:none;color:inherit;font-family:inherit}.emo-gest input[type=text]:hover,.emo-gest input[type=text]:focus{border-color:var(--line-2);background:var(--field)}
+.emo-gest label{font-size:12px;margin-left:4px}.emo-x{flex:none;border:0;background:none;color:var(--faint);cursor:pointer;font-size:15px}.emo-x:hover{color:var(--danger)}
+.emo-gest .emo-mv{display:flex;flex-direction:column;gap:2px;flex:none}.emo-gest .emo-mv .link{text-decoration:none;font-size:15px}.emo-gest .emo-mv .link:disabled{opacity:.3}
+.emo-gest .emo-hint{max-width:none}
+#modEmotes>p.dim{max-width:none;margin-bottom:0}#modEmotes>p.emo-count{margin-top:2px}#modEmotes .emo{margin-top:12px;min-height:0}#modEmotes .emo-r .sw-sndhead{margin-top:6px}#modEmotes .emo-gest{margin:2px 0 0;gap:8px}#modEmotes .emo-gest .emo-ic{width:56px;height:56px}#modEmotes .emo-gest .emo-hint{flex-basis:100%;max-width:none}#modEmotes .emo{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}#modEmotes .emo-find select{flex:0 1 150px;min-width:0}#modEmotes .emo-find input{flex:1 1 120px}.emo-filt{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--field)}.emo-filt>summary{cursor:pointer;font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}.emo-filt[open]>summary{margin-bottom:6px}#modEmotes .emo-opts{flex-direction:column;gap:4px}#modEmotes .emo-opts .check{margin:0}.emo-lbox{position:relative;flex:1;min-height:420px}.emo-lbox .emo-list{position:absolute;inset:0;max-height:none}#modEmotes .emo-list{max-height:520px}#modEmotes .emo-stage{max-width:400px}
 @media (max-width:1000px){.mods-ld{grid-template-columns:1fr}.mods-nav{position:static}}
 .mod-card h3 { display: flex; align-items: center; gap: 10px; }
 .mod-pill { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; color: var(--dim); background: var(--bg-2); border: 1px solid var(--line); font-weight: 600; }
@@ -9772,7 +9772,8 @@ function camFormHtml(ch) {
   const nOn = CAMERA_CHOICES.filter(([k]) => ch[k]).length;
   return `<div class="cm-list"><details class="cm-turn mfold cm-choices"${foldAttr('cam-choices')}><summary><b>Camera</b><span class="mf-val" data-val="choices">${nOn} of ${CAMERA_CHOICES.length} on</span></summary>${CAMERA_CHOICES.map(([k, tt, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${tt}</b><br><span class="dim">${d}</span></span></label>`).join('')}</details>
       <div class="cm-sliders">${CAM_SLIDERS.map(slider).join('')}</div>
-      </div>`; // the Reticle box (owner 2026-12-23) is gone: the game ignores replacement pictures in MODS (cameramod.go hudSwapsWork)
+      <details class="cm-turn mfold cm-dot"${foldAttr('cam-dot')}><summary><b>Mouse dot</b><span class="mf-val" data-val="ret">${ch.dot === 'hide' ? 'Hidden' : 'Shown'}</span></summary><label class="check cm-row"><input type="checkbox" name="cmDot" value="hide"${ch.dot === 'hide' ? ' checked' : ''}> <span><b>Hide the dot in the middle of the screen</b><br><span class="dim">Playing with a mouse, a dot sits in the middle of the screen in other views too. It is the Boltcaster's dot, so the Boltcaster loses its dot as well. The aiming circles stay as they are.</span></span></label></details>
+      </div>`; // only the mouse dot of the old Reticle box (owner 2026-12-23): the circle swaps did nothing in the game (cameramod.go hudSwapsWork)
 }
 function camFormWire(b) {
   const tiles = b.querySelectorAll('.cm-ret-tile'), fi = $('#cmRetFile', b);
@@ -9780,10 +9781,7 @@ function camFormWire(b) {
   const sumUp = () => {
     if (chVal) { const all = b.querySelectorAll('[data-cam]'); chVal.textContent = [...all].filter((c) => c.checked).length + ' of ' + all.length + ' on'; }
     if (!retVal) return;
-    const dot = (b.querySelector('input[name="cmDot"]:checked') || {}).value === 'hide' ? 'dot hidden' : '';
-    const t = [...tiles].find((x) => $('input', x).checked), v = t ? t.dataset.ret : '';
-    const ring = !v ? '' : v === 'hide' ? 'circle hidden' : 'circle: ' + t.lastElementChild.textContent;
-    retVal.textContent = [dot, ring].filter(Boolean).join(', ') || 'the game\'s own';
+    retVal.textContent = (b.querySelector('input[name="cmDot"]:checked') || {}).value === 'hide' ? 'Hidden' : 'Shown';
   };
   const mark = () => { tiles.forEach((t) => t.classList.toggle('on', $('input', t).checked)); sumUp(); };
   b.querySelectorAll('[data-cam], input[name="cmDot"]').forEach((c) => c.addEventListener('change', sumUp));
@@ -9816,7 +9814,7 @@ function camFormRead(b) {
   CAM_SLIDERS.forEach(([k, id, , , mn, mx, , , , , to]) => { const n = $('#' + id + 'N', b), r = $('#' + id, b); ch[k] = to(Math.max(mn, Math.min(mx, Math.round(+n.value || +r.value)))); });
   return ch;
 }
-const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001);
+const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || ch.dot === 'hide' || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001);
 async function saveCameraMod(ch) {
   const d = await (await api('/api/cameramod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ch || {}) })).json();
   if (d.on) try { localStorage.setItem('hse-camera-last', JSON.stringify(ch)); } catch (_) {}
@@ -9912,7 +9910,7 @@ async function makeEmoteMod(picks, icons = true) {
   await emotesLoad(true); return d;
 }
 // the picker, drawn into the Mods page's Way of Motion pane: your gestures across the top as the game's row will show
-// them (pose icons, drag or ‹ › to reorder, a name each, Keep going), then every animation on the left and the
+// them (one row each: pose icon, then name and Loop; drag or ↑ ↓ to reorder), then every animation on the left and the
 // traveller playing the one picked on the right. Picks are kept as a draft until Save changes makes the mod.
 const EMO_ICONS = new Map();
 function emotePicker(b, onDirty) {
@@ -9959,11 +9957,11 @@ function emotePicker(b, onDirty) {
     $('#emoCount', b).textContent = picks.length ? picks.length + (picks.length === 1 ? ' gesture' : ' gestures') : 'none yet';
     const pl = $('#emoPicks', b);
     pl.innerHTML = picks.map((p, i) => `<li data-i="${i}" draggable="true" class="${P.cur === p.anim ? 'sel' : ''}">
-      <button class="emo-x" type="button" data-rm="${i}" aria-label="Remove ${esc(p.title || emoteLabel(p.anim))}">×</button>
       <button class="emo-ic" type="button" data-show="${esc(p.anim)}" title="Show ${esc(emoteLabel(p.anim))}"><img alt=""></button>
-      <input type="text" maxlength="40" value="${esc(p.title || emoteLabel(p.anim))}" data-title="${i}" aria-label="Name in the game">
-      <label class="check small" title="Keep playing until you move"><input type="checkbox" data-loop="${i}"${p.loop ? ' checked' : ''}> Keep going</label>
-      <span class="emo-mv"><button class="link" type="button" data-up="${i}" aria-label="Move earlier"${i ? '' : ' disabled'}>‹</button><button class="link" type="button" data-down="${i}" aria-label="Move later"${i < picks.length - 1 ? '' : ' disabled'}>›</button></span></li>`).join('')
+      <span class="emo-gmain"><input type="text" maxlength="40" value="${esc(p.title || emoteLabel(p.anim))}" data-title="${i}" aria-label="Name in the game">
+      <label class="check small" title="Keep playing until you move"><input type="checkbox" data-loop="${i}"${p.loop ? ' checked' : ''}> Loop</label></span>
+      <span class="emo-mv"><button class="link" type="button" data-up="${i}" aria-label="Move up"${i ? '' : ' disabled'}>↑</button><button class="link" type="button" data-down="${i}" aria-label="Move down"${i < picks.length - 1 ? '' : ' disabled'}>↓</button></span>
+      <button class="emo-x" type="button" data-rm="${i}" aria-label="Remove ${esc(p.title || emoteLabel(p.anim))}">×</button></li>`).join('')
       + `<li class="emo-hint dim small">${picks.length ? 'Drag to reorder. Tick more on the left to add them.' : 'None yet. Tick animations on the left, or press Add to my gestures.'}</li>`;
     pl.querySelectorAll('li[data-i]').forEach((li) => iconFor(picks[+li.dataset.i], li.querySelector('img')));
     const cur = picks.find((p) => p.anim === P.cur); $('#emoAdd', b).textContent = cur ? 'Remove from my gestures' : 'Add to my gestures'; $('#emoIconHere', b).hidden = !cur;
@@ -10051,7 +10049,7 @@ PAGES.mods = (el) => {
     const camN = CAMERA_CHOICES.filter(([k]) => cam.on && cam.choice && cam.choice[k]).length, camTurn = cam.on && cam.choice && cam.choice.turn > 0 && cam.choice.turn < 0.999 ? Math.round(cam.choice.turn * 100) : 0;
     const qOff = Object.values(QUIET.parts).filter((v) => v === 'off').length, emN = EMO.on && EMO.mod ? (EMO.mod.picks || []).length : 0;
     const sub = {
-      cam: cam.on ? [camN && plural(camN, 'change'), camTurn && 'turn ' + camTurn + ' %'].filter(Boolean).join(' · ') || 'On' : 'Not made',
+      cam: cam.on ? [camN && plural(camN, 'change'), camTurn && 'turn ' + camTurn + ' %', cam.choice && cam.choice.dot === 'hide' && 'no dot'].filter(Boolean).join(' · ') || 'On' : 'Not made',
       quiet: QUIET.on ? [qOff && plural(qOff, 'sound') + ' off', qn - qOff && (qn - qOff) + ' up close'].filter(Boolean).join(' · ') : 'Not made',
       emo: EMO.on ? plural(emN, 'gesture') : 'Not made',
     };

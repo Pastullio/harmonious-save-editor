@@ -67,10 +67,21 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     ok('other starships one and a half times', near(f32(m2, 0x4110 + 0x1C), before.sb * 1.5));
     ok('the on-foot camera stays', near(f32(m2, 0x2570 + 0x1C), before.fb));
     ok('free look reaches 150°', Math.abs(f32(m2, 0x4110 + 0x5C) - 150) < 1e-3);
-    // no Reticle box: the game ignores replacement pictures in MODS (owner 2026-12-23)
+    // only the mouse dot is left of the reticle box (owner 2026-12-23): one see-through DXT1 like the Nexus mod's
     await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
-    ok('there is no reticle box', (await p.$$('.cm-ret')).length === 0 && (await p.$$('[data-md="hudsample"]')).length === 0);
-    ok('no HUD pictures are written', !fs.existsSync(mod + '/textures'));
+    ok('no aiming circle choices', (await p.$$('.cm-ret')).length === 0 && (await p.$$('[data-md="hudsample"]')).length === 0);
+    ok('no HUD pictures before the dot is hidden', !fs.existsSync(mod + '/textures'));
+    ok('the dot box says shown', /Shown/.test(await p.textContent('.cm-dot .mf-val')));
+    await p.click('.cm-dot > summary'); await p.waitForTimeout(150); await p.check('input[name="cmDot"]');
+    ok('the dot box says hidden', /Hidden/.test(await p.textContent('.cm-dot .mf-val')));
+    await p.click('[data-md="camsave"]'); await p.waitForFunction(() => /Harmonious Lens saved/.test(document.body.innerText), null, { timeout: 15000 });
+    const dotf = mod + '/textures/ui/hud/crosshairs/boltcaster.dot.dds';
+    ok('the dot file is written, lower case, 256 bytes', fs.existsSync(dotf) && fs.statSync(dotf).size === 256 && fs.readdirSync(mod + '/textures/ui/hud').length === 1);
+    await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
+    ok('the list says no dot', /no dot/.test(await p.textContent('[data-mod="cam"]')));
+    await p.check('input[name="cmDot"]'); await p.uncheck('input[name="cmDot"]');
+    await p.click('[data-md="camsave"]'); await p.waitForTimeout(1500);
+    ok('unticking takes the dot file away', !fs.existsSync(dotf));
     // the dialog remembers, and Remove takes it away
     await p.waitForSelector('[data-md="camoff"]');
     ok('the page says it is on', /On/.test(await p.textContent('#modCam .mod-pill')));

@@ -118,15 +118,20 @@ func TestPatchCameraGlobals(t *testing.T) {
 
 func TestCameraModHud(t *testing.T) {
 	ch := cameraChoice{Dot: "hide"}
-	if ch.any() != hudSwapsWork || ch.camera() {
-		t.Fatal("a hidden dot alone is a mod only while picture swaps work")
+	if !ch.any() || !ch.hud() || ch.camera() {
+		t.Fatal("hiding the mouse dot alone should make a mod")
 	}
 	f, err := ch.hudFiles()
-	// the game's own CROSSHAIRDOT.DDS is 468 bytes: BC7, DX10 header, 16 and 8 px levels; the Boltcaster's dot 20,628
-	if err != nil || len(f) != 2 || len(f[hudDotFile]) != 468 || len(f[hudBoltDotFile]) != 20628 {
-		t.Fatalf("dot: %v %d", err, len(f[hudDotFile]))
+	// one file, like the Nexus No Man's Reticle mod: the Boltcaster's dot as a see-through 16 px DXT1, 256 bytes
+	if err != nil || len(f) != 1 || len(f[hudBoltDotFile]) != 256 {
+		t.Fatalf("dot: %v %d", err, len(f[hudBoltDotFile]))
 	}
-	dot, err := decodeDDS(f[hudDotFile])
+	if want := os.Getenv("HSE_TEST_NEXUS_DOT"); want != "" {
+		if w, err := os.ReadFile(want); err != nil || !bytes.Equal(w, f[hudBoltDotFile]) {
+			t.Fatal("the dot isn't byte for byte the Nexus mod's", err)
+		}
+	}
+	dot, err := decodeDDS(f[hudBoltDotFile])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,6 +139,12 @@ func TestCameraModHud(t *testing.T) {
 		if dot.Pix[i] != 0 {
 			t.Fatal("the hidden dot isn't see-through")
 		}
+	}
+	if !hudSwapsWork {
+		if g, _ := (cameraChoice{Ring: "hide"}).hudFiles(); len(g) != 0 || (cameraChoice{Ring: "hide"}).any() {
+			t.Fatal("the aiming circle is written though swaps don't work")
+		}
+		return
 	}
 	// a ready-made or own picture goes in the aiming circle's place at 128 px
 	img := image.NewNRGBA(image.Rect(0, 0, 40, 40))

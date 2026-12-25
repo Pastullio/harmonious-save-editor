@@ -130,16 +130,41 @@ func (c cameraChoice) camera() bool {
 	return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() || distOf(c.ShipDist) > 1 || distOf(c.CorvDist) > 1
 }
 
-// hudSwapsWork: the game on 7.x ignores replacement pictures in GAMEDATA\MODS (owner 2026-12-23: three numbered
-// test packs of 69 HUD pictures, capitals or lower case, BC7 or plain, and the Nexus No Man's Reticle mod itself,
-// all changed nothing). The reticle choices are kept but never written until that changes.
+// hudSwapsWork: swapping the aiming circle did nothing in the game on 7.x (owner 2026-12-23: three numbered test
+// packs of 69 HUD pictures, capitals or lower case, BC7 or plain), so the circle choices are kept but never
+// written. The mouse dot is the exception: Aresmar's game hides it with the Nexus No Man's Reticle mod (a fully
+// see-through 16 px DXT1 at hudBoltDotFile, nothing else), so Dot "hide" writes the same kind of file.
 const hudSwapsWork = false
 
 func (c cameraChoice) hud() bool {
-	if !hudSwapsWork {
-		return false
+	if c.Dot == "hide" {
+		return true
 	}
-	return c.Dot == "hide" || c.Ring == "hide" || (c.Ring == "pic" && c.RingPic != "")
+	return hudSwapsWork && (c.Ring == "hide" || (c.Ring == "pic" && c.RingPic != ""))
+}
+
+// ddsDXT1Clear: a fully see-through s×s DXT1 picture with a plain DDS header and no mipmaps, laid out like the
+// Nexus mod's boltcaster.dot.dds (each block: colour0 0, colour1 0xFFFF, every index 3 = transparent black)
+func ddsDXT1Clear(s int) []byte {
+	blocks := ((s + 3) / 4) * ((s + 3) / 4)
+	b := make([]byte, 128, 128+blocks*8)
+	le := func(o int, v uint32) { b[o], b[o+1], b[o+2], b[o+3] = byte(v), byte(v>>8), byte(v>>16), byte(v>>24) }
+	copy(b, "DDS ")
+	le(4, 124)
+	le(8, 0x000A1007) // caps, height, width, pixel format, linear size, mipmap count
+	le(12, uint32(s))
+	le(16, uint32(s))
+	le(20, uint32(blocks*8))
+	le(24, 1) // depth, as the Nexus file has it
+	le(28, 1)
+	le(76, 32)
+	le(80, 4) // FOURCC
+	copy(b[84:], "DXT1")
+	le(108, 0x1000)
+	for i := 0; i < blocks; i++ {
+		b = append(b, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)
+	}
+	return b
 }
 
 // hudFiles: the HUD pictures the choice replaces, path -> DDS bytes
@@ -147,8 +172,10 @@ func (c cameraChoice) hudFiles() (map[string][]byte, error) {
 	out := map[string][]byte{}
 	clear := func(s int) []byte { return ddsBC7(image.NewNRGBA(image.Rect(0, 0, s, s)), s) }
 	if c.Dot == "hide" {
-		out[hudDotFile] = clear(16)
-		out[hudBoltDotFile] = clear(128)
+		out[hudBoltDotFile] = ddsDXT1Clear(16)
+	}
+	if !hudSwapsWork {
+		return out, nil
 	}
 	switch c.Ring {
 	case "hide":
@@ -350,7 +377,7 @@ func writeCameraMod(ch cameraChoice) (*cameraMod, string, error) {
 		return nil, dir, os.RemoveAll(dir)
 	}
 	files := map[string][]byte{}
-	if hudSwapsWork {
+	if ch.hud() {
 		f, err := ch.hudFiles()
 		if err != nil {
 			return nil, dir, err
