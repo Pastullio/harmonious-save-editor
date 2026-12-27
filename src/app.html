@@ -8026,11 +8026,13 @@ const RETICLES = [['harmonious', 'Harmonious'], ['harmonious-cyan', 'Harmonious,
 const CAM_SLIDERS = [
   ['turn', 'cmTurn', 'Third-person turn speed', 'How fast the camera turns with the mouse behind your ship and your traveller. Drag the slider or type a number from 30 to 100. First person and aiming stay as they are.', 30, 100, '%', 'Slowest', 'Game\'s normal', (ch) => Math.round((ch.turn || 1) * 100), (v) => v / 100],
   ['look', 'cmLook', 'Starship free look reaches', 'How far free look turns from straight ahead. At 180° you can look at the ship\'s front, but its aiming circle comes into view there; stopping a little short, say 150°, may keep it out of sight. Used when Starship free look is ticked.', 90, 180, '°', 'A quarter turn', 'All the way round', (ch) => Math.round(ch.look || 180), (v) => v],
-  ['corvDist', 'cmCorv', 'Corvette camera distance', 'How far behind and above your corvette the third-person camera sits. The game reads it when it starts, so pick a distance that suits your biggest corvette.', 100, 250, '%', 'Game\'s normal', 'Furthest', (ch) => Math.round((ch.corvDist || 1) * 100), (v) => v / 100],
+  ['corvDist', 'cmCorv', 'Corvette camera distance', 'How far behind and above your corvette the third-person camera sits. 100 is the game\'s own spot; below it brings the camera nearer for small builds, above it pulls back for big ones. The game reads it when it starts, and there is one corvette camera for every corvette.', 50, 250, '%', 'Nearest', 'Furthest', (ch) => Math.round((ch.corvDist || 1) * 100), (v) => v / 100],
+  ['corvUp', 'cmCorvUp', 'Corvette camera height', 'Raises or lowers the corvette camera, in metres, without moving parts on your build. 0 is the game\'s own height.', -10, 20, ' m', 'Lower', 'Higher', (ch) => Math.round(ch.corvUp || 0), (v) => v],
+  ['corvSide', 'cmCorvSide', 'Corvette camera side', 'Moves the corvette camera to the left or right of the ship, in metres, for an over-the-shoulder view. You keep full control; changing it means a restart. 0 is centred.', -20, 20, ' m', 'Left', 'Right', (ch) => Math.round(ch.corvSide || 0), (v) => v],
   ['shipDist', 'cmShip', 'Other starships camera distance', 'The same for every other starship: fighters, haulers, explorers, shuttles, exotics, solar, living and Sentinel ships.', 100, 250, '%', 'Game\'s normal', 'Furthest', (ch) => Math.round((ch.shipDist || 1) * 100), (v) => v / 100],
 ];
 function camFormHtml(ch) {
-  const slider = ([k, id, tt, d, mn, mx, u, lo, hi, from]) => { const v = from(ch); return `<details class="cm-turn mfold" data-sl="${k}" data-min="${mn}" data-max="${mx}" data-unit="${u}"${foldAttr('cam-' + k)}><summary><b>${tt}</b><span class="mf-val" data-val>${v}${u}</span></summary><span class="dim">${d}</span><div class="cm-turn-row"><input type="range" id="${id}" class="cm-r" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(tt)}"><span class="cm-turn-num"><input type="number" id="${id}N" class="cm-n" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(tt)} in ${u === '%' ? 'percent' : 'degrees'}">${u}</span></div><div class="cm-turn-ends dim"><span>${lo}</span><span>${hi}</span></div></details>`; };
+  const slider = ([k, id, tt, d, mn, mx, u, lo, hi, from]) => { const v = from(ch); return `<details class="cm-turn mfold" data-sl="${k}" data-min="${mn}" data-max="${mx}" data-unit="${u}"${foldAttr('cam-' + k)}><summary><b>${tt}</b><span class="mf-val" data-val>${v}${u}</span></summary><span class="dim">${d}</span><div class="cm-turn-row"><input type="range" id="${id}" class="cm-r" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(tt)}"><span class="cm-turn-num"><input type="number" id="${id}N" class="cm-n" min="${mn}" max="${mx}" step="1" value="${v}" aria-label="${esc(tt)} in ${u === '%' ? 'percent' : u === '°' ? 'degrees' : 'metres'}">${u}</span></div><div class="cm-turn-ends dim"><span>${lo}</span><span>${hi}</span></div></details>`; };
   const nOn = CAMERA_CHOICES.filter(([k]) => ch[k]).length;
   return `<div class="cm-list"><details class="cm-turn mfold cm-choices"${foldAttr('cam-choices')}><summary><b>Camera</b><span class="mf-val" data-val="choices">${nOn} of ${CAMERA_CHOICES.length} on</span></summary>${CAMERA_CHOICES.map(([k, tt, d]) => `<label class="check cm-row"><input type="checkbox" data-cam="${k}"${ch[k] ? ' checked' : ''}> <span><b>${tt}</b><br><span class="dim">${d}</span></span></label>`).join('')}</details>
       <div class="cm-sliders">${CAM_SLIDERS.map(slider).join('')}</div>
@@ -8076,7 +8078,7 @@ function camFormRead(b) {
   CAM_SLIDERS.forEach(([k, id, , , mn, mx, , , , , to]) => { const n = $('#' + id + 'N', b), r = $('#' + id, b); ch[k] = to(Math.max(mn, Math.min(mx, Math.round(+n.value || +r.value)))); });
   return ch;
 }
-const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || ch.dot === 'hide' || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || ch.corvDist > 1.001);
+const camAny = (ch) => !!ch && (CAMERA_CHOICES.some(([k]) => ch[k]) || ch.dot === 'hide' || (ch.turn > 0 && ch.turn < 0.999) || ch.shipDist > 1.001 || (ch.corvDist > 0 && Math.abs(ch.corvDist - 1) > 0.001) || Math.abs(ch.corvUp || 0) >= 0.05 || Math.abs(ch.corvSide || 0) >= 0.05);
 async function saveCameraMod(ch) {
   const d = await (await api('/api/cameramod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ch || {}) })).json();
   if (d.on) try { localStorage.setItem('hse-camera-last', JSON.stringify(ch)); } catch (_) {}
@@ -8311,7 +8313,7 @@ PAGES.mods = (el) => {
     const camN = CAMERA_CHOICES.filter(([k]) => cam.on && cam.choice && cam.choice[k]).length, camTurn = cam.on && cam.choice && cam.choice.turn > 0 && cam.choice.turn < 0.999 ? Math.round(cam.choice.turn * 100) : 0;
     const qOff = Object.values(QUIET.parts).filter((v) => v === 'off').length, emN = EMO.on && EMO.mod ? (EMO.mod.picks || []).length : 0;
     const sub = {
-      cam: cam.on ? [camN && plural(camN, 'change'), camTurn && 'turn ' + camTurn + ' %', cam.choice && cam.choice.dot === 'hide' && 'no dot'].filter(Boolean).join(' · ') || 'On' : 'Not made',
+      cam: cam.on ? [camN && plural(camN, 'change'), camTurn && 'turn ' + camTurn + ' %', cam.choice && cam.choice.dot === 'hide' && 'no dot', cam.choice && ((cam.choice.corvDist > 0 && Math.abs(cam.choice.corvDist - 1) > 0.001) || Math.abs(cam.choice.corvUp || 0) >= 0.05 || Math.abs(cam.choice.corvSide || 0) >= 0.05) && 'corvette camera moved'].filter(Boolean).join(' · ') || 'On' : 'Not made',
       quiet: QUIET.on ? [qOff && plural(qOff, 'sound') + ' off', qn - qOff && (qn - qOff) + ' up close'].filter(Boolean).join(' · ') : 'Not made',
       emo: EMO.on ? plural(emN, 'gesture') : 'Not made',
     };

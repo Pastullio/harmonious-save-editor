@@ -14,7 +14,7 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     { env: { ...process.env, HOME: R + '/home', XDG_CONFIG_HOME: R + '/cfg', HSE_BLENDER: '/nonexistent', HSE_GAME: game + '/PCBANKS' } });
   const url = await new Promise((res) => proc.stdout.on('data', (d) => res(String(d).trim())));
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
-  await p.addInitScript(() => { if (!sessionStorage.getItem('hse-t')) { sessionStorage.setItem('hse-t', '1'); localStorage.setItem('hse-folds', JSON.stringify({ 'cam-choices': true, 'cam-turn': true, 'cam-corvDist': true, 'cam-shipDist': true, 'cam-reticle': true })); } });
+  await p.addInitScript(() => { if (!sessionStorage.getItem('hse-t')) { sessionStorage.setItem('hse-t', '1'); localStorage.setItem('hse-folds', JSON.stringify({ 'cam-choices': true, 'cam-turn': true, 'cam-corvDist': true, 'cam-shipDist': true, 'cam-corvUp': true, 'cam-corvSide': true, 'cam-reticle': true })); } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   try {
     await p.goto(url); await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#settingsBtn', { timeout: 60000 });
@@ -52,18 +52,20 @@ const f32 = (b, p) => b.readFloatLE(0x20 + p);
     // ship and corvette distances, free look range (owner 2026-12-23)
     ok('ship free look all the way round by default', Math.abs(f32(m, 0x4110 + 0x5C) - 180) < 1e-3);
     await p.waitForSelector('[data-md="camoff"]'); await p.waitForTimeout(300);
-    const before = { cb: f32(m, 0x3340 + 0x1C), cu: f32(m, 0x3340 + 0xC4), sb: f32(m, 0x4110 + 0x1C), fb: f32(m, 0x2570 + 0x1C) };
+    const before = { cb: f32(m, 0x3340 + 0x1C), cu: f32(m, 0x3340 + 0xC4), cx: f32(m, 0x3340 + 0x7C), sx: f32(m, 0x4110 + 0x7C), sb: f32(m, 0x4110 + 0x1C), fb: f32(m, 0x2570 + 0x1C) };
     // folding boxes (owner 2026-12-23): closed until opened, the value on the title line, remembered
     ok('a slider box starts folded with its value on the title', await p.evaluate(() => { const d = document.querySelector('[data-sl="look"]'); return d && !d.open && /180°/.test(d.querySelector('summary').textContent); }));
     await p.click('[data-sl="look"] > summary'); await p.waitForTimeout(150);
     ok('…opens and is remembered', await p.evaluate(() => document.querySelector('[data-sl="look"]').open && JSON.parse(localStorage.getItem('hse-folds'))['cam-look'] === true));
     ok('the Camera box counts what is on', /\d of 5 on/.test(await p.textContent('[data-val="choices"]')));
-    for (const [id, v] of [['cmCorv', '200'], ['cmShip', '150'], ['cmLook', '150']]) { await p.fill('#' + id + 'N', v); await p.press('#' + id + 'N', 'Tab'); }
+    for (const [id, v] of [['cmCorv', '200'], ['cmCorvUp', '3'], ['cmCorvSide', '-6'], ['cmShip', '150'], ['cmLook', '150']]) { await p.fill('#' + id + 'N', v); await p.press('#' + id + 'N', 'Tab'); }
     await p.click('[data-md="camsave"]');
     for (let i = 0; i < 80; i++) { try { if (Math.abs(f32(fs.readFileSync(file), 0x4110 + 0x5C) - 150) < 1e-3) break; } catch (_) {} await new Promise((r) => setTimeout(r, 250)); }
     await new Promise((r) => setTimeout(r, 300));
     const m2 = fs.readFileSync(file), near = (a, b) => Math.abs(a - b) < 1e-3 * Math.max(1, Math.abs(b));
-    ok('the corvette camera sits twice as far back and up', near(f32(m2, 0x3340 + 0x1C), before.cb * 2) && near(f32(m2, 0x3340 + 0xC4), before.cu * 2));
+    ok('the corvette camera sits twice as far back, and up 3 m more', near(f32(m2, 0x3340 + 0x1C), before.cb * 2) && near(f32(m2, 0x3340 + 0xC4), before.cu * 2 + 3));
+    ok('…and 6 m to the left; other starships stay centred', near(f32(m2, 0x3340 + 0x7C), before.cx - 6) && near(f32(m2, 0x4110 + 0x7C), before.sx));
+    ok('the side box shows metres', /-6 m/.test(await p.textContent('[data-sl="corvSide"] .mf-val')));
     ok('other starships one and a half times', near(f32(m2, 0x4110 + 0x1C), before.sb * 1.5));
     ok('the on-foot camera stays', near(f32(m2, 0x2570 + 0x1C), before.fb));
     ok('free look reaches 150°', Math.abs(f32(m2, 0x4110 + 0x5C) - 150) < 1e-3);

@@ -92,6 +92,27 @@ func TestPatchCameraGlobals(t *testing.T) {
 	if !(cameraChoice{CorvDist: 1.4}).any() || (cameraChoice{ShipDist: 1}).any() {
 		t.Fatal("distance alone should make a mod; 100% should not")
 	}
+	// the corvette camera nearer, higher and to the right (owner 2026-12-26); other ship cams stay
+	mini, err := patchCameraGlobals(src, cameraChoice{CorvDist: 0.5, CorvUp: 3, CorvSide: 6})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, mc := camFile{src}, camFile{mini}
+	if !near(mc.f(corvetteCam+cfBackMaxDistance), sc.f(corvetteCam+cfBackMaxDistance)*0.5) {
+		t.Fatal("corvette nearer")
+	}
+	if !near(mc.f(corvetteCam+cfUpMaxDistance), sc.f(corvetteCam+cfUpMaxDistance)*0.5+3) || !near(mc.f(corvetteCam+cfUpMinDistance), sc.f(corvetteCam+cfUpMinDistance)*0.5+3) {
+		t.Fatal("corvette higher")
+	}
+	if !near(mc.f(corvetteCam+cfOffsetX), sc.f(corvetteCam+cfOffsetX)+6) {
+		t.Fatal("corvette to the side")
+	}
+	if !near(mc.f(spaceship+cfOffsetX), sc.f(spaceship+cfOffsetX)) || !near(mc.f(spaceship+cfBackMaxDistance), sc.f(spaceship+cfBackMaxDistance)) {
+		t.Fatal("another starship camera moved")
+	}
+	if !(cameraChoice{CorvSide: -4}).any() || !(cameraChoice{CorvDist: 0.7}).any() || (cameraChoice{CorvDist: 1, CorvUp: 0.01}).any() {
+		t.Fatal("corvMoved")
+	}
 	big, _ := patchCameraGlobals(src, cameraChoice{ShipDist: 9, Ship: true, Look: 20})
 	if !near(camFile{big}.f(spaceship+cfBackMaxDistance), 7.5) || !near(camFile{big}.f(spaceship+cfLookStickLimit), 90) {
 		t.Fatal("limits")

@@ -22,6 +22,10 @@ package main
 //          follow cameras sit, 1-2.5 × the game's (BackMin/MaxDistance, UpMin/MaxDistance); corvettes have their own
 //          (CorvetteFollowCam), as a corvette can be several times a fighter's size. The game reads them when it starts,
 //          so there is no changing them while playing
+//   corvDist down to 0.5, corvUp, corvSide (owner 2026-12-26, 4gotAboutDre flies mini corvettes in third person
+//          only, and moving parts like the Paragon moved the camera): the corvette camera nearer (× down to 0.5), higher
+//          or lower (metres added to UpMin/MaxDistance, -10 to 20) and to a side (metres added to OffsetX, -20 left to
+//          20 right). Which way and how far each moves in the game is NOT yet seen
 //   dot    (owner 2026-12-23, a player asked for the Nexus "remove the white dot" mod) "hide": the on-foot centre dot
 //          (TEXTURES/UI/HUD/CROSSHAIRDOT.DDS, 16 px, named in metadata/ui/hud/playerhud.mbin) see-through
 //   ring   "hide" or "pic": the aiming circle (TEXTURES/UI/HUD/CROSSHAIR.DDS, 128 px, named in both playerhud.mbin
@@ -102,7 +106,9 @@ type cameraChoice struct {
 	Turn     float64 `json:"turn,omitempty"`     // 0.3-1 of the game's speed; 0 or 1 leaves it
 	Look     float64 `json:"look,omitempty"`     // ship free look in degrees, 90-180; 0 = 180
 	ShipDist float64 `json:"shipDist,omitempty"` // starship cameras' distance, 1-2.5 × the game's; 0 or 1 leaves it
-	CorvDist float64 `json:"corvDist,omitempty"` // the corvette camera's, the same
+	CorvDist float64 `json:"corvDist,omitempty"` // the corvette camera's, 0.5-2.5 × the game's (mini builds want it nearer)
+	CorvUp   float64 `json:"corvUp,omitempty"`   // metres added to the corvette camera's height, -10 to 20
+	CorvSide float64 `json:"corvSide,omitempty"` // metres the corvette camera moves sideways (OffsetX), -20 left to 20 right
 	Dot      string  `json:"dot,omitempty"`      // "hide"
 	Ring     string  `json:"ring,omitempty"`     // "hide" or "pic"
 	RingPic  string  `json:"ringPic,omitempty"`  // data:image/png;base64 for "pic"
@@ -127,7 +133,7 @@ const (
 )
 
 func (c cameraChoice) camera() bool {
-	return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() || distOf(c.ShipDist) > 1 || distOf(c.CorvDist) > 1
+	return c.Foot || c.Ship || c.Photo || c.Film || c.Follow || c.turning() || distOf(c.ShipDist) > 1 || c.corvMoved()
 }
 
 // hudSwapsWork: swapping the aiming circle did nothing in the game on 7.x (owner 2026-12-23: three numbered test
@@ -193,6 +199,21 @@ func (c cameraChoice) hudFiles() (map[string][]byte, error) {
 }
 
 func (c cameraChoice) turning() bool { return c.Turn > 0 && c.Turn < 0.999 }
+
+// corvDistOf: 0 (unset) is the game's own; else 0.5-2.5
+func corvDistOf(v float64) float64 {
+	if v <= 0 || math.Abs(v-1) < 0.001 {
+		return 1
+	}
+	return math.Max(0.5, math.Min(v, 2.5))
+}
+
+func clampTo(v, lo, hi float64) float64 { return math.Max(lo, math.Min(v, hi)) }
+
+// corvMoved: any of the three corvette camera sliders away from the game's spot (owner 2026-12-26, 4gotAboutDre's mini builds)
+func (c cameraChoice) corvMoved() bool {
+	return corvDistOf(c.CorvDist) != 1 || math.Abs(clampTo(c.CorvUp, -10, 20)) >= 0.05 || math.Abs(clampTo(c.CorvSide, -20, 20)) >= 0.05
+}
 
 func distOf(v float64) float64 {
 	if v <= 1.001 {
@@ -328,11 +349,21 @@ func patchCameraGlobals(b []byte, ch cameraChoice) ([]byte, error) {
 	for _, p := range shipCams {
 		k := distOf(ch.ShipDist)
 		if p == corvetteCam {
-			k = distOf(ch.CorvDist)
+			k = corvDistOf(ch.CorvDist)
 		}
-		if k > 1 {
+		if k != 1 {
 			for _, f := range []int{cfBackMinDistance, cfBackMaxDistance, cfUpMinDistance, cfUpMaxDistance} {
 				c.set(p+f, c.f(p+f)*k)
+			}
+		}
+		if p == corvetteCam { // height and side after the distance, so each slider does only its own thing
+			if up := clampTo(ch.CorvUp, -10, 20); math.Abs(up) >= 0.05 {
+				for _, f := range []int{cfUpMinDistance, cfUpMaxDistance} {
+					c.set(p+f, c.f(p+f)+up)
+				}
+			}
+			if side := clampTo(ch.CorvSide, -20, 20); math.Abs(side) >= 0.05 {
+				c.set(p+cfOffsetX, c.f(p+cfOffsetX)+side)
 			}
 		}
 	}
