@@ -1350,6 +1350,14 @@ func handleTravellerSample(w http.ResponseWriter, r *http.Request) {
 	}
 	report = append(report, "", "Player textures in the game:")
 	report = append(report, playerTex...)
+	// Body shape sliders (owner 2026-12-29: bone scales on the Blender traveller): the save keeps BoneScales as slider
+	// values by name (^HEADPOSE, ^BODYSHAPE, ^GEKBODY 0-1); the game's customisation groups turn a name into a scale
+	// bone and a list of positions (GcCustomisationBoneScales). Every game table and player file naming them goes in.
+	report = append(report, "", "Files naming the body shape sliders:")
+	for _, n := range bodyShapeFiles(v.Custom) {
+		files[n] = true
+		report = append(report, n)
+	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	list := make([]string, 0, len(files))
@@ -1676,4 +1684,35 @@ func modelGLBParts(scene, seed, picksJSON, look, name string, place *mat4, only 
 		}
 	}
 	return writeGLB(name, out.parts, nil, nil, true, parseLook(look))
+}
+
+// bodyShapeFiles: metadata tables and player character files whose bytes name a BoneScales slider of the save's look
+// (or the three seen in the owner's save), for working out what the sliders do to the skeleton
+func bodyShapeFiles(custom json.RawMessage) []string {
+	words := [][]byte{[]byte("HEADPOSE"), []byte("BODYSHAPE"), []byte("GEKBODY")}
+	for _, m := range regexp.MustCompile(`"\^?([A-Z][A-Z0-9_]{2,30})"`).FindAllSubmatch(custom, -1) {
+		if w := m[1]; bytes.Contains(custom, append([]byte(`"BoneName":"^`), w...)) || bytes.Contains(custom, append([]byte(`"tIm":"^`), w...)) {
+			words = append(words, w)
+		}
+	}
+	var out []string
+	for _, n := range allGameFiles() {
+		if !(strings.HasPrefix(n, "metadata/") && strings.HasSuffix(n, ".mbin")) && !strings.HasPrefix(n, "models/common/player/") {
+			continue
+		}
+		if strings.HasSuffix(n, ".dds") || strings.Contains(n, ".geometry.") {
+			continue
+		}
+		b, err := gameFile(n)
+		if err != nil || len(b) > 32<<20 {
+			continue
+		}
+		for _, w := range words {
+			if bytes.Contains(b, w) {
+				out = append(out, n)
+				break
+			}
+		}
+	}
+	return out
 }

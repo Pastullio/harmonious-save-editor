@@ -608,6 +608,7 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .ll-cols.mods-cols { margin-top: 4px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 .mods-ld{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start;margin-top:4px}
 .mods-nav{display:flex;flex-direction:column;gap:2px;padding:8px;position:sticky;top:12px}
+.tm-sw{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px}.tm-dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:var(--c,transparent);cursor:pointer;padding:0;position:relative;display:inline-flex;align-items:center;justify-content:center;font-weight:600;color:var(--dim)}.tm-dot.none{background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 7px)}.tm-dot.on{outline:2px solid var(--sec,var(--accent));outline-offset:2px}.tm-plus input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .mods-it{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:12px;border:0;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit;width:100%}
 .mods-it:hover{background:var(--hover)}.mods-it.on{background:color-mix(in srgb,var(--mc) 16%,transparent);box-shadow:inset 3px 0 0 var(--mc)}
 .mods-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--mc);color:#fff;font-size:17px}
@@ -8476,7 +8477,7 @@ const MODS = {};
 const lastMod = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } };
 async function modsLoad() {
   const get = async (u) => { try { return await (await api(u)).json(); } catch (_) { return {}; } };
-  [MODS.cam, MODS.all] = await Promise.all([get('/api/cameramod'), get('/api/mods')]);
+  [MODS.cam, MODS.all, MODS.torch] = await Promise.all([get('/api/cameramod'), get('/api/mods'), get('/api/torchmod')]);
   await emotesLoad(true).catch(() => {});
   await loadQuiet(true);
   await loadPartSounds(Object.keys(QUIET.parts)).catch(() => {});
@@ -8680,7 +8681,42 @@ const MOD_LIST = [
   ['cam', 'Harmonious Lens', 'Camera mod', '#3abde8', '◎'],
   ['quiet', 'Silent Meditation', 'Quiet parts', '#7a6fe0', '♪'],
   ['emo', 'Way of Motion', 'Gestures', '#e0609a', '✋'],
+  ['torch', 'Flashlight', 'Flashlight mod', '#ff7a59', '✦'],
 ];
+// Flashlight mod (owner 2026-12-29, desktop/torchmod.go): colour, brightness, beam width, and on in daylight
+const TORCH_SWATCHES = [['', 'The game\'s own'], ['#ffd9a8', 'Warm white'], ['#e4f3ff', 'Cool white'], ['#36d6c3', 'Teal'], ['#4fa3ff', 'Blue'], ['#a07bff', 'Violet'], ['#ff5fa8', 'Pink'], ['#ff4a3d', 'Red'], ['#4cff7a', 'Green']];
+function torchFormHtml(ch) {
+  const col = ch.colour || '', b = Math.round((ch.bright || 1) * 100), w = Math.round((ch.width || 1) * 100);
+  const sl = (id, tt, d, v, mn, mx, lo, hi) => `<details class="cm-turn mfold" data-tsl="${id}"${foldAttr('torch-' + id)} open><summary><b>${tt}</b><span class="mf-val" data-val>${v}%</span></summary><span class="dim">${d}</span><div class="cm-turn-row"><input type="range" id="${id}" class="cm-r" min="${mn}" max="${mx}" step="5" value="${v}" aria-label="${esc(tt)}"><span class="cm-turn-num"><input type="number" id="${id}N" class="cm-n" min="${mn}" max="${mx}" step="5" value="${v}" aria-label="${esc(tt)} in percent">%</span></div><div class="cm-turn-ends dim"><span>${lo}</span><span>${hi}</span></div></details>`;
+  return `<div class="cm-list">
+    <details class="cm-turn mfold"${foldAttr('torch-colour')} open><summary><b>Colour</b><span class="mf-val" data-val="col">${esc((TORCH_SWATCHES.find(([c]) => c === col) || [0, col ? col.toUpperCase() : 'The game\'s own'])[1])}</span></summary>
+      <div class="tm-sw">${TORCH_SWATCHES.map(([c, n]) => `<button type="button" class="tm-dot${c === col ? ' on' : ''}${c ? '' : ' none'}" data-tcol="${c}" title="${esc(n)}" aria-label="${esc(n)}" aria-pressed="${c === col}" style="${c ? '--c:' + c : ''}"></button>`).join('')}<label class="tm-dot tm-plus" title="Any colour"><input type="color" id="tmPick" value="${/^#/.test(col) ? col : '#ffffff'}" aria-label="Any colour">+</label></div>
+      <span class="dim">The beam keeps the game's brightness; only its colour changes.</span></details>
+    <div class="cm-sliders">${sl('tmBright', 'Brightness', 'How bright the beam is, on the surface, in caves and underwater.', b, 50, 300, 'Dimmer', 'Brighter')}${sl('tmWidth', 'Beam width', 'How wide the beam spreads.', w, 60, 180, 'Narrow', 'Wide')}</div>
+    <label class="check cm-row"><input type="checkbox" id="tmDay"${ch.day ? ' checked' : ''}> <span><b>Works in daylight too</b><br><span class="dim">The game keeps the flashlight off in the day; with this it turns on whenever you switch it on.</span></span></label>
+  </div>`;
+}
+function torchFormWire(b) {
+  b.querySelectorAll('[data-tcol]').forEach((x) => x.onclick = () => { b.querySelectorAll('.tm-dot').forEach((d) => { d.classList.toggle('on', d === x); d.setAttribute('aria-pressed', d === x); }); b.dataset.col = x.dataset.tcol; const v = b.querySelector('[data-val=col]'); if (v) v.textContent = (TORCH_SWATCHES.find(([c]) => c === x.dataset.tcol) || [])[1] || ''; });
+  const pk = b.querySelector('#tmPick'); if (pk) pk.oninput = () => { b.querySelectorAll('.tm-dot').forEach((d) => d.classList.remove('on')); pk.parentElement.classList.add('on'); b.dataset.col = pk.value; const v = b.querySelector('[data-val=col]'); if (v) v.textContent = pk.value.toUpperCase(); };
+  b.querySelectorAll('[data-tsl]').forEach((d) => {
+    const r = d.querySelector('.cm-r'), n = d.querySelector('.cm-n'), v = d.querySelector('[data-val]');
+    r.oninput = () => { n.value = r.value; v.textContent = r.value + '%'; };
+    n.onchange = () => { const x = Math.max(+r.min, Math.min(+r.max, Math.round((+n.value || 100) / 5) * 5)); n.value = r.value = x; v.textContent = x + '%'; };
+  });
+}
+function torchFormRead(b, ch) {
+  const col = b.dataset.col !== undefined ? b.dataset.col : (ch.colour || '');
+  return { colour: col, bright: +b.querySelector('#tmBright').value / 100, width: +b.querySelector('#tmWidth').value / 100, day: b.querySelector('#tmDay').checked };
+}
+const torchAny = (c) => !!c && (!!c.colour || Math.abs((c.bright || 1) - 1) > .005 || Math.abs((c.width || 1) - 1) > .005 || !!c.day);
+async function saveTorchMod(ch) {
+  const r = await api('/api/torchmod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ch || {}) });
+  if (!r.ok) throw new Error((await r.text()).trim());
+  const d = await r.json();
+  if (d.on) try { localStorage.setItem('hse-torch-last', JSON.stringify(ch)); } catch (_) {}
+  return d;
+}
 const modName = (k) => { const m = MOD_LIST.find((x) => x[0] === k); return m ? m[1] : k; };
 PAGES.mods = (el) => {
   el.innerHTML = `<div class="page-head"><div><h1>Mods</h1><p>Small mods DryDock makes from your own game files for the game's mods folder. They change only your game, from the next time it starts.</p></div></div>
@@ -8690,20 +8726,22 @@ PAGES.mods = (el) => {
     const w = $('#modsWrap', el); if (!w) return;
     const cam = MODS.cam || {}, all = MODS.all || {}, others = all.others || [], ch = cam.choice || lastMod('hse-camera-last') || {};
     if (!all.found) { w.innerHTML = '<section class="panel"><p>DryDock couldn\'t find No Man\'s Sky on this PC, so it can\'t make mods. It looks in your Steam libraries and the usual GOG folders.</p></section>'; return; }
-    const qn = Object.keys(QUIET.parts).length, anyOn = cam.on || QUIET.on || EMO.on;
+    const torch = MODS.torch || {}, tch = torch.choice || lastMod('hse-torch-last') || {};
+    const qn = Object.keys(QUIET.parts).length, anyOn = cam.on || QUIET.on || EMO.on || torch.on;
     const lastCam = lastMod('hse-camera-last'), lastQuiet = lastMod('hse-quiet-last');
     const camClash = others.filter((m) => m.camera);
     const nm = (id) => { const i = dbItem(id) || dbItem('^' + soundKey(id)); return i ? i.name : id.replace(/^\^/, ''); };
     let pick = MODS.pick || (() => { try { return localStorage.getItem('hse-mods-pick'); } catch (_) { return null; } })() || 'cam';
-    if (!['cam', 'quiet', 'emo', 'folder'].includes(pick)) pick = 'cam';
+    if (!['cam', 'quiet', 'emo', 'torch', 'folder'].includes(pick)) pick = 'cam';
     const camN = CAMERA_CHOICES.filter(([k]) => cam.on && cam.choice && cam.choice[k]).length, camTurn = cam.on && cam.choice && cam.choice.turn > 0 && cam.choice.turn < 0.999 ? Math.round(cam.choice.turn * 100) : 0;
     const qOff = Object.values(QUIET.parts).filter((v) => v === 'off').length, emN = EMO.on && EMO.mod ? (EMO.mod.picks || []).length : 0;
     const sub = {
       cam: cam.on ? [camN && plural(camN, 'change'), camTurn && 'turn ' + camTurn + ' %', cam.choice && cam.choice.dot === 'hide' && 'no dot'].filter(Boolean).join(' · ') || 'On' : 'Not made',
       quiet: QUIET.on ? [qOff && plural(qOff, 'sound') + ' off', qn - qOff && (qn - qOff) + ' up close'].filter(Boolean).join(' · ') : 'Not made',
       emo: EMO.on ? plural(emN, 'gesture') : 'Not made',
+      torch: torch.on ? [torch.choice && torch.choice.colour && 'colour', torch.choice && torch.choice.bright && Math.abs(torch.choice.bright - 1) > .005 && Math.round(torch.choice.bright * 100) + ' %', torch.choice && torch.choice.day && 'daylight'].filter(Boolean).join(' · ') || 'On' : 'Not made',
     };
-    const on = { cam: [cam.on, cam.stale], quiet: [QUIET.on, QUIET.stale], emo: [EMO.on, EMO.stale] };
+    const on = { cam: [cam.on, cam.stale], quiet: [QUIET.on, QUIET.stale], emo: [EMO.on, EMO.stale], torch: [torch.on, torch.stale] };
     const head = (k, desc) => { const m = MOD_LIST.find((x) => x[0] === k); return `<h3>${m[1]} <span class="mod-kind">· ${m[2]}</span> ${modPill(...on[k])}</h3><p class="dim">${desc}</p>`; };
     let pane = '';
     if (pick === 'cam') pane = `<section class="panel mod-card" id="modCam">${head('cam', 'Turn the camera all the way round, take photo mode further, fly a free camera for filming and slow the third-person swing.')}
@@ -8724,6 +8762,12 @@ PAGES.mods = (el) => {
         ${EMO.list && EMO.list.length ? `<p class="dim small emo-count" data-keep>${plural(EMO.list.length, 'animation')} on your traveller, ${EMO.stock.length} of them in the game's menu now.</p><div id="emoHost"></div>` : `<p class="dim small">${esc(EMO.err || 'Reading the animations from your game files…')}</p>`}
         <div class="mod-acts"><button class="link small" type="button" data-md="emotesample" style="margin-right:auto">Save emote files for the developer</button><span class="dim small" id="emoDirty" hidden>Not saved yet</span>${EMO.on ? '<button class="btn danger ghost" type="button" data-md="emooff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="emosave"${EMO.list && EMO.list.length ? '' : ' disabled'}>${EMO.on ? 'Save changes' : 'Make the mod'}</button></div>
       </section>`;
+    if (pick === 'torch') pane = `<section class="panel mod-card" id="modTorch">${head('torch', 'Give your flashlight a colour of your own, make it brighter or wider, and let it work in daylight.')}
+        ${torch.stale ? '<p class="sw-quietnote warn" data-keep>The game was updated since this mod was made. Save it again so it matches the new files.</p>' : ''}
+        ${others.some((m) => m.gameplay) ? `<p class="sw-quietnote warn" data-keep>${others.filter((m) => m.gameplay).map((m) => '<b>' + esc(m.name) + '</b>').join(', ')} also change the game's gameplay settings. The game only takes one copy of that file, so only one of them works.</p>` : ''}
+        ${torchFormHtml(tch)}
+        <div class="mod-acts"><span style="margin-right:auto"></span>${torch.on ? '<button class="btn danger ghost" type="button" data-md="torchoff">Remove the mod</button>' : ''}<button class="btn primary" type="button" data-md="torchsave">${torch.on ? 'Save changes' : 'Make the mod'}</button></div>
+      </section>`;
     if (pick === 'folder') pane = `<section class="panel mod-card" id="modFolder"><h3>Your mods folder</h3>
         ${anyOn ? '<p>DryDock\'s mods are on.</p>' : '<p>DryDock\'s mods are off.</p>'}
         ${others.length ? `<h4>Other mods</h4><ul class="mod-parts">${others.map((m) => `<li><span>${esc(m.name)}</span><span class="dim">${plural(m.files, 'file')}${m.camera ? ' · camera settings' : ''}</span></li>`).join('')}</ul>` : '<p class="dim small">No other mods are in it.</p>'}
@@ -8740,9 +8784,10 @@ PAGES.mods = (el) => {
       <div class="mods-ld"><nav class="mods-nav panel" aria-label="DryDock's mods">${MOD_LIST.map(item).join('')}
         <div class="mods-sep"></div>
         <button type="button" class="mods-it${pick === 'folder' ? ' on' : ''}" data-mod="folder" style="--mc:#8ea4ad" aria-pressed="${pick === 'folder'}"><span class="mods-ic" aria-hidden="true">▤</span><span class="mods-tx"><b>Your mods folder</b><span class="dim small">${others.length ? plural(others.length, 'other mod') : 'No other mods'}</span></span></button>
-        <div class="mods-foot">${anyOn ? '<button class="link danger small" type="button" data-md="alloff">Turn off all DryDock mods</button>' : (lastCam && camAny(lastCam)) || lastQuiet || (lastMod('hse-emote-last') || []).length ? '<button class="link small" type="button" data-md="allback">Turn them back on</button>' : ''}</div>
+        <div class="mods-foot">${anyOn ? '<button class="link danger small" type="button" data-md="alloff">Turn off all DryDock mods</button>' : (lastCam && camAny(lastCam)) || lastQuiet || (lastMod('hse-emote-last') || []).length || torchAny(lastMod('hse-torch-last')) ? '<button class="link small" type="button" data-md="allback">Turn them back on</button>' : ''}</div>
       </nav><div class="mods-pane" style="--sec:${(MOD_LIST.find((x) => x[0] === pick) || [0, 0, 0, '#8ea4ad'])[3]}">${pane}</div></div>`;
     if (pick === 'cam') camFormWire($('#modCam', w));
+    if (pick === 'torch') torchFormWire($('#modTorch', w));
     if (pick === 'emo' && $('#emoHost', w)) picker = emotePicker($('#emoHost', w), (d) => { const n = $('#emoDirty', w); if (n) n.hidden = !d; });
     w.querySelectorAll('[data-mod]').forEach((b) => b.onclick = () => { MODS.pick = b.dataset.mod; try { localStorage.setItem('hse-mods-pick', MODS.pick); } catch (_) {} draw(); });
     w.querySelectorAll('[data-md]').forEach((b) => b.onclick = async () => {
@@ -8760,16 +8805,18 @@ PAGES.mods = (el) => {
       if (k === 'hudsample') { b.disabled = true; toast('Collecting the HUD pictures…'); try { const r = await api('/api/model/hud/sample', { method: 'POST' }); if (!r.ok) throw new Error((await r.text()).trim()); const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB, ' + plural(d.files, 'file') + ') in your Exports folder. Send that zip to the developer.'); } catch (e) { toast('Couldn\'t collect the files: ' + e.message, true); } b.disabled = false; return; }
       if (k === 'emotesample') { b.disabled = true; toast('Collecting the animation files…'); try { const r = await api('/api/model/emote/sample', { method: 'POST' }); if (!r.ok) throw new Error((await r.text()).trim()); const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB, ' + plural(d.files, 'file') + ') in your Exports folder. Send that zip to the developer.'); } catch (e) { toast('Couldn\'t collect the files: ' + e.message, true); } b.disabled = false; return; }
       if (k === 'camsave') return busy(async () => { const c = camFormRead($('#modCam', w)); if (!camAny(c)) { if (!cam.on) { toast('Tick at least one choice, or move a slider, first.', true); return; } } const d = await saveCameraMod(c); toast(!d.on ? 'Harmonious Lens removed.' : `Harmonious Lens saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
+      if (k === 'torchsave') return busy(async () => { const c = torchFormRead($('#modTorch', w), tch); if (!torchAny(c) && !torch.on) { toast('Pick a colour or move a slider first.', true); return; } const d = await saveTorchMod(c); toast(!d.on ? 'Flashlight mod removed.' : `Flashlight mod saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
+      if (k === 'torchoff') return busy(async () => { await saveTorchMod({}); toast('Flashlight mod removed. The flashlight is back to normal from the next time the game starts.'); });
       if (k === 'camoff') return busy(async () => { await saveCameraMod({}); toast('Harmonious Lens removed. The camera is back to normal from the next time the game starts.'); });
       if (k === 'quiet') { if (await quietDialog([])) { await modsLoad(); draw(); } return; }
       if (k === 'quietredo') return busy(async () => { await saveQuiet(QUIET.parts); toast('Silent Meditation made again from this version of the game.'); });
       if (k === 'quietoff') return busy(async () => { await saveQuiet({}); toast('Silent Meditation removed. The parts sound as usual from the next time the game starts.'); });
       if (k === 'quietback') return busy(async () => { await saveQuiet(lastQuiet); toast('Silent Meditation is back on.'); });
       if (k === 'alloff') {
-        if ((await dialog('Turn off all DryDock mods?', '<p>Harmonious Lens, Silent Meditation and Way of Motion are taken out of the game\'s mods folder. DryDock remembers your settings, so Turn them back on puts them back.</p>', [['Cancel', false, 'ghost'], ['Turn them off', true, 'danger']])) !== true) return;
-        return busy(async () => { if (cam.on) await saveCameraMod({}); if (QUIET.on) await saveQuiet({}); if (EMO.on) await makeEmoteMod([], false); toast('DryDock\'s mods are off from the next time the game starts.'); });
+        if ((await dialog('Turn off all DryDock mods?', '<p>Harmonious Lens, Silent Meditation, Way of Motion and the flashlight mod are taken out of the game\'s mods folder. DryDock remembers your settings, so Turn them back on puts them back.</p>', [['Cancel', false, 'ghost'], ['Turn them off', true, 'danger']])) !== true) return;
+        return busy(async () => { if (cam.on) await saveCameraMod({}); if (QUIET.on) await saveQuiet({}); if (EMO.on) await makeEmoteMod([], false); if (torch.on) await saveTorchMod({}); toast('DryDock\'s mods are off from the next time the game starts.'); });
       }
-      if (k === 'allback') return busy(async () => { if (lastCam && camAny(lastCam)) await saveCameraMod(lastCam); if (lastQuiet && Object.keys(lastQuiet).length) await saveQuiet(lastQuiet); { const le = lastMod('hse-emote-last'); if (Array.isArray(le) && le.length) await makeEmoteMod(le); } toast('DryDock\'s mods are back on from the next time the game starts.'); });
+      if (k === 'allback') return busy(async () => { if (lastCam && camAny(lastCam)) await saveCameraMod(lastCam); if (lastQuiet && Object.keys(lastQuiet).length) await saveQuiet(lastQuiet); { const le = lastMod('hse-emote-last'); if (Array.isArray(le) && le.length) await makeEmoteMod(le); } { const lt = lastMod('hse-torch-last'); if (torchAny(lt)) await saveTorchMod(lt); } toast('DryDock\'s mods are back on from the next time the game starts.'); });
     });
   };
   modsLoad().then(draw);

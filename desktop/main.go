@@ -150,6 +150,7 @@ func main() {
 	mux.HandleFunc("/api/read", handleRead)
 	mux.HandleFunc("/api/write", handleWrite)
 	mux.HandleFunc("/api/backups", handleBackups)
+	mux.HandleFunc("/api/torchmod", handleTorchMod)
 	mux.HandleFunc("/api/backups/file", handleBackupFile)
 	mux.HandleFunc("/api/game-running", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, map[string]bool{"running": gameRunning()}) })
 	mux.HandleFunc("/api/reveal", handleReveal)
