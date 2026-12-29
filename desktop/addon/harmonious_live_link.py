@@ -4273,7 +4273,13 @@ def add_starship(context, data, name):
         raise RuntimeError("The starship came in empty")
     for o in list(holder.all_objects):
         o.select_set(False)
-    return _make_parts_backdrop(context, holder, name)
+    out = _make_parts_backdrop(context, holder, name)
+    if "Gear down" in gear_clips(holder):   # landed, as the static model is
+        try:
+            pose_gear(context, holder, "Gear down")
+        except Exception as error:
+            print("Harmonious LiveLink: gear", error)
+    return out
 
 
 _SHIP_ITEMS = []
@@ -4741,6 +4747,82 @@ class HARMONIOUS_OT_add_blend(bpy.types.Operator):
         return {"FINISHED"}
 
 
+# The game's landing gear clips (owner 2026-12-29, ship animations in Blender): DryDock's starship .glb carries "Gear
+# down" and "Gear up" for the parts that move (shipanims.go). A button puts every moving part in the clip's last pose
+# and lets go of the clip, so the ship stays that way whatever frame the timeline is on; the clips stay on the parts
+# (muted NLA tracks) for anyone who wants to play or key them.
+GEAR_TAG = "harmonious_gear"
+
+
+def gear_objects(holder):
+    return [o for o in holder.all_objects if o.animation_data is not None and (o.animation_data.action is not None or len(o.animation_data.nla_tracks))]
+
+
+def _clip_action(o, clip):
+    ad = o.animation_data
+    acts = [ad.action] + [st.action for t in ad.nla_tracks for st in t.strips]
+    return next((a for a in acts if a is not None and (a.name == clip or a.name.startswith(clip + "_") or a.name.startswith(clip + "."))), None)
+
+
+def gear_clips(holder):
+    names = set()
+    for o in gear_objects(holder):
+        ad = o.animation_data
+        for a in [ad.action] + [st.action for t in ad.nla_tracks for st in t.strips]:
+            if a is not None:
+                for clip in ("Gear down", "Gear up", "Landing"):
+                    if a.name == clip or a.name.startswith(clip + "_") or a.name.startswith(clip + "."):
+                        names.add(clip)
+    return [c for c in ("Gear down", "Gear up", "Landing") if c in names]
+
+
+def pose_gear(context, holder, clip):
+    objs = gear_objects(holder)
+    if not objs:
+        return 0
+    scene = context.scene
+    keep = scene.frame_current
+    end, n = 1, 0
+    for o in objs:
+        ad = o.animation_data
+        for t in ad.nla_tracks:
+            t.mute = True
+        act = _clip_action(o, clip)
+        if act is None:
+            continue
+        ad.action = act
+        if hasattr(ad, "action_slot") and ad.action_slot is None and getattr(act, "slots", None):
+            slot = next((sl for sl in act.slots if o.name in sl.name_display or sl.name_display in o.name), None) or act.slots[0]
+            try:
+                ad.action_slot = slot
+            except Exception:
+                pass
+        end = max(end, int(round(act.frame_range[1])))
+        n += 1
+    scene.frame_set(end)
+    for o in objs:
+        o.animation_data.action = None
+    scene.frame_set(keep)
+    holder[GEAR_TAG] = clip
+    return n
+
+
+class HARMONIOUS_OT_ship_gear(bpy.types.Operator):
+    bl_idname = "harmonious.ship_gear"
+    bl_label = "Landing gear"
+    bl_description = "Put the ship's landing gear down (landed) or up (flying), as the game moves it"
+    bl_options = {"REGISTER", "UNDO"}
+    name: bpy.props.StringProperty()
+    clip: bpy.props.StringProperty()
+
+    def execute(self, context):
+        holder = bpy.data.collections.get(self.name)
+        if holder is None or not pose_gear(context, holder, self.clip):
+            self.report({"WARNING"}, "This ship has no landing gear clips")
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class HARMONIOUS_OT_backdrop(bpy.types.Operator):
     bl_idname = "harmonious.backdrop"
     bl_label = "Backdrop"
@@ -5008,6 +5090,14 @@ class HARMONIOUS_PT_scene(LiveLinkPanel, bpy.types.Panel):
                     cb.name, cb.action = c.name, ("CLOSE" if open_ else "OPEN")
                 rm = row.operator(HARMONIOUS_OT_backdrop.bl_idname, text="", icon="X")
                 rm.name, rm.action = c.name, "REMOVE"
+                clips = [x for x in gear_clips(c) if x != "Landing"]
+                if clips:
+                    gr = lst.row(align=True)
+                    gr.label(text="Landing gear")
+                    for clip in clips:
+                        g = gr.operator(HARMONIOUS_OT_ship_gear.bl_idname, text=clip.replace("Gear ", "").capitalize(), depress=c.get(GEAR_TAG) == clip,
+                                        icon="TRIA_DOWN" if clip == "Gear down" else "TRIA_UP")
+                        g.name, g.clip = c.name, clip
                 if c.get(SHIP_REF) and scene.harmonious_colour_ship == c.name:
                     cbox = lst.box()
                     cbox.label(text="Colours", icon="COLOR")
@@ -5875,7 +5965,7 @@ def wrap(text, width=40):
 
 _KEYMAPS = []
 
-CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_ship_swatch, HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
+CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_gear, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_ship_swatch, HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
            HARMONIOUS_OT_pose_save, HARMONIOUS_OT_poses_folder, HARMONIOUS_OT_hold_tool, HARMONIOUS_OT_drop_tool, HARMONIOUS_OT_send_pose, HARMONIOUS_OT_picture,
            HARMONIOUS_OT_body_part, HARMONIOUS_OT_body_parts_clear, HARMONIOUS_OT_pose_mode, HARMONIOUS_OT_tab, HARMONIOUS_OT_light, HARMONIOUS_OT_select_light, HARMONIOUS_OT_send_ship,
            HARMONIOUS_OT_tip, HARMONIOUS_OT_camera, HARMONIOUS_OT_add_blend, HARMONIOUS_OT_add_starship, HARMONIOUS_OT_backdrop, HARMONIOUS_OT_print, HARMONIOUS_OT_print_preview, HARMONIOUS_OT_camera_view, HARMONIOUS_OT_clean_view,

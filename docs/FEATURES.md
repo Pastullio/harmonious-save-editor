@@ -260,6 +260,8 @@ These need [Blender](https://www.blender.org) (4.2 or newer). Corvettes need [Ch
 - **Lighting and pictures**: ten ready-made lightings (Studio, Hero, Sunset, Space, Daylight, Neon, Campfire and more) and a shadow on a see-through floor, a backdrop from any `.blend` (a corvette, a base…) or one of your starships, Quick or Best quality, then **Render a picture** saves a PNG to your Exports folder. **Send the pose to DryDock (3D)** sends it to the Holograms page in 3D.
 - **Starship colours**: repaint a starship in Blender with the game's own swatches for that ship, then **Send colours to DryDock (for the game)** to put the same colours on the ship in your save.
 - **3D prints**: your posed traveller as a miniature, heroic figure, action figure or collector's figure, or a corvette on a flight stand, as one solid STL sized in mm and ready for your slicer. **Preview** stands the print beside your model first, so you can check it without a printer.
+- **Landing gear** on starships brought into Blender: Down / Up, the way the game moves it (the game's own clips, on the parts that move).
+- Race heads (Gek, Vy'keen, Korvax) turn with every ready-made or saved pose.
 
 ## The browser version
 
