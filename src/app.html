@@ -857,6 +857,24 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .ld-ver:hover { border-color: var(--accent); }
 .ld-ver.on { border-color: var(--accent); background: var(--accent-soft); }
 .ld-extra { margin-top: 8px; font-size: 12.5px; }
+.ld-vh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cmp-pick { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+.cmp-pick label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--dim); }
+.cmp-sum { margin: 0 0 12px; font-size: 14px; }
+.cmp-sec { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); }
+.cmp-sec h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+.cmp-tab { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cmp-tab td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+.cmp-tab tr:first-child td { border-top: 0; }
+.cmp-tab td:first-child { color: var(--dim); width: 34%; }
+.cmp-tab .arrow { color: var(--dim); padding: 0 6px; }
+.cmp-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 13.5px; }
+.cmp-list li b { display: inline-block; min-width: 2.6em; font-variant-numeric: tabular-nums; }
+.cmp-add b { color: var(--good, #2aa876); }
+.cmp-del b { color: var(--danger); }
+.cmp-mov b { color: var(--accent); }
+.cmp-same { color: var(--dim); font-size: 13.5px; margin: 0; }
+.cmp-body { max-height: min(62vh, 640px); overflow: auto; padding-right: 4px; }
 .lib-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .lib-tags i { font-style: normal; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
 .lib-more { display: flex; justify-content: center; margin: 18px 0; }
@@ -7655,7 +7673,7 @@ async function libDetail(x, refresh, vi = 0) {
   const p = vx.parsed || (s.error ? { error: s.error } : await ShipLib.load(f));
   vx.parsed = p; if (!V) x.parsed = p;
   const when = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-  const versHtml = V ? `<div class="ld-vers"><h4 class="sub-h">${V.length > 1 ? plural(V.length, 'version') : 'One version'}</h4>
+  const versHtml = V ? `<div class="ld-vers"><div class="ld-vh"><h4 class="sub-h">${V.length > 1 ? plural(V.length, 'version') : 'One version'}</h4>${V.length > 1 && !p.error ? '<button type="button" class="btn small" data-ld="compare">Compare versions</button>' : ''}</div>
       <div class="ld-vlist">${V.map((v, i) => `<button type="button" class="ld-ver${i === vi ? ' on' : ''}" data-ver="${i}" aria-pressed="${i === vi}"><b>${esc(when(v.x.f.mtime))}${i === 0 ? ' <span class="dim">(newest)</span>' : ''}</b><span class="dim">${esc([v.x.sum.name, v.x.sum.cls && v.x.sum.cls + ' class', v.x.sum.parts && plural(v.x.sum.parts, 'part')].filter(Boolean).join(', '))}${v.copies.length ? ` · seen ${v.copies.length + 1} times` : ''}</span></button>`).join('')}</div>
       ${x.extras.length ? `<p class="dim ld-extra">${x.extras.length === 1 ? '1 copy only differs' : x.extras.length + ' copies only differ'} in fuel, charge or cargo. <button type="button" class="link" data-ld="tidy">Move ${x.extras.length === 1 ? 'it' : 'them'} to Deleted</button></p>` : ''}</div>` : '';
   const where = f.src === 'linked' ? f.root + '\\' + f.path.replace(/\//g, '\\') : `${LIB_SRC[f.src]}\\${f.path.replace(/\//g, '\\')}`;
@@ -7693,6 +7711,7 @@ async function libDetail(x, refresh, vi = 0) {
     toast(`${plural(n, 'copy', 'copies')} moved to the Deleted folder in your Dock Yard`); keepRender(); return;
   }
   if (v === 'put') { await putShipInSave(p, s); return; }
+  if (v === 'compare') { if (await compareVersions(x, vi === 0 ? 0 : vi, vi === 0 ? 1 : vi - 1) !== false) libDetail(x, refresh, vi); return; }
   if (v === 'blender') {   // this version, as shown, into the open Blender scene as a backdrop (add-on 1.40.0)
     try { await sendShipToBlender(await dockShipRef(p, s, 'lib|' + (f.coverId || ShipLib.id(f)))); } catch (e) { toast('Couldn\'t send it: ' + e.message, true); }
     return;
@@ -7731,6 +7750,116 @@ async function libDetail(x, refresh, vi = 0) {
     return;
   }
   refresh();
+}
+// Compare two versions of one ship (owner 2026-12-29: the Hangar keeps every version but you couldn't see what
+// changed). shipDiff works on two parsed library documents (plain keys): the ship's own details, technology by slot
+// (added, removed, moved, swapped, supercharges), the stats, speed modules' boost against the limit, and a corvette's
+// parts (matched on ObjectID, Position, Up and At like partKey; leftovers of the same part on both sides count as moved).
+const techOf = (p) => { const out = new Map(); if (!(p && p.ship instanceof Map)) return out;
+  for (const k of ['Inventory_TechOnly', 'Inventory', 'Inventory_Cargo']) {
+    const inv = g(p.ship, k); if (!isInv(inv)) continue;
+    const ch = chargedSet(inv);
+    for (const sl of slotsOf(inv)) { if (str(g(sl, 'Type', 'InventoryType')) !== 'Technology') continue;
+      const pos = num(g(sl, 'Index', 'X')) + ',' + num(g(sl, 'Index', 'Y')), id = idOf(sl).replace(/^\^/, '');
+      out.set(k + '|' + pos, { inv: k, pos, id, base: id.split('#')[0], charged: ch.has(pos) }); }
+  }
+  return out; };
+const techLabel = (id) => { const d = dbItem('^' + id) || dbItem(id); return (d && d.name) || id.split('#')[0]; };
+const posLabel = (t) => { const [x, y] = t.pos.split(',').map(Number); return (t.inv === 'Inventory_Cargo' ? 'old cargo, ' : '') + 'row ' + (y + 1) + ', col ' + (x + 1); };
+function shipDiff(pa, pb) {   // pa newer, pb older
+  const d = { info: [], tech: { added: [], removed: [], moved: [], swapped: [], charged: [], uncharged: [] }, stats: [], boost: null, parts: null, colours: false };
+  const sa = pa.ship, sb = pb.ship, cell = (v) => (v == null || v === '' ? '—' : String(v));
+  const row = (label, a, b) => { if (cell(a) !== cell(b)) d.info.push([label, cell(b), cell(a)]); };
+  if (sa instanceof Map && sb instanceof Map) {
+    row('Name', str(g(sa, 'Name')), str(g(sb, 'Name')));
+    row('Class', invClass(g(sa, 'Inventory')), invClass(g(sb, 'Inventory')));
+    row('Model', modelName(str(g(sa, 'Resource', 'Filename'))), modelName(str(g(sb, 'Resource', 'Filename'))));
+    row('Seed', str((seedOf(sa) || [])[1]), str((seedOf(sb) || [])[1]));
+    const sz = (sh) => { const inv = g(sh, 'Inventory'); return isInv(inv) ? num(g(inv, 'Width')) + ' × ' + num(g(inv, 'Height')) : ''; };
+    row('Cargo grid', sz(sa), sz(sb));
+    const tz = (sh) => { const inv = g(sh, 'Inventory_TechOnly'); return isInv(inv) ? num(g(inv, 'Width')) + ' × ' + num(g(inv, 'Height')) : ''; };
+    row('Technology grid', tz(sa), tz(sb));
+    for (const [id, label] of STATS.ship) {
+      const st = (sh) => { for (const k of ['Inventory', 'Inventory_TechOnly', 'Inventory_Cargo']) { const e = (g(g(sh, k), 'BaseStatValues') || []).find((x) => str(g(x, 'BaseStatID')) === id); if (e) return Math.round(num(g(e, 'Value')) * 100) / 100; } return null; };
+      const a = st(sa), b = st(sb); if (a !== b) d.stats.push([label, cell(b), cell(a)]);
+    }
+    // technology by place
+    const A = techOf(pa), B = techOf(pb), gone = [], come = [];
+    for (const k of new Set([...A.keys(), ...B.keys()])) {
+      const a = A.get(k), b = B.get(k);
+      if (a && b && a.base === b.base) { if (a.charged && !b.charged) d.tech.charged.push(a); else if (!a.charged && b.charged) d.tech.uncharged.push(a); continue; }
+      if (a && b) d.tech.swapped.push({ a, b });
+      else if (a) come.push(a); else gone.push(b);
+    }
+    for (const a of come) { const k = gone.findIndex((b) => b.base === a.base); if (k >= 0) d.tech.moved.push({ a, b: gone.splice(k, 1)[0] }); else d.tech.added.push(a); }
+    d.tech.removed = gone;
+    const boost = (p) => { const inv = g(p.ship, 'Inventory_TechOnly'); const sp = speedSlots(inv); return sp.length ? chargedBoost(sp) : 0; };
+    const ba = boost(pa), bb = boost(pb);
+    if (ba || bb) d.boost = { a: ba, b: bb };
+    if (C.stringifyJSON(canonJSON(pa.ccd || null)) !== C.stringifyJSON(canonJSON(pb.ccd || null)) || pa.legacy !== pb.legacy) d.colours = true;
+  }
+  if (Array.isArray(pa.objects) || Array.isArray(pb.objects)) {
+    const key = (o) => C.stringifyJSON(new Map([['i', g(o, 'ObjectID')], ['p', canonJSON(g(o, 'Position'))], ['u', canonJSON(g(o, 'Up'))], ['a', canonJSON(g(o, 'At'))]]));
+    const bag = (objs) => { const m = new Map(); for (const o of objs || []) { const k = key(o); m.set(k, (m.get(k) || 0) + 1); } return m; };
+    const ba = bag(pa.objects), bb = bag(pb.objects), plus = {}, minus = {};
+    const idOfKey = (k) => str(JSON.parse(k).i || '').replace(/^\^/, '');
+    for (const k of new Set([...ba.keys(), ...bb.keys()])) { const n = (ba.get(k) || 0) - (bb.get(k) || 0), id = idOfKey(k); if (n > 0) plus[id] = (plus[id] || 0) + n; if (n < 0) minus[id] = (minus[id] || 0) - n; }
+    const rows = [];
+    for (const id of new Set([...Object.keys(plus), ...Object.keys(minus)])) {
+      const mv = Math.min(plus[id] || 0, minus[id] || 0);
+      rows.push({ id, name: techLabel(id), added: (plus[id] || 0) - mv, removed: (minus[id] || 0) - mv, moved: mv });
+    }
+    d.parts = { a: (pa.objects || []).length, b: (pb.objects || []).length, rows: rows.sort((x, y) => (y.added + y.removed + y.moved) - (x.added + x.removed + x.moved) || x.name.localeCompare(y.name)) };
+  }
+  return d;
+}
+function shipDiffHtml(d) {
+  const table = (rows) => `<table class="cmp-tab">${rows.map(([l, b, a]) => `<tr><td>${esc(l)}</td><td>${esc(b)}<span class="arrow">→</span><b>${esc(a)}</b></td></tr>`).join('')}</table>`;
+  const sec = (title, body) => `<div class="cmp-sec"><h4>${title}</h4>${body}</div>`;
+  const li = (cls, n, text) => `<li class="${cls}"><b>${n}</b> ${text}</li>`;
+  const out = [];
+  const changes = [];
+  if (d.info.length || d.colours) out.push(sec('The ship', (d.info.length ? table(d.info) : '') + (d.colours ? `<p class="cmp-same" style="margin-top:6px">Colours or paint changed.</p>` : '')));
+  if (d.info.length || d.colours) changes.push('details');
+  if (d.stats.length) { out.push(sec('Stats', table(d.stats))); changes.push('stats'); }
+  const t = d.tech, tl = [];
+  t.added.forEach((a) => tl.push(li('cmp-add', '+', `${esc(techLabel(a.id))} <span class="dim">(${esc(posLabel(a))})</span>`)));
+  t.removed.forEach((b) => tl.push(li('cmp-del', '−', `${esc(techLabel(b.id))} <span class="dim">(${esc(posLabel(b))})</span>`)));
+  t.swapped.forEach(({ a, b }) => tl.push(li('cmp-mov', '⇄', `${esc(techLabel(b.id))} → ${esc(techLabel(a.id))} <span class="dim">(${esc(posLabel(a))})</span>`)));
+  t.moved.forEach(({ a, b }) => tl.push(li('cmp-mov', '↷', `${esc(techLabel(a.id))} moved <span class="dim">(${esc(posLabel(b))} → ${esc(posLabel(a))})</span>`)));
+  t.charged.forEach((a) => tl.push(li('cmp-add', '⚡', `${esc(techLabel(a.id))} supercharged <span class="dim">(${esc(posLabel(a))})</span>`)));
+  t.uncharged.forEach((a) => tl.push(li('cmp-del', '⚡', `${esc(techLabel(a.id))} no longer supercharged <span class="dim">(${esc(posLabel(a))})</span>`)));
+  if (tl.length) { out.push(sec('Technology', `<ul class="cmp-list">${tl.join('')}</ul>`)); changes.push('technology'); }
+  if (d.boost && Math.abs(d.boost.a - d.boost.b) > 1e-9) {
+    const pc = (v) => Math.round((1 + v) / boostLimit() * 100) + '%';
+    out.push(sec('Boost', table([['Supercharged speed modules\' boost', (1 + d.boost.b).toFixed(2) + ' (' + pc(d.boost.b) + ' of the limit)', (1 + d.boost.a).toFixed(2) + ' (' + pc(d.boost.a) + ' of the limit)']])));
+    changes.push('boost');
+  }
+  if (d.parts && d.parts.rows.length) {
+    const pl = d.parts.rows.slice(0, 40).map((r) => [r.added && li('cmp-add', '+' + r.added, esc(r.name)), r.removed && li('cmp-del', '−' + r.removed, esc(r.name)), r.moved && li('cmp-mov', r.moved, esc(r.name) + ' moved')].filter(Boolean).join('')).join('');
+    out.push(sec('Corvette parts', table([['Parts', d.parts.b.toLocaleString(), d.parts.a.toLocaleString()]]) + `<ul class="cmp-list" style="margin-top:8px">${pl}</ul>${d.parts.rows.length > 40 ? `<p class="cmp-same">…and ${d.parts.rows.length - 40} more kinds of part.</p>` : ''}`));
+    changes.push('parts');
+  }
+  const head = changes.length ? `<p class="cmp-sum">Changed: ${changes.join(', ')}.</p>` : '<p class="cmp-sum">These two versions are the same where it counts (they only differ in things like fuel, charge, cargo or where the ship was parked).</p>';
+  return head + out.join('');
+}
+async function compareVersions(x, ia, ib) {
+  const V = x.versions; if (!V || V.length < 2) return false;
+  const load = async (i) => { const vx = V[i].x; if (!vx.parsed) vx.parsed = vx.sum.error ? { error: vx.sum.error } : await ShipLib.load({ ...vx.f, coverId: x.id }); return vx.parsed; };
+  const short = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), clash = new Set(V.map((v) => short(v.x.f.mtime))).size < V.length;
+  const when = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: clash ? 'medium' : 'short' });
+  const opts = (sel) => V.map((v, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(when(v.x.f.mtime))}${i === 0 ? ' (newest)' : ''}</option>`).join('');
+  const body = async (a, b) => { const [pa, pb] = await Promise.all([load(Math.min(a, b)), load(Math.max(a, b))]); if (pa.error || pb.error) return `<p class="bad-hint">${esc(pa.error || pb.error)}</p>`; return shipDiffHtml(shipDiff(pa, pb)); };
+  let a = Math.min(ia, ib), b = Math.max(ia, ib); if (a === b) b = a + 1 < V.length ? a + 1 : a - 1;
+  const first = await body(a, b);
+  const v = await customDialog({ title: 'Compare versions of ' + x.sum.name, wide: true, actions: [['Back to the ship', 'back', 'ghost'], ['Close', 'close']],
+    html: `<div class="cmp-pick"><label>Older<select class="input" id="cmpB">${opts(b)}</select></label><span class="dim">→</span><label>Newer<select class="input" id="cmpA">${opts(a)}</select></label></div><div class="cmp-body" id="cmpBody">${first}</div>`,
+    wire: (box) => {
+      const redo = async () => { let na = +$('#cmpA').value, nb = +$('#cmpB').value; if (na === nb) { $('#cmpBody').innerHTML = '<p class="cmp-same">Pick two different versions.</p>'; return; }
+        $('#cmpBody').innerHTML = '<p class="cmp-same">Reading…</p>'; $('#cmpBody').innerHTML = await body(Math.min(na, nb), Math.max(na, nb)); };
+      $('#cmpA').onchange = redo; $('#cmpB').onchange = redo;
+    } });
+  return v === 'back';
 }
 // Ships and multi-tools saved by other editors (Goatfungus: .sh0 ships, .wp0 multi-tools) somewhere on this PC
 // (owner 2026-12-08). Asks first; the app looks at file names in the person's own folders and changes nothing.
