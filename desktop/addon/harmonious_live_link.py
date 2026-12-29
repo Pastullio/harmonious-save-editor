@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 43, 2),
+    "version": (1, 44, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -1317,6 +1317,33 @@ def follow_fingers(arm, keep=()):
             src = arm.pose.bones.get(pb.name.replace("_03b_", "_03_"))
             if src is not None:
                 pb.matrix_basis = src.matrix_basis.copy()
+
+
+# The races' heads hang on a neck of their own beside the standard one (Gek_NeckJNT, Vyk_NeckJNT, Kor_NeckJNT, children
+# of spine_Top 2 cm from neck_01_01; the Gek's face, jaw, snout and eyes are on it). Ready-made poses and poses saved on
+# another traveller only turn neck_01_*, so the race head stayed put (owner 2026-12-29). follow_race_necks gives each
+# race neck the same turn in the world that the standard head (neck_01_02, else neck_01_01) has from its rest pose.
+RACE_NECKS = ("Gek_NeckJNT", "Vyk_NeckJNT", "Kor_NeckJNT")
+_NECK_KEEP = {"keep": set()}   # the bones the pose being put on names itself (a race neck it names keeps its own turn)
+
+
+def follow_race_necks(arm, keep=()):
+    src = arm.pose.bones.get("neck_01_02") or arm.pose.bones.get("neck_01_01")
+    if src is None:
+        return 0
+    bpy.context.view_layer.update()
+    turn = src.matrix.to_quaternion() @ src.bone.matrix_local.to_quaternion().inverted()
+    n = 0
+    for name in RACE_NECKS:
+        pb = arm.pose.bones.get(name)
+        if pb is None or name in keep:
+            continue
+        rot = turn @ pb.bone.matrix_local.to_quaternion()
+        from mathutils import Matrix
+        pb.matrix = Matrix.Translation(pb.matrix.translation) @ rot.to_matrix().to_4x4()
+        bpy.context.view_layer.update()
+        n += 1
+    return n
 
 
 def keep_shape_changed(self, context):
@@ -2887,12 +2914,15 @@ def pose_traveller(context, key):
     reach = arm is not None and reach_on(arm)
     if reach:
         set_reach(arm, False)
+    _NECK_KEEP["keep"] = set()
     try:
         return _pose_traveller(context, key)
     finally:
         if arm is not None:
             apply_natural(arm)
             bpy.context.view_layer.update()
+            # last, once the joint ranges have had their say on the standard neck
+            follow_race_necks(arm, keep=_NECK_KEEP["keep"])
             # the limits can move a leg a little: the feet touch the floor again
             spec = next((p for p in POSES if "ready:" + p[0] == key), None)
             if spec is not None and spec[3]:
@@ -2924,11 +2954,13 @@ def _pose_traveller(context, key):
         if not apply_pose_data(arm, data):
             return "The pose %s has no bones this traveller has" % name
         follow_fingers(arm, keep=set((data.get("bones") or {}).keys()))
+        _NECK_KEEP["keep"] = set((data.get("bones") or {}).keys())
         apply_natural(arm)
         return ""
     spec = next((p for p in POSES if p[0] == name), None)
     if spec is not None and "bones" in spec[2]:   # a hand-made pose brings its own fingers
         follow_fingers(arm, keep=set(spec[2]["bones"].keys()))
+        _NECK_KEEP["keep"] = set(spec[2]["bones"].keys())
         apply_natural(arm)
         return ""
     follow_fingers(arm)
