@@ -139,6 +139,14 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 .slot-row .s { color: var(--dim); font-size: 12.5px; }
 .slot-card { display: grid; gap: 4px; }
 .slot-acts { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 16px 0 84px; font-size: 12.5px; }
+.bk-now { font-size: 13.5px; margin: 0 0 10px; }
+.bk-list { display: flex; flex-direction: column; gap: 8px; max-height: min(60vh, 560px); overflow: auto; padding-right: 4px; }
+.bk-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--edge); border-radius: var(--r); background: var(--panel); }
+.bk-row .bk-t { font-weight: 600; }
+.bk-row .bk-s { font-size: 13px; color: var(--dim); grid-column: 1; }
+.bk-row .bk-acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
+.bk-row.newest { border-color: var(--sec, var(--accent)); }
+.bk-banner { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--r); border: 1px solid var(--spark); background: color-mix(in srgb, var(--spark) 10%, transparent); font-size: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .slot-twin { padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); font-size: 13px; line-height: 1.4; }
 .slot-acts .link, .link { background: none; border: 0; padding: 2px 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .slot-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; }
@@ -1559,7 +1567,7 @@ nav button[aria-current="page"] .dot { background: var(--accent-ink); opacity: .
       <div class="foot-tools">
         <button class="icon-btn" id="closeBtn" type="button" title="Open a different save" aria-label="Open a different save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>
         <button class="icon-btn hidden" id="backupAllBtn" type="button" title="Back up all saves (zips every slot into Documents\Harmonious Save Editor backups)" aria-label="Back up all saves"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4h17v4h-17z M5 8v11h14V8 M12 11v5 M9.5 13.5 12 16l2.5-2.5"/></svg></button>
-        <button class="icon-btn hidden" id="backupsBtn" type="button" title="Show backups" aria-label="Show backups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1 M3.5 4.5v4.5H8 M12 7.5V12l3 2"/></svg></button>
+        <button class="icon-btn hidden" id="backupsBtn" type="button" title="Backups" aria-label="Backups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1 M3.5 4.5v4.5H8 M12 7.5V12l3 2"/></svg></button>
         <button class="icon-btn" id="navEditBtn" type="button" title="Customise the sidebar" aria-label="Customise the sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9 M4 12h6 M4 18h9 M15.5 18.5l1-3.5 4.5-4.5 2.5 2.5-4.5 4.5z"/></svg></button>
         <button class="icon-btn theme-btn" type="button" title="Dark mode" aria-label="Dark mode"></button>
         <button class="icon-btn hidden" id="exitBtn" type="button" title="Exit (offers to save first)" aria-label="Exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20H14 M10 12h10 M16.5 8.5 20 12l-3.5 3.5"/></svg></button>
@@ -2083,7 +2091,7 @@ function markDirty() { S.dirty = true; updateStatus(); }
 function updateStatus() {
   const st = $('#status');
   const rw = !!(S.acct && S.acct.dirty);
-  st.textContent = S.dirty ? 'Unsaved changes' + (rw ? ', and rewards' : '') : rw ? 'Rewards not saved yet' : 'No changes';
+  st.textContent = S.dirty ? (S.fromBackup ? 'Backup, not in your game yet' : 'Unsaved changes') + (rw ? ', and rewards' : '') : rw ? 'Rewards not saved yet' : 'No changes';
   st.classList.toggle('dirty', S.dirty || rw);
   $('#saveBtn').classList.toggle('dirty', S.dirty);
   $('#saveBtn').disabled = !S.dirty;
@@ -2271,7 +2279,8 @@ async function showSlots(pool, makeSrc) {
     const title = (r.info && r.info.saveName) || 'Slot ' + sl.slot;
     const sub = [(r.info && r.info.saveSummary) || '', kindName(r).replace(/^./, (c) => c.toUpperCase()), new Date(when(r) * 1000).toLocaleString(), r.info ? fmtPlay(r.info.totalPlayTime) : ''].filter(Boolean).join(', ');
     const acts = [other ? `<button class="link" data-open="${rows.indexOf(other)}">Open the ${kindName(other)} instead <span class="dim">(${other.err ? esc(other.err) : ago(Math.max(0, when(r) - when(other))) + ' older'})</span></button>` : '',
-      canCopy && r.m ? `<button class="link" data-copy="${i}">Copy to a new slot</button>` : ''].filter(Boolean).join('');
+      canCopy && r.m ? `<button class="link" data-copy="${i}">Copy to a new slot</button>` : '',
+      canCopy ? `<button class="link" data-bk="${i}">Backups</button>` : ''].filter(Boolean).join('');
     const twins = shared.get(sl.slot), copyOfOlder = twins && twins.some((s) => s < sl.slot);
     const twinNote = twins ? `<div class="slot-twin" data-keep><b>Same save as slot ${twins.join(', ')}</b>: ${copyOfOlder
       ? 'this looks like a copy that kept the original\'s identity, so with cross-save on the game shows SAVE CONFLICT.'
@@ -2280,9 +2289,79 @@ async function showSlots(pool, makeSrc) {
   }).join('') + (canCopy ? `<div class="slot-foot"><button class="btn small" id="backupAll">Back up all saves</button><span class="dim">Zips every slot into Documents\\Harmonious Save Editor backups, so you always have a copy.</span></div>` : '');
   list.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => open(rows[+b.dataset.open]));
   list.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copyToNewSlot(rows[+b.dataset.copy], pool));
+  list.querySelectorAll('[data-bk]').forEach((b) => b.onclick = () => { const r = rows[+b.dataset.bk]; backupsDialog({ dir: S.appAcct.path, dataName: r.name, metaName: r.metaName || 'mf_' + r.name }); });
   list.querySelectorAll('[data-own]').forEach((b) => b.onclick = () => { const s = +b.dataset.own; ownIdentity(slots.get(s), shared.get(s), s); });
   const ba = list.querySelector('#backupAll'); if (ba) ba.onclick = () => backupAll(S.appAcct.path);
   list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Backups (owner 2026-12-29: restore a backup inside DryDock instead of digging through the folder). Every Save to game
+// copies the files it replaces to backups\<account>\<date-time>_<save>; this lists the slot's ones (both of its files),
+// newest first, with the save's name, place and play time from each backup's meta file. Open it shows the backup in
+// the editor without writing anything (Save to game then puts it back, backing up the current files first and writing
+// both files of the slot, as any edit does); Put it back does the same in one go.
+async function backupsDialog(src) {
+  if (!APP || !src) return;
+  let list;
+  try { list = await (await api('/api/backups?dir=' + encodeURIComponent(src.dir) + '&name=' + encodeURIComponent(src.dataName))).json(); }
+  catch (e) { toast('Could not list the backups: ' + e.message, true); return; }
+  const rows = list.backups || [];
+  const info = (b) => { try { return C.parseMeta(C.decryptMeta(Uint8Array.from(atob(b.meta || ''), (c) => c.charCodeAt(0)), C.slotFromName(b.name)).words); } catch (_) { return null; } };
+  let nowNote = '';
+  try {
+    const files = await (await api('/api/list?dir=' + encodeURIComponent(src.dir))).json();
+    const mine = slotFiles(files, src.dataName).sort((a, b) => b.mtime - a.mtime)[0];
+    if (mine) nowNote = `Your save in the game now was saved ${fmtWhen(mine.mtime)} (${esc(mine.name)}).`;
+  } catch (_) {}
+  const ago = (ms) => { const s = Math.max(0, (Date.now() - ms) / 1000); return s < 5400 ? Math.max(1, Math.round(s / 60)) + ' min ago' : s < 172800 ? Math.round(s / 3600) + ' hours ago' : Math.round(s / 86400) + ' days ago'; };
+  const kind = (n) => slotLabel(n).kind === 'auto' ? 'auto save' : 'manual save';
+  const html = rows.length
+    ? `<p class="bk-now" data-keep>${nowNote} Each backup below is the save as it was just before DryDock wrote over it. Open it to look first, nothing is written until you choose Save to game.</p>
+      <div class="bk-list">${rows.map((b, i) => {
+        const m = info(b), name = (m && m.saveName) || 'Slot ' + slotLabel(b.name).slot;
+        const sub = [(m && m.saveSummary) || '', kind(b.name), m ? fmtPlay(m.totalPlayTime) : '', b.replaced ? 'replaced ' + fmtWhen(b.replaced) : ''].filter(Boolean).join(' · ');
+        return `<div class="bk-row${i === 0 ? ' newest' : ''}"><div class="bk-t">${esc(fmtWhen(b.saved))} <span class="dim">(${ago(b.saved)})</span> · ${esc(name)}</div>
+          <div class="bk-s">${esc(sub)}</div>
+          <div class="bk-acts"><button class="btn small" data-bko="${i}">Open it</button><button class="btn small primary" data-bkp="${i}">Put it back</button></div></div>`;
+      }).join('')}</div>`
+    : `<p data-keep>No backups of this save yet. DryDock makes one each time it writes to the save (Save to game, LiveLink), so there will be one after your first save from here.</p>`;
+  const pick = await customDialog({ title: 'Backups of ' + (slotLabel(src.dataName).slot ? 'slot ' + slotLabel(src.dataName).slot : src.dataName), html, wide: true,
+    actions: [['Open the backups folder', 'folder', 'ghost'], ['Close', null]],
+    wire: (body, finish) => {
+      body.querySelectorAll('[data-bko]').forEach((b) => b.onclick = () => finish({ open: rows[+b.dataset.bko] }));
+      body.querySelectorAll('[data-bkp]').forEach((b) => b.onclick = () => finish({ put: rows[+b.dataset.bkp] }));
+    } });
+  if (pick === 'folder') { api('/api/reveal?what=backups', { method: 'POST' }).catch((e) => toast(e.message, true)); return; }
+  if (!pick || !(pick.open || pick.put)) return;
+  if (S.dirty && !(await dialog('Discard changes?', '<p>Your edits to the open save have not been written yet. Opening a backup drops them.</p>', [['Keep editing', false, 'ghost'], ['Open the backup', true, 'danger']]))) return;
+  const b = pick.open || pick.put;
+  if (!(await openBackup(src, b, list.folder))) return;
+  if (pick.put) $('#saveBtn').onclick();
+}
+async function openBackup(src, b, folder) {
+  const read = async (n) => { const r = await api('/api/backups/file?dir=' + encodeURIComponent(src.dir) + '&folder=' + encodeURIComponent(b.folder) + '&name=' + encodeURIComponent(n)); if (!r.ok) throw new Error((await r.text()).trim()); return new Uint8Array(await r.arrayBuffer()); };
+  try {
+    busy('Opening the backup…'); await tick();
+    const data = await read(b.name), meta = await read('mf_' + b.name);
+    openSave(data, meta, b.name, { kind: 'app', dir: src.dir, dataName: src.dataName, metaName: src.metaName, backup: true });
+    // written back as the slot's file, so the meta is encrypted for that file, not the one the backup came from
+    S.save.meta = { ...S.save.meta, slot: C.slotFromName(src.dataName) };
+    S.fromBackup = { saved: b.saved, folder: b.folder, name: b.name };
+    S.dirty = true; updateStatus(); render();
+    return true;
+  } catch (e) { toast('Could not open the backup: ' + e.message, true); return false; }
+  finally { busy(); }
+}
+function showBackupBanner(page) {
+  const box = document.createElement('div'); box.innerHTML = backupBanner(); const el = box.firstElementChild; if (!el) return;
+  page.prepend(el);
+  el.querySelector('[data-bkback]').onclick = async () => {
+    if (await dialog('Go back to your save?', '<p>This drops the backup and any edits to it, and opens the save that is in your game.</p>', [['Cancel', false, 'ghost'], ['Go back', true, 'primary']])) openNewerSave({ name: S.src.dataName });
+  };
+}
+function backupBanner() {
+  if (!S.fromBackup) return '';
+  return `<div class="bk-banner" data-keep><span><b>You're looking at a backup</b> from ${esc(fmtWhen(S.fromBackup.saved))}. Your game still has the newer save until you choose <b>Save to game</b>.</span><button class="link" data-bkback>Back to the save in my game</button></div>`;
 }
 
 // A save's identity (owner 2026-12-09: copies made into new slots showed as SAVE CONFLICT in the game's load menu,
@@ -2448,7 +2527,7 @@ async function handleFiles(files, folderBlocked) {
 function openSave(data, meta, name, src) {
   const t0 = performance.now();
   const save = C.readSave(data, meta, name);
-  S.save = save; S.src = src; S.dirty = false; S.pick = {}; S.sel = null;
+  S.save = save; S.src = src; S.dirty = false; S.pick = {}; S.sel = null; S.fromBackup = null;
   if (src && src.kind === 'app') { src.seen = null; appSeen(src); }   // what the file on disk looked like when it was read
   S.raw = { path: [], q: '', hits: null, open: new Set(), page: {} };
   S.bases = S.pets = S.frig = S.coords = S.acct = null; S.diffPreset = null;
@@ -2473,7 +2552,7 @@ function openSave(data, meta, name, src) {
   // the ships the save had when opened: only ships added after that are copied when the Dock Yard opens (a Hangar copy the
   // owner deleted mustn't come straight back)
   S.openIdents = new Set(ships().map(({ s, i }) => shipIdentity({ ship: s, base: shipBuild(i) })).filter(Boolean));
-  if (APP) setTimeout(() => garageCapture().catch((e) => console.warn('garage', e)), 800);
+  if (APP && !(src && src.backup)) setTimeout(() => garageCapture().catch((e) => console.warn('garage', e)), 800);
   if (APP) setTimeout(travellerShare, 500);
   if (APP) setTimeout(() => autoRenderCorvettes().catch((e) => console.warn('auto render', e)), 6000);
   toast('Loaded ' + name + ' in ' + Math.round(performance.now() - t0) + ' ms' + (meta ? '' : ' (read-only: no meta file)'));
@@ -2707,7 +2786,7 @@ function go(section) {
 }
 // a redraw of the same page keeps where you had scrolled to (owner 2026-12-02: every move in a cargo grid jumped back to
 // the top); go() still starts a new page at the top
-function render() { const f = PAGES[S.section], m = $('#main'), top = m ? m.scrollTop : 0, wy = window.scrollY; $('#page').innerHTML = ''; f($('#page')); if (m) m.scrollTop = top; if (wy) window.scrollTo(0, wy); if (S.section === 'overview') dockyardSpot($('#page')); if (NEW_SECTIONS[S.section] && S.section !== 'library') markSeen(S.section); }
+function render() { const f = PAGES[S.section], m = $('#main'), top = m ? m.scrollTop : 0, wy = window.scrollY; $('#page').innerHTML = ''; f($('#page')); if (S.fromBackup) showBackupBanner($('#page')); if (m) m.scrollTop = top; if (wy) window.scrollTo(0, wy); if (S.section === 'overview') dockyardSpot($('#page')); if (NEW_SECTIONS[S.section] && S.section !== 'library') markSeen(S.section); }
 
 // ------------------------------------------------------------------ owned things
 const isInv = (v) => v instanceof Map && Array.isArray(g(v, 'Slots')) && Array.isArray(g(v, 'ValidSlotIndices'));
@@ -14097,7 +14176,7 @@ async function appInit() {
   const ping = () => api('/api/ping', { method: 'POST' }).catch(() => {});
   ping(); setInterval(ping, 5000);
   addEventListener('pagehide', () => navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(APP.token)));
-  $('#backupsBtn').onclick = () => api('/api/reveal?what=backups', { method: 'POST' }).catch((e) => toast(e.message, true));
+  $('#backupsBtn').onclick = () => S.save && S.src && S.src.kind === 'app' ? backupsDialog(S.src) : api('/api/reveal?what=backups', { method: 'POST' }).catch((e) => toast(e.message, true));
   $('#otherForm').onsubmit = (e) => { e.preventDefault(); const p = $('#otherPath').value.trim().replace(/^"|"$/g, ''); if (p) appListAccount({ name: p.split(/[\\/]/).filter(Boolean).pop() || p, path: p }); };
   await appLoadRoots();
   const shown = await whatsNew(false).catch(() => false);
@@ -14278,8 +14357,9 @@ async function appWrite(out) {
   const btn = $('#saveBtn'); btn.disabled = true; btn.textContent = 'Saving…';
   try {
     const res = await appWriteFiles(out, { force }), twin = res.twin;
-    S.dirty = false; renderSide(); DISK.save = null;   // our own write is not "the game saved again"
-    toast(twin && twin.name ? `Saved to ${S.src.dataName} and ${twin.name} (restore point and autosave), so the game loads your changes whichever it picks. The previous files are in backups.` : 'Saved. The previous files are in backups\\' + res.backupName + (twin && twin.error ? `. The other file of this slot wasn't updated: ${twin.error}` : ''));
+    const wasBackup = !!S.fromBackup; S.fromBackup = null;
+    S.dirty = false; renderSide(); render(); DISK.save = null;   // our own write is not "the game saved again"
+    toast((wasBackup ? 'Backup put back. ' : '') + (twin && twin.name ? `Saved to ${S.src.dataName} and ${twin.name} (restore point and autosave), so the game loads your changes whichever it picks. The previous files are in backups.` : 'Saved. The previous files are in backups\\' + res.backupName + (twin && twin.error ? `. The other file of this slot wasn't updated: ${twin.error}` : '')));
     setTimeout(() => garageCapture().catch(() => {}), 1500);   // what was just saved goes to the Hangar too
   } catch (e) { toast('Save failed, your files were not changed: ' + e.message, true); }
   finally { updateStatus(); }

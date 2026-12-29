@@ -183,7 +183,7 @@ dl.faq dd { margin: 6px 0 0; color: var(--ink); max-width: 780px; }
   <h2>The window</h2>
   <ul class="feat">
     <li><b>Sidebar</b>: the save's name and play time at the top, then the find box, the sections in their groups, links to other tools, and the save button.</li>
-    <li><b>Buttons at the very bottom</b>: open the save folder, back up all saves, show backups, customise the sidebar, light or dark mode, Exit, and About (version, links and credits).</li>
+    <li><b>Buttons at the very bottom</b>: open the save folder, back up all saves, backups, customise the sidebar, light or dark mode, Exit, and About (version, links and credits).</li>
     <li><b>Leaving with unsaved changes</b>: closing the window or pressing <span class="ui">Exit</span> asks whether to <span class="ui">Save &amp; exit</span>, <span class="ui">Exit without saving</span> or keep editing. With nothing unsaved the window just closes.</li>
     <li><b>Your own sidebar</b>: the customise button (lines with a pencil) lets you drag pages up and down or into another group, move whole groups with their arrows, and hide pages you don't use with the eye. Hidden pages are still found with <span class="ui">Find anything</span>. <span class="ui">Reset to default</span> puts it all back; <span class="ui">Done</span> finishes.</li>
     <li><b>The "?" signs</b> beside headings and fields show a short explanation when you point at them.</li>
@@ -201,7 +201,7 @@ dl.faq dd { margin: 6px 0 0; color: var(--ink); max-width: 780px; }
   <h1>Your saves are safe</h1>
   <p class="lede">The editor is built never to lose data. Here's everything it does to protect your saves, and how to get an old version back.</p>
   <ul class="feat">
-    <li><b>A backup every time you save.</b> Before replacing a save, the app copies the current pair of files to <code>%LOCALAPPDATA%\HarmoniousSaveEditor\backups\&lt;account&gt;\&lt;time&gt;_saveN</code>. The clock-arrow button at the bottom of the sidebar (<span class="ui">Show backups</span>) opens that folder.</li>
+    <li><b>A backup every time you save.</b> Before replacing a save, the app copies the current pair of files to <code>%LOCALAPPDATA%\HarmoniousSaveEditor\backups\&lt;account&gt;\&lt;time&gt;_saveN</code>. The clock-arrow button at the bottom of the sidebar (<span class="ui">Backups</span>) lists them.</li>
     <li><b>Back up all saves</b> zips every slot into <code>Documents\Harmonious Save Editor backups</code>.</li>
     <li><b>Checked before writing.</b> The new save is decoded again and compared with what's in the editor. If anything differs, nothing is written.</li>
     <li><b>Nothing changes by accident.</b> A save you open and save without edits comes out identical: key order, number spelling and special bytes are all kept.</li>
@@ -212,9 +212,11 @@ dl.faq dd { margin: 6px 0 0; color: var(--ink); max-width: 780px; }
   <h2>Getting an old save back</h2>
   <ol class="steps">
     <li>Close No Man's Sky.</li>
-    <li>Press <span class="ui">Show backups</span> and open the folder with the time you want.</li>
-    <li>Copy both files (<code>saveN.hg</code> and <code>mf_saveN.hg</code>) into your save folder (the folder button at the bottom of the sidebar opens it), replacing the current pair.</li>
+    <li>With the save open, press <span class="ui">Backups</span> (the clock-arrow button at the bottom of the sidebar), or press <span class="ui">Backups</span> under the slot in the save list. Each backup shows when it was saved, its name, where you were and the play time, newest first.</li>
+    <li><span class="ui">Open it</span> shows the backup in DryDock without writing anything; a red bar at the top says you're looking at a backup, with <span class="ui">Back to the save in my game</span>. Press <span class="ui">Save to game</span> to put it back.</li>
+    <li>Or press <span class="ui">Put it back</span> to do it in one go. Either way the save that's in your game now is backed up first, so you can change your mind, and both files of the slot get the backup.</li>
   </ol>
+  <p><span class="ui">Open the backups folder</span> in the same window shows the files themselves.</p>
   <div class="note warn"><b>Steam Cloud</b>Steam can put back an older copy of a save if it syncs before the game starts. If an edit seems to vanish, let Steam finish syncing, or choose the local copy when Steam asks.</div>
 </section>
 
