@@ -223,6 +223,10 @@ Every inventory grid (exosuit, ships, multi-tools, freighter, exocraft, storage)
 
 Each page's own buttons (**Add a ship**, **Add a multi-tool**, **Render corvettes**, **Add a companion**…) sit in a row just above what they work on, on the left; on pages with covers the **Cover Flow / Grid** switch is on the right of the same row.
 
+### Turntable clips
+
+**Turntable clip** on every ship, multi-tool and exocraft page, in the gear of the traveller, freighter and exocraft pictures, and on Dock Yard cards: a spinning clip to post in Discord, as a video (MP4) or a GIF, with the name, the cover's space background and a watermark (patrons can take it off). With the game files it's the real model in its own colours. Saved to Exports.
+
 ### Backups
 
 Every **Save to game** backs up the files it replaces. **Backups** (the clock-arrow button at the bottom of the sidebar, or under a slot in the save list) lists the slot's backups newest first, with when each was saved, its name, where you were and the play time. **Open it** shows a backup in DryDock without writing anything; **Put it back** writes it to the game, backing up what's there first.

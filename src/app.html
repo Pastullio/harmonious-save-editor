@@ -857,6 +857,16 @@ button.tc { cursor: pointer; transition: border-color .15s, transform .15s; } bu
 .ld-ver:hover { border-color: var(--accent); }
 .ld-ver.on { border-color: var(--accent); background: var(--accent-soft); }
 .ld-extra { margin-top: 8px; font-size: 12.5px; }
+.clip-wrap { display: grid; grid-template-columns: minmax(260px, 420px) 1fr; gap: 20px; align-items: start; }
+.clip-stage canvas { width: 100%; aspect-ratio: 1; border-radius: var(--r); display: block; background: #050a14; }
+.clip-note { font-size: 13px; margin: 6px 0 0; }
+.clip-opts { display: flex; flex-direction: column; gap: 12px; }
+.clip-opts .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; width: fit-content; }
+.clip-opts .seg button { border: 0; background: transparent; color: var(--ink); padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.clip-opts .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.clip-hint { font-size: 12.5px; }
+.clip-prog { font-size: 13px; color: var(--dim); min-height: 1em; margin: 0; }
+@media (max-width: 760px) { .clip-wrap { grid-template-columns: 1fr; } }
 .ld-vh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .cmp-pick { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
 .cmp-pick label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--dim); }
@@ -3220,7 +3230,7 @@ function tcPlaces() {
 async function tcModelGlb(it) {
   if (!it.scene || it.kind === 'corvette' || !APP || !S.lib || !S.lib.game) return null;
   try {
-    const picks = { ...(it.picks || {}), ...(await partsOf(it.key)) }, look = it.kind === 'ship' ? shipLook(it.i) : null;
+    const picks = { ...(it.picks || {}), ...(await partsOf(it.key)) }, look = it.look !== undefined ? it.look : it.kind === 'ship' && it.type !== 'Exocraft' && it.i >= 0 ? shipLook(it.i) : null;
     const r = await api('/api/model/glb?scene=' + encodeURIComponent(it.scene) + '&seed=' + encodeURIComponent(it.seed || '') + '&picks=' + encodeURIComponent(JSON.stringify(picks)) + (look ? '&look=' + encodeURIComponent(JSON.stringify(look)) : ''));
     return await GLTEX.parse(await r.arrayBuffer());
   } catch (_) { return null; }
@@ -3911,9 +3921,10 @@ function exoItem(s, i) {
 function exoPictureActs(ed, s, i) {
   const it = exoItem(s, i); if (!(APP && it.scene && S.lib && S.lib.game)) return;
   const row = document.createElement('div'); row.className = 'exo-pic-acts';
-  row.innerHTML = '<button class="btn small" type="button" data-x="parts">Choose parts</button>';
+  row.innerHTML = '<button class="btn small" type="button" data-x="parts">Choose parts</button><button class="btn small" type="button" data-x="clip">Turntable clip</button>';
   ed.appendChild(row);
-  row.querySelector('button').onclick = () => partsDialog(it, () => render());
+  row.querySelector('[data-x=parts]').onclick = () => partsDialog(it, () => render());
+  row.querySelector('[data-x=clip]').onclick = () => turntableDialog(it);
 }
 PAGES.vehicles = (el) => {
   const list = vehicles();
@@ -3981,6 +3992,7 @@ function entityDetails(ed, o, i, kind) {
       ${kind === 'tool' && isStaff(o) && g(o, 'CustomisationData') instanceof Map ? '<button class="btn" data-k="staff">Staff parts and colours</button>' : ''}
       ${isShip && APP && S.lib && S.lib.game && shipKindOf(g(o, 'Resource', 'Filename')) && shipCcd(i) ? '<button class="btn" data-k="shipparts">Parts and colours</button>' : ''}
       ${kind === 'tool' ? '<button class="btn" data-k="share">Share</button>' : ''}
+      <button class="btn" data-k="clip">Turntable clip</button>
       <span class="sep"></span>
       ${isShip && APP ? '<button class="btn" data-k="tolib">To the Dock Yard…</button><button class="btn ghost" data-k="dyvers">Versions in the Dock Yard</button>' : ''}<details class="menu" data-k="exportMenu"><summary class="btn">Export…</summary><div class="menu-pop">
         <button class="menu-item" data-k="export"><b>.json backup</b><span>This ${isShip ? 'ship' : 'multi-tool'} as a file you can import again</span></button>
@@ -4014,6 +4026,7 @@ function entityDetails(ed, o, i, kind) {
   if ($k('shipparts')) $k('shipparts').onclick = () => shipEditDialog(i);
   if ($k('share')) $k('share').onclick = () => toolShareCode(o, i).catch((e) => toast('Couldn\'t make the share code: ' + e.message, true));
   $k('applyprof').onclick = () => applyProfileDialog(o, i, kind);
+  $k('clip').onclick = () => { const it = coverItems().find((x) => (kind === 'tool' ? x.kind === 'tool' : x.kind !== 'tool') && x.i === i); if (it) turntableDialog(it); };
   const pb = $k('parts');
   if (pb) pb.onclick = () => { const it = coverItems().find((x) => (kind === 'tool' ? x.kind === 'tool' : x.kind !== 'tool') && x.i === i); if (it && it.scene) partsDialog(it, () => render()); else toast("Corvettes are built from base parts; render them with Blender instead.", true); };
   $k('export').onclick = () => exportEntity(o, i, kind);
@@ -5087,7 +5100,7 @@ function paintCover(canvas, it, angle) {
   else if (wire) paintWire(ctx, W, wire, tint, angle != null ? angle : it.kind === 'tool' ? -1.25 : -.95);
   else if (it.kind === 'tool') { if (it.tool === 'staff') paintStaff(ctx, W, tint); else paintShape(ctx, W, TOOL_SHAPES[it.tool] || TOOL_SHAPES.pistol, tint, false, -.12); }
   else paintShape(ctx, W, SHIP_SHAPES[it.type] || SHIP_SHAPES.Starship, tint, true, 0);
-  paintBadge(ctx, W, it.cls, null);
+  if (!it.noBadge) paintBadge(ctx, W, it.cls, null);
 }
 
 function paintRender(ctx, W, img) {
@@ -5485,10 +5498,172 @@ function pictureGear(card, it, onChange, title, more = []) {
   let has = false; customCover(it.key).then((u) => { has = !!u; });
   const set = async (blob) => { if (blob && await chooseCover(it, blob)) { has = true; onChange(); } };
   return gearMenu(card, title || 'Picture', [...more,
+    ['Make a turntable clip', () => turntableDialog(it)],
     ...(APP ? [['Choose a screenshot', async () => set(await pickScreenshot())]] : []),
     ['Import image', (f) => set(f), '', { file: true }],
     ['Use the generated cover', async () => { if (await setCustomCover(it.key, null)) { has = false; onChange(); } }, 'ghost', { hidden: () => !has }],
   ]);
+}
+// Turntable clips (owner 2026-12-29: one click makes a spinning clip of a ship, multi-tool or traveller to post in
+// Discord). The frames are the cover drawn at one angle after another (paintCover), with the textured game model when
+// there is one (tcModelGlb, a corvette's 3D model from Blender, the traveller's), on the cover's own space background,
+// with the name and the watermark (patrons can take it off). Video is recorded from the canvas (MediaRecorder: MP4
+// where the browser can, else WebM); GIF is encoded here (gifEncode: one palette by median cut from every frame,
+// ordered dither, LZW). Files go to Exports like every other export.
+async function clipModel(it) {
+  if (it.texGlb) return it.texGlb;
+  if (!GLTEX.ok()) return null;
+  if (it.kind === 'corvette') return (await corvetteGlbMade(it)) || (await tcCorvetteGlb(it));
+  if (it.scene) return tcModelGlb(it);
+  return null;
+}
+function clipDraw(cv, ci, angle, o) {
+  paintCover(cv, ci, angle);
+  const W = cv.width, ctx = cv.getContext('2d'), F = '"Jost", sans-serif';
+  if (o.name && ci.name) {
+    const fs = Math.round(W * .05);
+    ctx.save(); ctx.font = `500 ${fs}px ${F}`; ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = fs * .35; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(ci.name.toUpperCase().split('').join(String.fromCharCode(8202)), W * .05, W * .09); ctx.restore();
+  }
+  if (o.mark) {
+    const t = 'HARMONIOUS DRYDOCK', fs = Math.round(W * .026);
+    ctx.save(); ctx.font = `500 ${fs}px ${F}`; ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = fs * .4; ctx.textAlign = 'right';
+    ctx.fillText(t.split('').join(String.fromCharCode(8202)), W * .96, W * .965); ctx.restore();
+  }
+}
+// GIF89a from same-sized frames (ImageData), looping; delay in hundredths of a second
+function gifEncode(frames, W, H, delay, onStep) {
+  // one palette for every frame: median cut over samples from all of them
+  const samp = [], step = Math.max(1, Math.floor(frames.length * W * H / 120000));
+  frames.forEach((f) => { for (let i = 0; i < W * H; i += step) { const d = f.data, k = i * 4; samp.push((d[k] << 16) | (d[k + 1] << 8) | d[k + 2]); } });
+  const boxes = [samp];
+  const range = (b) => { let r = [255, 0, 255, 0, 255, 0]; for (const c of b) { const x = [c >> 16, (c >> 8) & 255, c & 255]; for (let j = 0; j < 3; j++) { if (x[j] < r[j * 2]) r[j * 2] = x[j]; if (x[j] > r[j * 2 + 1]) r[j * 2 + 1] = x[j]; } } return r; };
+  while (boxes.length < 256) {
+    let bi = -1, best = 0, ch = 0;
+    boxes.forEach((b, i) => { if (b.length < 2) return; const r = range(b); for (let j = 0; j < 3; j++) { const w = (r[j * 2 + 1] - r[j * 2]) * Math.sqrt(b.length); if (w > best) { best = w; bi = i; ch = j; } } });
+    if (bi < 0) break;
+    const sh = 16 - ch * 8, b = boxes[bi].sort((x, y) => ((x >> sh) & 255) - ((y >> sh) & 255)), mid = b.length >> 1;
+    boxes.splice(bi, 1, b.slice(0, mid), b.slice(mid));
+  }
+  const pal = boxes.map((b) => { let r = 0, g0 = 0, bl = 0; for (const c of b) { r += c >> 16; g0 += (c >> 8) & 255; bl += c & 255; } const n = b.length || 1; return [Math.round(r / n), Math.round(g0 / n), Math.round(bl / n)]; });
+  while (pal.length < 256) pal.push([0, 0, 0]);
+  const lut = new Int16Array(32768).fill(-1);
+  const near = (key) => { const r = ((key >> 10) << 3) + 4, g1 = (((key >> 5) & 31) << 3) + 4, b = ((key & 31) << 3) + 4; let bi = 0, bd = 1e9; for (let i = 0; i < 256; i++) { const p = pal[i], d = (p[0] - r) ** 2 + (p[1] - g1) ** 2 + (p[2] - b) ** 2; if (d < bd) { bd = d; bi = i; } } return bi; };
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v / 16 - .5) * 8);
+  const out = []; const bytes = (...a) => { for (const x of a) out.push(x & 255); }; const word = (v) => bytes(v, v >> 8);
+  for (const c of 'GIF89a') out.push(c.charCodeAt(0));
+  word(W); word(H); bytes(0xF7, 0, 0); for (const p of pal) bytes(...p);
+  bytes(0x21, 0xFF, 11); for (const c of 'NETSCAPE2.0') out.push(c.charCodeAt(0)); bytes(3, 1, 0, 0, 0);
+  const idx = new Uint8Array(W * H), table = new Int32Array(4096 * 256), stamp = new Int32Array(4096 * 256); let gen = 0;
+  frames.forEach((f, fi) => {
+    const d = f.data;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+      const o = bayer[(y & 3) * 4 + (x & 3)], k = i * 4, cl = (v) => (v < 0 ? 0 : v > 255 ? 255 : v) >> 3;
+      const key = (cl(d[k] + o) << 10) | (cl(d[k + 1] + o) << 5) | cl(d[k + 2] + o);
+      let v = lut[key]; if (v < 0) v = lut[key] = near(key); idx[i] = v;
+    }
+    bytes(0x21, 0xF9, 4, 0x04); word(delay); bytes(0, 0);
+    bytes(0x2C); word(0); word(0); word(W); word(H); bytes(0, 8);
+    // LZW, as omggif does it: codes LSB first, the code size grows as the table fills, a clear code when it's full
+    const sub = []; let acc = 0, nbits = 0;
+    const emit = (c, size) => { acc |= c << nbits; nbits += size; while (nbits >= 8) { sub.push(acc & 255); acc >>>= 8; nbits -= 8; } };
+    const clear = 256, eoi = 257; let size = 9, next = 258; gen++;
+    emit(clear, size);
+    let pre = idx[0];
+    for (let i = 1; i < idx.length; i++) {
+      const k = idx[i], key = pre * 256 + k;
+      if (stamp[key] === gen) { pre = table[key]; continue; }
+      emit(pre, size);
+      if (next === 4096) { emit(clear, size); next = 258; size = 9; gen++; }
+      else { if (next >= (1 << size)) size++; table[key] = next++; stamp[key] = gen; }
+      pre = k;
+    }
+    emit(pre, size); emit(eoi, size); if (nbits > 0) sub.push(acc & 255);
+    for (let i = 0; i < sub.length; i += 255) { const n = Math.min(255, sub.length - i); out.push(n); for (let j = 0; j < n; j++) out.push(sub[i + j]); }
+    out.push(0);
+    if (onStep) onStep(fi + 1);
+  });
+  out.push(0x3B);
+  return new Uint8Array(out);
+}
+const clipVideoType = () => { if (!window.MediaRecorder) return null; for (const t of ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']) if (MediaRecorder.isTypeSupported(t)) return t; return null; };
+async function turntableDialog(it) {
+  if (!GL3D.ok() && !GLTEX.ok()) { toast('Turntable clips need WebGL, which this browser has switched off.', true); return; }
+  const ci = { ...it, custom: false, renderImg: null, noBadge: true };
+  if (APP) await tcPatronLoad();
+  const vt = clipVideoType(), vExt = vt && /mp4/.test(vt) ? 'mp4' : 'webm';
+  const st = (() => { try { return { fmt: 'video', size: 720, secs: 6, tilt: 10, name: true, mark: true, ...JSON.parse(localStorage.getItem('hse-clip') || '{}') }; } catch (_) { return { fmt: 'video', size: 720, secs: 6, tilt: 10, name: true, mark: true }; } })();
+  if (!vt) st.fmt = 'gif';
+  if (!tcPatron()) st.mark = true;
+  const sizes = { video: [[720, '720 × 720'], [1080, '1080 × 1080']], gif: [[360, '360 × 360 (small file)'], [480, '480 × 480']] };
+  const fixSize = () => { if (!sizes[st.fmt].some(([v]) => v === st.size)) st.size = sizes[st.fmt][0][0]; };
+  fixSize();
+  let alive = true, raf = 0, busyNow = false;
+  const html = `<div class="clip-wrap"><div class="clip-stage"><canvas id="clipCv" width="600" height="600"></canvas><p class="dim clip-note" id="clipNote" data-keep>Getting the model…</p></div>
+    <div class="clip-opts">
+      <div class="field"><span>Format</span><div class="seg" role="group">${vt ? `<button type="button" data-fmt="video" aria-pressed="${st.fmt === 'video'}">Video (${vExt.toUpperCase()})</button>` : ''}<button type="button" data-fmt="gif" aria-pressed="${st.fmt === 'gif'}">GIF</button></div>
+        <span class="dim clip-hint" id="clipHint"></span></div>
+      <label class="field"><span>Size</span><select class="input" id="clipSize"></select></label>
+      <label class="field"><span>One turn takes</span><select class="input" id="clipSecs">${[4, 6, 8, 10].map((v) => `<option value="${v}"${v === st.secs ? ' selected' : ''}>${v} seconds</option>`).join('')}</select></label>
+      <label class="field"><span>Tilt <b id="clipTiltV">${st.tilt}°</b></span><input type="range" id="clipTilt" min="-10" max="35" step="1" value="${st.tilt}"></label>
+      <label class="check"><input type="checkbox" id="clipName"${st.name ? ' checked' : ''}> Show the name</label>
+      ${APP ? `<label class="check"><input type="checkbox" id="clipMark"${st.mark ? ' checked' : ''}> Watermark${tcPatron() ? '' : ' <span class="dim">(patrons can remove it)</span>'}</label>` : ''}
+      <p class="clip-prog" id="clipProg" data-keep></p>
+    </div></div>`;
+  const v = await customDialog({ title: 'Turntable clip of ' + it.name, wide: true, html, actions: [['Close', null], ['Make the clip', 'make', 'primary']],
+    wire: (body) => {
+      const save = () => { try { localStorage.setItem('hse-clip', JSON.stringify(st)); } catch (_) {} };
+      const hint = () => { $('#clipHint').textContent = st.fmt === 'gif' ? 'Plays everywhere, but the files are bigger: 360 px or a shorter turn stays under Discord\'s 10 MB.' : 'Sharper and smaller; Discord plays it in the chat.'; };
+      const fillSizes = () => { fixSize(); $('#clipSize').innerHTML = sizes[st.fmt].map(([v, l]) => `<option value="${v}"${v === st.size ? ' selected' : ''}>${l}</option>`).join(''); };
+      fillSizes(); hint();
+      body.querySelectorAll('[data-fmt]').forEach((b) => b.onclick = () => { st.fmt = b.dataset.fmt; body.querySelectorAll('[data-fmt]').forEach((x) => x.setAttribute('aria-pressed', x === b)); fillSizes(); hint(); save(); });
+      $('#clipSize').onchange = (e) => { st.size = +e.target.value; save(); };
+      $('#clipSecs').onchange = (e) => { st.secs = +e.target.value; save(); };
+      $('#clipTilt').oninput = (e) => { st.tilt = +e.target.value; $('#clipTiltV').textContent = st.tilt + '°'; ci.pitch = st.tilt; save(); };
+      $('#clipName').onchange = (e) => { st.name = e.target.checked; save(); };
+      const mk = $('#clipMark');
+      if (mk) mk.onchange = async () => { if (!mk.checked && !tcPatron()) { mk.checked = true; tcPatronDialog(async () => { await tcPatronLoad(); if (tcPatron()) { st.mark = false; mk.checked = false; save(); } }); return; } st.mark = mk.checked; save(); };
+      ci.pitch = st.tilt;
+      const cv = $('#clipCv'), t0 = performance.now();
+      const loop = () => { raf = 0; if (!alive || !cv.isConnected) return; if (!busyNow) clipDraw(cv, ci, -.95 + ((performance.now() - t0) / 1000 / st.secs) * Math.PI * 2, { name: st.name, mark: APP ? st.mark : true }); raf = requestAnimationFrame(loop); };
+      (async () => {
+        let glb = null; try { glb = await clipModel(it); } catch (_) {}
+        if (glb) { ci.texGlb = glb; $('#clipNote').textContent = ''; }
+        else {
+          if (it.scene && !it.model) { try { await loadModel(ci); } catch (_) {} }
+          $('#clipNote').textContent = it.kind === 'corvette' ? 'This is the hologram. For the real corvette, make its 3D model first (Holograms page, or Render with Blender).' : it.scene && !(S.lib && S.lib.game) ? 'Without the game files this is the plain shape.' : '';
+        }
+        if (alive && !raf) raf = requestAnimationFrame(loop);
+      })();
+    } });
+  alive = false; if (raf) cancelAnimationFrame(raf);
+  if (v !== 'make') return;
+  const W = st.size, cv = document.createElement('canvas'); cv.width = cv.height = W;
+  const o = { name: st.name, mark: APP ? st.mark : true }, file = safeFile(it.name) + ' turntable';
+  const prog = (t) => toast(t, false, 60000);
+  try {
+    if (st.fmt === 'gif') {
+      const fps = 15, n = Math.round(fps * st.secs), frames = [];
+      for (let i = 0; i < n; i++) { clipDraw(cv, ci, -.95 + (i / n) * Math.PI * 2, o); frames.push(cv.getContext('2d').getImageData(0, 0, W, W)); if (i % 5 === 0) { prog(`Drawing frame ${i + 1} of ${n}…`); await tick(); } }
+      prog('Making the GIF…'); await tick();
+      const gif = gifEncode(frames, W, W, Math.round(100 / fps));
+      downloadBlob(file + '.gif', new Blob([gif], { type: 'image/gif' }));
+    } else {
+      const fps = 30, n = Math.round(fps * st.secs), stream = cv.captureStream(0), track = stream.getVideoTracks()[0];
+      const rec = new MediaRecorder(stream, { mimeType: vt, videoBitsPerSecond: W > 800 ? 12e6 : 8e6 }), parts = [];
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
+      const done = new Promise((res) => { rec.onstop = res; });
+      clipDraw(cv, ci, -.95, o); rec.start();
+      for (let i = 0; i < n; i++) {
+        const t = performance.now();
+        clipDraw(cv, ci, -.95 + (i / n) * Math.PI * 2, o); track.requestFrame ? track.requestFrame() : stream.requestFrame && stream.requestFrame();
+        if (i % 10 === 0) prog(`Recording ${Math.round(i / n * 100)}%…`);
+        await new Promise((r) => setTimeout(r, Math.max(0, 1000 / fps - (performance.now() - t))));
+      }
+      rec.stop(); await done;
+      downloadBlob(file + '.' + vExt, new Blob(parts, { type: vt.split(';')[0] }));
+    }
+  } catch (e) { toast('The clip couldn\'t be made: ' + e.message, true); }
 }
 // a picture card for things without Cover Flow (freighter, exocraft): generated cover until a picture is added
 function pictureCard(host, it, caption) {
@@ -7681,7 +7856,7 @@ async function libDetail(x, refresh, vi = 0) {
   // actions sit under the picture in groups: using the ship, its picture, exporting, the file itself
   const groups = [
     ['Use', [canPut && S.save && [s.buildOnly || s.shipOnly ? 'Copy corvette' : 'Load ship into game…', 'put', 'primary'], APP && !p.error && p.ship && s.whole && s.type !== 'Corvette' && ['Send to Blender', 'blender'], f.src !== 'library' && ['Copy to Ship storage', 'copy']]],
-    ['Picture', [APP && !p.error && s.type === 'Corvette' && p.objects && ['Render with Blender', 'render'], APP && m.link && ['Get art from the link', 'meta']]],
+    ['Picture', [!p.error && ['Turntable clip', 'clip'], APP && !p.error && s.type === 'Corvette' && p.objects && ['Render with Blender', 'render'], APP && m.link && ['Get art from the link', 'meta']]],
     ['Export', [!p.error && p.ship && p.objects && ['.nmsship', 'nmsship'], !p.error && p.ship && ['.so', 'so']]],
     ['File', [['Show in folder', 'reveal'], f.src !== 'linked' && [V && V.length > 1 ? 'Delete this version' : 'Delete', 'delete', 'danger-text'], f.src !== 'linked' && V && V.length > 1 && ['Delete every version', 'delall', 'danger-text']]],
   ].map(([t, l]) => [t, l.filter(Boolean)]).filter(([, l]) => l.length);
@@ -7711,6 +7886,11 @@ async function libDetail(x, refresh, vi = 0) {
     toast(`${plural(n, 'copy', 'copies')} moved to the Deleted folder in your Dock Yard`); keepRender(); return;
   }
   if (v === 'put') { await putShipInSave(p, s); return; }
+  if (v === 'clip') {
+    const it = libCoverItem(f, p, s); if (p.ccd) it.look = shipLookOf(p.ccd);
+    try { const ref = await dockShipRef(p, s, it.key); if (ref) it.picks = ref.picks; } catch (_) {}
+    await turntableDialog(it); libDetail(x, refresh, vi); return;
+  }
   if (v === 'compare') { if (await compareVersions(x, vi === 0 ? 0 : vi, vi === 0 ? 1 : vi - 1) !== false) libDetail(x, refresh, vi); return; }
   if (v === 'blender') {   // this version, as shown, into the open Blender scene as a backdrop (add-on 1.40.0)
     try { await sendShipToBlender(await dockShipRef(p, s, 'lib|' + (f.coverId || ShipLib.id(f)))); } catch (e) { toast('Couldn\'t send it: ' + e.message, true); }
