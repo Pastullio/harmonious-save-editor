@@ -1,4 +1,4 @@
-// Flashlight mod (owner 2026-12-29): the Mods page writes GAMEDATA/MODS/HarmoniousDryDock_Torch with this PC's own
+// Path of Light, the flashlight mod (owner 2026-12-29): the Mods page writes GAMEDATA/MODS/HarmoniousDryDock_Torch with this PC's own
 // GCGAMEPLAYGLOBALS.GLOBAL.MBIN, changed as picked; Remove takes it away. The archive is a stand-in in libMBIN's layout.
 // Usage: node test/e2e/test_torch_mod.js <fixture dir from make_fixture.py> <PCBANKS with gcgameplayglobals.global.mbin> <scratch>
 const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const path = require('path'); const fs = require('fs'); const { spawn } = require('child_process');
@@ -20,7 +20,7 @@ const findFile = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: tru
     await p.goto(url); await p.evaluate(() => localStorage.setItem('hse-mods-pick', 'torch'));
     await p.waitForSelector('.slot-row'); await p.click('.slot-row'); await p.waitForSelector('#app:not(.hidden)');
     await p.evaluate(() => go('mods')); await p.waitForSelector('#modTorch');
-    ok('the flashlight is in the list', /Flashlight/.test(await p.textContent('[data-mod="torch"]')));
+    ok('Path of Light is in the list', /Path of Light/.test(await p.textContent('[data-mod="torch"]')));
     ok('no Remove before there is a mod', !(await p.$('[data-md="torchoff"]')));
     await p.click('[data-tcol="#4cff7a"]');
     await p.fill('#tmBrightN', '200'); await p.dispatchEvent('#tmBrightN', 'change');

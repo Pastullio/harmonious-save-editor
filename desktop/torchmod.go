@@ -1,6 +1,6 @@
 package main
 
-// Flashlight mod (owner 2026-12-29, from "more mods": flashlight brightness and colour). Like the camera mod it copies
+// Path of Light, the flashlight mod (owner 2026-12-29, named 2026-12-30; from "more mods": flashlight brightness and colour). Like the camera mod it copies
 // this PC's own gameplay settings (gcgameplayglobals.global.mbin, GcGameplayGlobals 0x2A047E72ABA68A0A, layout from
 // libMBIN 2026-11-26) into GAMEDATA\MODS\HarmoniousDryDock_Torch with torchmod.json beside it, changing only:
 //

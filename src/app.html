@@ -8681,9 +8681,9 @@ const MOD_LIST = [
   ['cam', 'Harmonious Lens', 'Camera mod', '#3abde8', '◎'],
   ['quiet', 'Silent Meditation', 'Quiet parts', '#7a6fe0', '♪'],
   ['emo', 'Way of Motion', 'Gestures', '#e0609a', '✋'],
-  ['torch', 'Flashlight', 'Flashlight mod', '#ff7a59', '✦'],
+  ['torch', 'Path of Light', 'Flashlight', '#ff7a59', '✦'],
 ];
-// Flashlight mod (owner 2026-12-29, desktop/torchmod.go): colour, brightness, beam width, and on in daylight
+// Path of Light, the flashlight mod (owner 2026-12-29, named 2026-12-30; desktop/torchmod.go): colour, brightness, beam width, and on in daylight
 const TORCH_SWATCHES = [['', 'The game\'s own'], ['#ffd9a8', 'Warm white'], ['#e4f3ff', 'Cool white'], ['#36d6c3', 'Teal'], ['#4fa3ff', 'Blue'], ['#a07bff', 'Violet'], ['#ff5fa8', 'Pink'], ['#ff4a3d', 'Red'], ['#4cff7a', 'Green']];
 function torchFormHtml(ch) {
   const col = ch.colour || '', b = Math.round((ch.bright || 1) * 100), w = Math.round((ch.width || 1) * 100);
@@ -8805,15 +8805,15 @@ PAGES.mods = (el) => {
       if (k === 'hudsample') { b.disabled = true; toast('Collecting the HUD pictures…'); try { const r = await api('/api/model/hud/sample', { method: 'POST' }); if (!r.ok) throw new Error((await r.text()).trim()); const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB, ' + plural(d.files, 'file') + ') in your Exports folder. Send that zip to the developer.'); } catch (e) { toast('Couldn\'t collect the files: ' + e.message, true); } b.disabled = false; return; }
       if (k === 'emotesample') { b.disabled = true; toast('Collecting the animation files…'); try { const r = await api('/api/model/emote/sample', { method: 'POST' }); if (!r.ok) throw new Error((await r.text()).trim()); const d = await r.json(); toast('Saved ' + d.path.split(/[\\/]/).pop() + ' (' + Math.max(1, Math.round(d.size / 1048576)) + ' MB, ' + plural(d.files, 'file') + ') in your Exports folder. Send that zip to the developer.'); } catch (e) { toast('Couldn\'t collect the files: ' + e.message, true); } b.disabled = false; return; }
       if (k === 'camsave') return busy(async () => { const c = camFormRead($('#modCam', w)); if (!camAny(c)) { if (!cam.on) { toast('Tick at least one choice, or move a slider, first.', true); return; } } const d = await saveCameraMod(c); toast(!d.on ? 'Harmonious Lens removed.' : `Harmonious Lens saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
-      if (k === 'torchsave') return busy(async () => { const c = torchFormRead($('#modTorch', w), tch); if (!torchAny(c) && !torch.on) { toast('Pick a colour or move a slider first.', true); return; } const d = await saveTorchMod(c); toast(!d.on ? 'Flashlight mod removed.' : `Flashlight mod saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
-      if (k === 'torchoff') return busy(async () => { await saveTorchMod({}); toast('Flashlight mod removed. The flashlight is back to normal from the next time the game starts.'); });
+      if (k === 'torchsave') return busy(async () => { const c = torchFormRead($('#modTorch', w), tch); if (!torchAny(c) && !torch.on) { toast('Pick a colour or move a slider first.', true); return; } const d = await saveTorchMod(c); toast(!d.on ? 'Path of Light removed.' : `Path of Light saved. ${d.running ? 'Restart the game to use it.' : 'It works from the next time the game starts.'}`); });
+      if (k === 'torchoff') return busy(async () => { await saveTorchMod({}); toast('Path of Light removed. The flashlight is back to normal from the next time the game starts.'); });
       if (k === 'camoff') return busy(async () => { await saveCameraMod({}); toast('Harmonious Lens removed. The camera is back to normal from the next time the game starts.'); });
       if (k === 'quiet') { if (await quietDialog([])) { await modsLoad(); draw(); } return; }
       if (k === 'quietredo') return busy(async () => { await saveQuiet(QUIET.parts); toast('Silent Meditation made again from this version of the game.'); });
       if (k === 'quietoff') return busy(async () => { await saveQuiet({}); toast('Silent Meditation removed. The parts sound as usual from the next time the game starts.'); });
       if (k === 'quietback') return busy(async () => { await saveQuiet(lastQuiet); toast('Silent Meditation is back on.'); });
       if (k === 'alloff') {
-        if ((await dialog('Turn off all DryDock mods?', '<p>Harmonious Lens, Silent Meditation, Way of Motion and the flashlight mod are taken out of the game\'s mods folder. DryDock remembers your settings, so Turn them back on puts them back.</p>', [['Cancel', false, 'ghost'], ['Turn them off', true, 'danger']])) !== true) return;
+        if ((await dialog('Turn off all DryDock mods?', '<p>Harmonious Lens, Silent Meditation, Way of Motion and Path of Light are taken out of the game\'s mods folder. DryDock remembers your settings, so Turn them back on puts them back.</p>', [['Cancel', false, 'ghost'], ['Turn them off', true, 'danger']])) !== true) return;
         return busy(async () => { if (cam.on) await saveCameraMod({}); if (QUIET.on) await saveQuiet({}); if (EMO.on) await makeEmoteMod([], false); if (torch.on) await saveTorchMod({}); toast('DryDock\'s mods are off from the next time the game starts.'); });
       }
       if (k === 'allback') return busy(async () => { if (lastCam && camAny(lastCam)) await saveCameraMod(lastCam); if (lastQuiet && Object.keys(lastQuiet).length) await saveQuiet(lastQuiet); { const le = lastMod('hse-emote-last'); if (Array.isArray(le) && le.length) await makeEmoteMod(le); } { const lt = lastMod('hse-torch-last'); if (torchAny(lt)) await saveTorchMod(lt); } toast('DryDock\'s mods are back on from the next time the game starts.'); });

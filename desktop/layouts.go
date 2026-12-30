@@ -11,7 +11,7 @@ var knownLayouts = []struct {
 	feeds string   // what goes missing in DryDock when it changes
 }{
 	{"gccameraglobals.global.mbin", 0xD5FFF8AB73711BCB, nil, "the camera mod"},
-	{"gcgameplayglobals.global.mbin", gameplayGlobalsID, nil, "the flashlight mod"},
+	{"gcgameplayglobals.global.mbin", gameplayGlobalsID, nil, "Path of Light (the flashlight mod)"},
 	{animComponentFile, animComponentGUID, nil, "the emote picker's animation list"},
 	{emoteMenuFile, emoteMenuGUID, nil, "the emotes mod"},
 	{"models/common/player/playercharacter/anims/emotes/0h_emote_greet_wave.anim.mbin", animClipGUID, nil, "emote previews"},
