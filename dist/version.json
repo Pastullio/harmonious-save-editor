@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.25.2142",
-  "date": "2026-12-25",
-  "size": 16137216,
-  "sha256": "9042da02014eb7c0903307b40df49751e44e222cd4ef2c0b011d1e823bdc417b",
-  "notes": "Way of Motion: Your gestures is now one row each, with the pose picture on the left and the name and Loop beside it (Keep going is now called Loop).\nHarmonious Lens: new Mouse dot box hides the dot in the middle of the screen when playing with a mouse (it is the Boltcaster's dot, so the Boltcaster loses it too).",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.25.2142/HarmoniousSaveEditor.exe",
+  "version": "2026.12.30.2138",
+  "date": "2026-12-30",
+  "size": 17193984,
+  "sha256": "19e93a4a7238942f51c0f229878903470c4ce26053ddfc0b360d35de8fa3b44e",
+  "notes": "Backups window: see every backup of a save, open one to look around, or put it back (the clock button in the sidebar)\nDock Yard: Compare versions shows what changed between two versions of a ship (stats, technology, colours, corvette parts)\nTurntable clips: make a spinning video or GIF of any ship, multi-tool, exocraft or your traveller\nPath of Light, a new flashlight mod on the Mods page: colour, brightness, beam width and daylight use\nBlender: your freighter (the outside) and your frigates can be added as backdrops, in the same list as your starships\nBlender: starships whose landing gear moves in the game come in landed, with Landing gear Down / Up buttons\nBlender: Gek, Vy'keen and Korvax heads now follow ready-made and saved poses\nLiveLink add-on 1.44.0: install the new add-on in Blender (DryDock offers it when Blender checks in)",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.30.2138/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
