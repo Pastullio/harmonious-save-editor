@@ -53,6 +53,7 @@ DryDock's game mods in one place (desktop app). They're made from your own game 
 
 - **Harmonious Lens** (camera): look all the way up and down on foot, free look all the way round the starship, photo mode without its distance limit, a free camera for filming (the build camera, while the game keeps running), a steady follow camera for recording, a third-person turn speed slider (30–100 %, or type a number), how far the starship's free look turns (90–180°), how far back the camera sits behind corvettes and behind other starships (two sliders, up to 250 %), and hiding the mouse dot in the middle of the screen.
 - **Silent Meditation** (quiet parts): the parts it turns off or keeps to close range, with Change… and a link to Shipwright's Build check.
+- **Path of Light** (flashlight): your flashlight's colour (swatches or any colour), brightness (50-300%), beam width (60-180%), and on in daylight too.
 - **Way of Motion** (gestures): every animation on your traveller's skeleton (537 of them: sitting, lounging, chatting, cheering, flying poses…), searchable and shown playing on your own traveller. Your gestures sit under the picture, one row each with its pose icon. Tick the ones you want, name them, drag them into order, set **Loop** for the ones that should play until you move, and **Save changes**: they join the Gestures row, each with a picture of your traveller in the pose as its icon. Other players already have every one of these animations, so they should see you play them.
 - **Your mods folder**: the other mods in it (a clash with another camera mod is pointed out), **Turn off all DryDock mods** and **Turn them back on**.
 
@@ -78,6 +79,7 @@ Every ship you own, build or download, in one place, kept in `Documents\Harmonio
 
 - **Pick a ship to work on it**: a ship in the open save says **Loaded, slot N** on its cover (loaded ships come first, in slot order), and the bar above the covers shows what you can do. **Edit ship** opens it on Starships (and **Edit build** opens a corvette in Shipwright); a ship that isn't in the save has **Load ship into game…**; **Details** opens its card. In the grid each card shows **Loaded, slot N** with **Edit ship**, or **Load ship into game…** (it goes into the open save; **Save to game** writes it).
 - **Hangar**: fills itself. Every ship in every save you open is copied here, and a ship you replace is copied before it's overwritten, so nothing is lost. Each ship has one card with its versions stacked inside, newest first. A new version is kept only when the ship itself changes (its build, model, name, class, colours or installed tech), not when fuel, charge or cargo do. Copies that only differ in those can be moved to Deleted in one click.
+- **Compare versions** on a ship's card: what changed between any two versions (details, stats, technology added, removed, moved or supercharged, boost against the limit, and a corvette's parts added, removed or moved).
 - **Ship storage**: ships you keep on purpose. **Import files** (`.json`, `.txt`, TAZ's `.nmsship` and `.so`, Base Building App `.nmsprefab`) or **Add this save's ships**.
 - **Favourites**: ships you star, from anywhere in the Dock Yard.
 - **Linked folders**: point the Dock Yard at folders where you already keep ship files. They show up here without being moved or changed. In **Manage folders**, paste a folder's path and press **Add path**, or use **Browse…** (pressing **Add path** with an empty box opens Browse too).
@@ -222,6 +224,14 @@ Every inventory grid (exosuit, ships, multi-tools, freighter, exocraft, storage)
 
 Each page's own buttons (**Add a ship**, **Add a multi-tool**, **Render corvettes**, **Add a companion**…) sit in a row just above what they work on, on the left; on pages with covers the **Cover Flow / Grid** switch is on the right of the same row.
 
+### Turntable clips
+
+**Turntable clip** on every ship, multi-tool and exocraft page, in the gear of the traveller, freighter and exocraft pictures, and on Dock Yard cards: a spinning clip to post in Discord, as a video (MP4) or a GIF, with the name, the cover's space background and a watermark (patrons can take it off). With the game files it's the real model in its own colours. Saved to Exports.
+
+### Backups
+
+Every **Save to game** backs up the files it replaces. **Backups** (the clock-arrow button at the bottom of the sidebar, or under a slot in the save list) lists the slot's backups newest first, with when each was saved, its name, where you were and the play time. **Open it** shows a backup in DryDock without writing anything; **Put it back** writes it to the game, backing up what's there first.
+
 ### Your own sidebar
 
 The customise button at the bottom of the sidebar (lines with a pencil) lets you drag pages up and down or into another group, move groups with their arrows, and hide pages you never use with the eye. Hidden pages still turn up in **Find anything**. **Reset to default** puts it back. The layout is kept between sessions, and pages added in later updates show up in their usual group.
@@ -247,9 +257,11 @@ These need [Blender](https://www.blender.org) (4.2 or newer). Corvettes need [Ch
 - **Load from a .blend…**: on Shipwright and Bases, read a corvette or base straight from a `.blend` file, without opening Blender yourself.
 - **Corvette renders**: real pictures of your corvettes, made by your Blender in the background and kept so a build is only rendered once. Turn on automatic renders in Settings and new corvettes get a picture a few seconds after a save opens.
 - **Posing your traveller**: **Import my traveller** brings in your character with a skeleton. In Pose Mode, click a part of the body to turn it, or turn on **Move hands and feet** to drag a hand or foot and let the arm or leg follow. Joints and fingers bend the way a person's do, on every race. Pick a ready-made pose (hero, salute, waving, pointing, sitting, sitting cross-legged and more) or save and share your own, and put a multi-tool in your hand.
-- **Lighting and pictures**: ten ready-made lightings (Studio, Hero, Sunset, Space, Daylight, Neon, Campfire and more) and a shadow on a see-through floor, a backdrop from any `.blend` (a corvette, a base…) or one of your starships, Quick or Best quality, then **Render a picture** saves a PNG to your Exports folder. **Send the pose to DryDock (3D)** sends it to the Holograms page in 3D.
+- **Lighting and pictures**: ten ready-made lightings (Studio, Hero, Sunset, Space, Daylight, Neon, Campfire and more) and a shadow on a see-through floor, a backdrop from any `.blend` (a corvette, a base…) or one of your starships, your freighter (the outside) or your frigates, Quick or Best quality, then **Render a picture** saves a PNG to your Exports folder. **Send the pose to DryDock (3D)** sends it to the Holograms page in 3D.
 - **Starship colours**: repaint a starship in Blender with the game's own swatches for that ship, then **Send colours to DryDock (for the game)** to put the same colours on the ship in your save.
 - **3D prints**: your posed traveller as a miniature, heroic figure, action figure or collector's figure, or a corvette on a flight stand, as one solid STL sized in mm and ready for your slicer. **Preview** stands the print beside your model first, so you can check it without a printer.
+- **Landing gear** on starships brought into Blender: Down / Up, the way the game moves it (the game's own clips, on the parts that move).
+- Race heads (Gek, Vy'keen, Korvax) turn with every ready-made or saved pose.
 
 ## The browser version
 

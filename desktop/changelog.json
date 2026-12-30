@@ -1,5 +1,19 @@
 [
  {
+  "version": "2026.12.30.2138",
+  "date": "2026-12-30",
+  "notes": [
+   "Backups window: see every backup of a save, open one to look around, or put it back (the clock button in the sidebar)",
+   "Dock Yard: Compare versions shows what changed between two versions of a ship (stats, technology, colours, corvette parts)",
+   "Turntable clips: make a spinning video or GIF of any ship, multi-tool, exocraft or your traveller",
+   "Path of Light, a new flashlight mod on the Mods page: colour, brightness, beam width and daylight use",
+   "Blender: your freighter (the outside) and your frigates can be added as backdrops, in the same list as your starships",
+   "Blender: starships whose landing gear moves in the game come in landed, with Landing gear Down / Up buttons",
+   "Blender: Gek, Vy'keen and Korvax heads now follow ready-made and saved poses",
+   "LiveLink add-on 1.44.0: install the new add-on in Blender (DryDock offers it when Blender checks in)"
+  ]
+ },
+ {
   "version": "2026.12.25.2142",
   "date": "2026-12-25",
   "notes": [

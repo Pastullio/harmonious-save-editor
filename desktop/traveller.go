@@ -853,6 +853,7 @@ type prim struct {
 	weights  []float32
 	idx      []uint32
 	pivot    *[3]float64
+	anim     *partAnim
 }
 
 func pieceSet(prims map[string]*prim) map[string]bool {
@@ -880,7 +881,7 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		key := piece + "\x00" + mat
 		pr := prims[key]
 		if pr == nil {
-			pr = &prim{piece: piece, material: mat, matPath: p.material, pivot: p.pivot}
+			pr = &prim{piece: piece, material: mat, matPath: p.material, pivot: p.pivot, anim: p.anim}
 			prims[key] = pr
 			order = append(order, key)
 		}
@@ -1120,12 +1121,20 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 	}
 
 	type gNode struct {
-		Name     string    `json:"name"`
-		Children []int     `json:"children,omitempty"`
-		Matrix   []float64 `json:"matrix,omitempty"`
-		Mesh     *int      `json:"mesh,omitempty"`
-		Skin     *int      `json:"skin,omitempty"`
+		Name        string    `json:"name"`
+		Children    []int     `json:"children,omitempty"`
+		Matrix      []float64 `json:"matrix,omitempty"`
+		Translation []float64 `json:"translation,omitempty"`
+		Mesh        *int      `json:"mesh,omitempty"`
+		Skin        *int      `json:"skin,omitempty"`
 	}
+	pieceAnim := map[string]*partAnim{}
+	for _, k := range order {
+		if pr := prims[k]; pr.anim != nil && pieceAnim[pr.piece] == nil {
+			pieceAnim[pr.piece] = pr.anim
+		}
+	}
+	animNode := map[string]int{}
 	// node 0: the traveller, then one node per piece (its mesh), then the joints in order. A model in one piece keeps
 	// the old names (mesh: the name, node: "<name> body"); a traveller's pieces are "<name> <piece>"
 	nodes := []gNode{{Name: name, Matrix: []float64{-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1}}}
@@ -1143,7 +1152,14 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		meshes = append(meshes, map[string]any{"name": mname, "primitives": piecePrims[pc]})
 		n := gNode{Name: nname, Mesh: &mi}
 		if pv, ok := pivots[pc]; ok && (pv[0] != 0 || pv[1] != 0 || pv[2] != 0) {
-			n.Matrix = []float64{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, float64(pv[0]), float64(pv[1]), float64(pv[2]), 1}
+			if pieceAnim[pc] != nil { // an animated node takes its place as TRS, which glTF can animate
+				n.Translation = []float64{float64(pv[0]), float64(pv[1]), float64(pv[2])}
+			} else {
+				n.Matrix = []float64{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, float64(pv[0]), float64(pv[1]), float64(pv[2]), 1}
+			}
+		}
+		if pieceAnim[pc] != nil {
+			animNode[pc] = len(nodes)
 		}
 		if !static {
 			n.Skin = &zero
@@ -1189,6 +1205,69 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 	}
 	if !static {
 		doc["skins"] = []any{map[string]any{"name": name + " skeleton", "joints": jointNodes, "inverseBindMatrices": ibmAcc, "skeleton": skel}}
+	}
+	// the game's landing clips (shipanims.go): one glTF animation each, every animated piece turning and moving at its
+	// own pivot by the change from rest
+	if len(animNode) > 0 {
+		var anims []any
+		var plist []string
+		for pc := range animNode {
+			plist = append(plist, pc)
+		}
+		sort.Strings(plist)
+		for _, clip := range clipNames(parts) {
+			var samplers, channels []any
+			times := map[int]int{} // frame count -> time accessor
+			for _, pc := range plist {
+				pa := pieceAnim[pc]
+				ci := -1
+				for i, c := range pa.clips {
+					if c == clip {
+						ci = i
+					}
+				}
+				if ci < 0 {
+					continue
+				}
+				ds := pa.deltas[ci]
+				ta, ok := times[len(ds)]
+				if !ok {
+					tt := make([]float32, len(ds))
+					for f := range tt {
+						tt[f] = float32(f) / float32(animFPS)
+					}
+					ta = addAcc(accessor{put(tt, 0), 5126, len(tt), "SCALAR", []float32{0}, []float32{tt[len(tt)-1]}})
+					times[len(ds)] = ta
+				}
+				pv := pivots[pc]
+				rot, tr := make([]float32, 0, len(ds)*4), make([]float32, 0, len(ds)*3)
+				var prev [4]float64
+				for f, d := range ds {
+					q := quatOf(d)
+					if f > 0 && q[0]*prev[0]+q[1]*prev[1]+q[2]*prev[2]+q[3]*prev[3] < 0 { // the short way round
+						q = [4]float64{-q[0], -q[1], -q[2], -q[3]}
+					}
+					prev = q
+					rot = append(rot, float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3]))
+					x, y, z := float64(pv[0]), float64(pv[1]), float64(pv[2])
+					tr = append(tr, float32(d[0]*x+d[1]*y+d[2]*z+d[3]), float32(d[4]*x+d[5]*y+d[6]*z+d[7]), float32(d[8]*x+d[9]*y+d[10]*z+d[11]))
+				}
+				ra := addAcc(accessor{put(rot, 0), 5126, len(ds), "VEC4", nil, nil})
+				tra := addAcc(accessor{put(tr, 0), 5126, len(ds), "VEC3", nil, nil})
+				samplers = append(samplers, map[string]any{"input": ta, "output": ra, "interpolation": "LINEAR"}, map[string]any{"input": ta, "output": tra, "interpolation": "LINEAR"})
+				node := animNode[pc]
+				channels = append(channels, map[string]any{"sampler": len(samplers) - 2, "target": map[string]any{"node": node, "path": "rotation"}},
+					map[string]any{"sampler": len(samplers) - 1, "target": map[string]any{"node": node, "path": "translation"}})
+			}
+			if len(channels) > 0 {
+				anims = append(anims, map[string]any{"name": clip, "samplers": samplers, "channels": channels})
+			}
+		}
+		if len(anims) > 0 {
+			doc["animations"] = anims
+			doc["accessors"], doc["bufferViews"] = accs, views
+			doc["buffers"] = []any{map[string]any{"byteLength": bin.b.Len()}}
+		}
 	}
 	if len(images) > 0 {
 		doc["images"], doc["textures"] = images, texs
@@ -1350,6 +1429,14 @@ func handleTravellerSample(w http.ResponseWriter, r *http.Request) {
 	}
 	report = append(report, "", "Player textures in the game:")
 	report = append(report, playerTex...)
+	// Body shape sliders (owner 2026-12-29: bone scales on the Blender traveller): the save keeps BoneScales as slider
+	// values by name (^HEADPOSE, ^BODYSHAPE, ^GEKBODY 0-1); the game's customisation groups turn a name into a scale
+	// bone and a list of positions (GcCustomisationBoneScales). Every game table and player file naming them goes in.
+	report = append(report, "", "Files naming the body shape sliders:")
+	for _, n := range bodyShapeFiles(v.Custom) {
+		files[n] = true
+		report = append(report, n)
+	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	list := make([]string, 0, len(files))
@@ -1655,7 +1742,7 @@ func modelGLBParts(scene, seed, picksJSON, look, name string, place *mat4, only 
 		_ = json.Unmarshal([]byte(picksJSON), &picks)
 	}
 	resolvePickGroups(picks)
-	out := &meshOut{only: only, onlyDepth: depth, collect: true, byRef: byRef}
+	out := &meshOut{only: only, onlyDepth: depth, collect: true, byRef: byRef, animate: byRef}
 	if byRef {
 		out.piece = "Hull"
 	}
@@ -1676,4 +1763,35 @@ func modelGLBParts(scene, seed, picksJSON, look, name string, place *mat4, only 
 		}
 	}
 	return writeGLB(name, out.parts, nil, nil, true, parseLook(look))
+}
+
+// bodyShapeFiles: metadata tables and player character files whose bytes name a BoneScales slider of the save's look
+// (or the three seen in the owner's save), for working out what the sliders do to the skeleton
+func bodyShapeFiles(custom json.RawMessage) []string {
+	words := [][]byte{[]byte("HEADPOSE"), []byte("BODYSHAPE"), []byte("GEKBODY")}
+	for _, m := range regexp.MustCompile(`"\^?([A-Z][A-Z0-9_]{2,30})"`).FindAllSubmatch(custom, -1) {
+		if w := m[1]; bytes.Contains(custom, append([]byte(`"BoneName":"^`), w...)) || bytes.Contains(custom, append([]byte(`"tIm":"^`), w...)) {
+			words = append(words, w)
+		}
+	}
+	var out []string
+	for _, n := range allGameFiles() {
+		if !(strings.HasPrefix(n, "metadata/") && strings.HasSuffix(n, ".mbin")) && !strings.HasPrefix(n, "models/common/player/") {
+			continue
+		}
+		if strings.HasSuffix(n, ".dds") || strings.Contains(n, ".geometry.") {
+			continue
+		}
+		b, err := gameFile(n)
+		if err != nil || len(b) > 32<<20 {
+			continue
+		}
+		for _, w := range words {
+			if bytes.Contains(b, w) {
+				out = append(out, n)
+				break
+			}
+		}
+	}
+	return out
 }

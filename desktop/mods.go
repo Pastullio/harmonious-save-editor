@@ -14,10 +14,11 @@ import (
 )
 
 type otherMod struct {
-	Name   string `json:"name"`
-	Files  int    `json:"files"`
-	Camera bool   `json:"camera"` // holds its own GCCAMERAGLOBALS.GLOBAL.MBIN
-	Hud    bool   `json:"hud"`    // holds its own centre dot or aiming circle (CROSSHAIRDOT.DDS, CROSSHAIR.DDS)
+	Name     string `json:"name"`
+	Files    int    `json:"files"`
+	Camera   bool   `json:"camera"`   // holds its own GCCAMERAGLOBALS.GLOBAL.MBIN
+	Gameplay bool   `json:"gameplay"` // holds its own GCGAMEPLAYGLOBALS.GLOBAL.MBIN (the flashlight mod's file)
+	Hud      bool   `json:"hud"`      // holds its own centre dot or aiming circle (CROSSHAIRDOT.DDS, CROSSHAIR.DDS)
 }
 
 func hudFileName(n string) bool {
@@ -46,13 +47,14 @@ func otherMods(dir string) []otherMod {
 	out := []otherMod{}
 	for _, e := range ents {
 		name := e.Name()
-		if name == cameraModName || name == quietModName || name == emoteModName || strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".new") || strings.HasSuffix(name, ".old") {
+		if name == cameraModName || name == quietModName || name == emoteModName || name == torchModName || strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".new") || strings.HasSuffix(name, ".old") {
 			continue
 		}
 		m := otherMod{Name: name}
 		if !e.IsDir() {
 			m.Files = 1
 			m.Camera = strings.EqualFold(name, "GCCAMERAGLOBALS.GLOBAL.MBIN")
+			m.Gameplay = strings.EqualFold(name, "GCGAMEPLAYGLOBALS.GLOBAL.MBIN")
 			out = append(out, m)
 			continue
 		}
@@ -68,6 +70,9 @@ func otherMods(dir string) []otherMod {
 				m.Files++
 				if strings.EqualFold(d.Name(), "GCCAMERAGLOBALS.GLOBAL.MBIN") {
 					m.Camera = true
+				}
+				if strings.EqualFold(d.Name(), "GCGAMEPLAYGLOBALS.GLOBAL.MBIN") {
+					m.Gameplay = true
 				}
 				if hudFileName(d.Name()) {
 					m.Hud = true

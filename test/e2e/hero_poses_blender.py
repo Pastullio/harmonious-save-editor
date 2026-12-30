@@ -244,5 +244,16 @@ ok("…with the joint ranges on, the knees stay out wide and the ankles tucked i
    and all((at(s + "_leg_Ankle") - at("ROOT")).dot(fwd) > 0.15 for s in "lr"))
 ok("…sitting on the floor, the cape too", at("l_leg_Hip").z < 0.3 and min(at(pb.name).z for pb in cape) > -0.005)
 
+# a race neck beside the standard one (the Gek's face hangs on Gek_NeckJNT): it turns with the head in a pose
+bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode="EDIT")
+eb = arm.data.edit_bones
+gn = eb.new("Gek_NeckJNT"); gn.head = eb["neck_01_01"].head + Vector((0, 0.02, 0)); gn.tail = gn.head + Vector((0, 0, 0.1)); gn.parent = eb["spine_Top"]
+bpy.ops.object.mode_set(mode="OBJECT")
+live.pose_traveller(bpy.context, "ready:Ground strike")
+bpy.context.view_layer.update()
+turn = lambda n: arm.pose.bones[n].matrix.to_quaternion() @ arm.pose.bones[n].bone.matrix_local.to_quaternion().inverted()
+ok("a race neck (Gek_NeckJNT) turns with the head in a ready pose", turn("neck_01_02").angle > 0.05 and turn("neck_01_02").rotation_difference(turn("Gek_NeckJNT")).angle < 0.01)
+
 print("ALL PASS" if not fails else "FAILED: " + "; ".join(fails))
 sys.exit(1 if fails else 0)

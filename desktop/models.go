@@ -510,6 +510,9 @@ type meshOut struct {
 	byRef   bool
 	inJoint bool                  // byRef: already inside a piece that starts at a joint
 	pivots  map[string][3]float64 // byRef: where each piece turns (its joint, or where its part is placed)
+	animate bool                  // byRef: pieces under an animated node get the game's landing clips (shipanims.go)
+	actx    *animCtx              // the scene being walked has clips
+	refName string                // byRef: the label of the part being walked ("Landing Gear Front")
 	chose   []string              // tests: the option nodes walked
 }
 
@@ -522,6 +525,7 @@ type meshPart struct {
 	firstSkin      int         // FIRSTSKINMAT: where this mesh's bone slots start in geo.skinLayout
 	piece          string      // the outfit slot it belongs to (meshOut.pieces), "" when none
 	pivot          *[3]float64 // byRef: the piece's pivot in model space (nil: its middle)
+	anim           *partAnim   // animate: what the piece does in each clip
 }
 
 func (o *meshOut) add(s *meshStream, m mat4) {
@@ -613,6 +617,15 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 	if err != nil {
 		return err
 	}
+	if out.animate {
+		prevCtx := out.actx
+		out.actx = nil
+		if a := animsForScene(scenePath, root); a != nil {
+			out.actx = &animCtx{a: a, parent: parent}
+		}
+		defer func() { out.actx = prevCtx }()
+	}
+	var chain []*sceneNode // the nodes from this scene's root down to the one being walked
 	var geo *geomStreams
 	names := map[string]bool{} // picks["_names"]: option node names joined with "|" (a companion's Descriptors)
 	for _, x := range strings.Split(picks["_names"], "|") {
@@ -636,6 +649,8 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 	// joint's transform after all (`ridesJoint`).
 	var walk func(n *sceneNode, m mat4, bind *mat4)
 	walk = func(n *sceneNode, m mat4, bind *mat4) {
+		chain = append(chain, n)
+		defer func() { chain = chain[:len(chain)-1] }()
 		if n.Type == "JOINT" && bind == nil {
 			b := m
 			bind = &b
@@ -683,6 +698,22 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 						if bind != nil {
 							p.m = *bind
 						}
+						if out.actx != nil {
+							if pa, rest, ok := out.actx.animFor(chain); ok {
+								if l := refPieceLabel(pa.node); l != "" {
+									base := out.refName
+									if base == "" {
+										base = p.piece
+									}
+									if !strings.HasSuffix(base, l) {
+										base = strings.TrimSpace(base + " " + l)
+									}
+									p.piece = base
+								}
+								pv := [3]float64{rest[3], rest[7], rest[11]}
+								p.pivot, p.anim = &pv, pa
+							}
+						}
 						p.firstSkin, _ = strconv.Atoi(n.Attrs["FIRSTSKINMAT"])
 						// the player character's meshes sit beside its skeleton, not under it, but carry bone data:
 						// a mesh with a run of skin matrices (FIRSTSKINMAT..LASTSKINMAT) is skinned too
@@ -695,10 +726,10 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 			}
 		case "REFERENCE":
 			if ref := n.Attrs["SCENEGRAPH"]; ref != "" && !skipReference(ref) {
-				prev, prevJ := out.piece, out.inJoint
+				prev, prevJ, prevR := out.piece, out.inJoint, out.refName
 				if out.byRef {
 					if l := refPieceLabel(n.Name); l != "" {
-						out.piece = l
+						out.piece, out.refName = l, l
 						out.inJoint = false
 						if n.T[6] != 0 || n.T[7] != 0 || n.T[8] != 0 {
 							out.setPivot(l, m) // placed somewhere of its own: it turns there
@@ -706,7 +737,7 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 					}
 				}
 				_ = buildMesh(ref, picks, seed, lod, out, m, depth+1)
-				out.piece, out.inJoint = prev, prevJ
+				out.piece, out.inJoint, out.refName = prev, prevJ, prevR
 			}
 		}
 		// pick one option per group, and one level of detail per mesh family

@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 43, 2),
+    "version": (1, 44, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -1317,6 +1317,33 @@ def follow_fingers(arm, keep=()):
             src = arm.pose.bones.get(pb.name.replace("_03b_", "_03_"))
             if src is not None:
                 pb.matrix_basis = src.matrix_basis.copy()
+
+
+# The races' heads hang on a neck of their own beside the standard one (Gek_NeckJNT, Vyk_NeckJNT, Kor_NeckJNT, children
+# of spine_Top 2 cm from neck_01_01; the Gek's face, jaw, snout and eyes are on it). Ready-made poses and poses saved on
+# another traveller only turn neck_01_*, so the race head stayed put (owner 2026-12-29). follow_race_necks gives each
+# race neck the same turn in the world that the standard head (neck_01_02, else neck_01_01) has from its rest pose.
+RACE_NECKS = ("Gek_NeckJNT", "Vyk_NeckJNT", "Kor_NeckJNT")
+_NECK_KEEP = {"keep": set()}   # the bones the pose being put on names itself (a race neck it names keeps its own turn)
+
+
+def follow_race_necks(arm, keep=()):
+    src = arm.pose.bones.get("neck_01_02") or arm.pose.bones.get("neck_01_01")
+    if src is None:
+        return 0
+    bpy.context.view_layer.update()
+    turn = src.matrix.to_quaternion() @ src.bone.matrix_local.to_quaternion().inverted()
+    n = 0
+    for name in RACE_NECKS:
+        pb = arm.pose.bones.get(name)
+        if pb is None or name in keep:
+            continue
+        rot = turn @ pb.bone.matrix_local.to_quaternion()
+        from mathutils import Matrix
+        pb.matrix = Matrix.Translation(pb.matrix.translation) @ rot.to_matrix().to_4x4()
+        bpy.context.view_layer.update()
+        n += 1
+    return n
 
 
 def keep_shape_changed(self, context):
@@ -2887,12 +2914,15 @@ def pose_traveller(context, key):
     reach = arm is not None and reach_on(arm)
     if reach:
         set_reach(arm, False)
+    _NECK_KEEP["keep"] = set()
     try:
         return _pose_traveller(context, key)
     finally:
         if arm is not None:
             apply_natural(arm)
             bpy.context.view_layer.update()
+            # last, once the joint ranges have had their say on the standard neck
+            follow_race_necks(arm, keep=_NECK_KEEP["keep"])
             # the limits can move a leg a little: the feet touch the floor again
             spec = next((p for p in POSES if "ready:" + p[0] == key), None)
             if spec is not None and spec[3]:
@@ -2924,11 +2954,13 @@ def _pose_traveller(context, key):
         if not apply_pose_data(arm, data):
             return "The pose %s has no bones this traveller has" % name
         follow_fingers(arm, keep=set((data.get("bones") or {}).keys()))
+        _NECK_KEEP["keep"] = set((data.get("bones") or {}).keys())
         apply_natural(arm)
         return ""
     spec = next((p for p in POSES if p[0] == name), None)
     if spec is not None and "bones" in spec[2]:   # a hand-made pose brings its own fingers
         follow_fingers(arm, keep=set(spec[2]["bones"].keys()))
+        _NECK_KEEP["keep"] = set(spec[2]["bones"].keys())
         apply_natural(arm)
         return ""
     follow_fingers(arm)
@@ -4241,7 +4273,13 @@ def add_starship(context, data, name):
         raise RuntimeError("The starship came in empty")
     for o in list(holder.all_objects):
         o.select_set(False)
-    return _make_parts_backdrop(context, holder, name)
+    out = _make_parts_backdrop(context, holder, name)
+    if "Gear down" in gear_clips(holder):   # landed, as the static model is
+        try:
+            pose_gear(context, holder, "Gear down")
+        except Exception as error:
+            print("Harmonious LiveLink: gear", error)
+    return out
 
 
 _SHIP_ITEMS = []
@@ -4709,6 +4747,82 @@ class HARMONIOUS_OT_add_blend(bpy.types.Operator):
         return {"FINISHED"}
 
 
+# The game's landing gear clips (owner 2026-12-29, ship animations in Blender): DryDock's starship .glb carries "Gear
+# down" and "Gear up" for the parts that move (shipanims.go). A button puts every moving part in the clip's last pose
+# and lets go of the clip, so the ship stays that way whatever frame the timeline is on; the clips stay on the parts
+# (muted NLA tracks) for anyone who wants to play or key them.
+GEAR_TAG = "harmonious_gear"
+
+
+def gear_objects(holder):
+    return [o for o in holder.all_objects if o.animation_data is not None and (o.animation_data.action is not None or len(o.animation_data.nla_tracks))]
+
+
+def _clip_action(o, clip):
+    ad = o.animation_data
+    acts = [ad.action] + [st.action for t in ad.nla_tracks for st in t.strips]
+    return next((a for a in acts if a is not None and (a.name == clip or a.name.startswith(clip + "_") or a.name.startswith(clip + "."))), None)
+
+
+def gear_clips(holder):
+    names = set()
+    for o in gear_objects(holder):
+        ad = o.animation_data
+        for a in [ad.action] + [st.action for t in ad.nla_tracks for st in t.strips]:
+            if a is not None:
+                for clip in ("Gear down", "Gear up", "Landing"):
+                    if a.name == clip or a.name.startswith(clip + "_") or a.name.startswith(clip + "."):
+                        names.add(clip)
+    return [c for c in ("Gear down", "Gear up", "Landing") if c in names]
+
+
+def pose_gear(context, holder, clip):
+    objs = gear_objects(holder)
+    if not objs:
+        return 0
+    scene = context.scene
+    keep = scene.frame_current
+    end, n = 1, 0
+    for o in objs:
+        ad = o.animation_data
+        for t in ad.nla_tracks:
+            t.mute = True
+        act = _clip_action(o, clip)
+        if act is None:
+            continue
+        ad.action = act
+        if hasattr(ad, "action_slot") and ad.action_slot is None and getattr(act, "slots", None):
+            slot = next((sl for sl in act.slots if o.name in sl.name_display or sl.name_display in o.name), None) or act.slots[0]
+            try:
+                ad.action_slot = slot
+            except Exception:
+                pass
+        end = max(end, int(round(act.frame_range[1])))
+        n += 1
+    scene.frame_set(end)
+    for o in objs:
+        o.animation_data.action = None
+    scene.frame_set(keep)
+    holder[GEAR_TAG] = clip
+    return n
+
+
+class HARMONIOUS_OT_ship_gear(bpy.types.Operator):
+    bl_idname = "harmonious.ship_gear"
+    bl_label = "Landing gear"
+    bl_description = "Put the ship's landing gear down (landed) or up (flying), as the game moves it"
+    bl_options = {"REGISTER", "UNDO"}
+    name: bpy.props.StringProperty()
+    clip: bpy.props.StringProperty()
+
+    def execute(self, context):
+        holder = bpy.data.collections.get(self.name)
+        if holder is None or not pose_gear(context, holder, self.clip):
+            self.report({"WARNING"}, "This ship has no landing gear clips")
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+
 class HARMONIOUS_OT_backdrop(bpy.types.Operator):
     bl_idname = "harmonious.backdrop"
     bl_label = "Backdrop"
@@ -4976,6 +5090,14 @@ class HARMONIOUS_PT_scene(LiveLinkPanel, bpy.types.Panel):
                     cb.name, cb.action = c.name, ("CLOSE" if open_ else "OPEN")
                 rm = row.operator(HARMONIOUS_OT_backdrop.bl_idname, text="", icon="X")
                 rm.name, rm.action = c.name, "REMOVE"
+                clips = [x for x in gear_clips(c) if x != "Landing"]
+                if clips:
+                    gr = lst.row(align=True)
+                    gr.label(text="Landing gear")
+                    for clip in clips:
+                        g = gr.operator(HARMONIOUS_OT_ship_gear.bl_idname, text=clip.replace("Gear ", "").capitalize(), depress=c.get(GEAR_TAG) == clip,
+                                        icon="TRIA_DOWN" if clip == "Gear down" else "TRIA_UP")
+                        g.name, g.clip = c.name, clip
                 if c.get(SHIP_REF) and scene.harmonious_colour_ship == c.name:
                     cbox = lst.box()
                     cbox.label(text="Colours", icon="COLOR")
@@ -5843,7 +5965,7 @@ def wrap(text, width=40):
 
 _KEYMAPS = []
 
-CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_ship_swatch, HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
+CLASSES = (HarmoniousShipColour, HARMONIOUS_OT_ship_gear, HARMONIOUS_OT_ship_colours, HARMONIOUS_OT_ship_swatch, HARMONIOUS_OT_send, HARMONIOUS_OT_target, HARMONIOUS_OT_traveller, HARMONIOUS_MT_shared, HARMONIOUS_OT_choose_traveller, HARMONIOUS_OT_pick_part, HARMONIOUS_OT_show_bones, HARMONIOUS_OT_piece, HARMONIOUS_OT_pose, HARMONIOUS_OT_pose_pick, HARMONIOUS_OT_pose_reset,
            HARMONIOUS_OT_pose_save, HARMONIOUS_OT_poses_folder, HARMONIOUS_OT_hold_tool, HARMONIOUS_OT_drop_tool, HARMONIOUS_OT_send_pose, HARMONIOUS_OT_picture,
            HARMONIOUS_OT_body_part, HARMONIOUS_OT_body_parts_clear, HARMONIOUS_OT_pose_mode, HARMONIOUS_OT_tab, HARMONIOUS_OT_light, HARMONIOUS_OT_select_light, HARMONIOUS_OT_send_ship,
            HARMONIOUS_OT_tip, HARMONIOUS_OT_camera, HARMONIOUS_OT_add_blend, HARMONIOUS_OT_add_starship, HARMONIOUS_OT_backdrop, HARMONIOUS_OT_print, HARMONIOUS_OT_print_preview, HARMONIOUS_OT_camera_view, HARMONIOUS_OT_clean_view,
