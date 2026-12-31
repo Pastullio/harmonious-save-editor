@@ -65,6 +65,27 @@ func openGamePaks() ([]*hgpak, error) {
 	return gamePaks, nil
 }
 
+// lodZeroScene: the first LOD of a scene that only switches between LODs, by the game's two spellings
+// (combatfrigate -> combatfrigatelod0, livingfrigate_proc -> livingfrigate_proc_lod0), or "" when there is none
+func lodZeroScene(scene string) string {
+	low := strings.ToLower(scene)
+	if !strings.HasSuffix(low, ".scene.mbin") || strings.Contains(low, "lod0") {
+		return ""
+	}
+	stem := scene[:len(scene)-len(".scene.mbin")]
+	up := scene != low
+	for _, suf := range []string{"lod0", "_lod0"} {
+		if up {
+			suf = strings.ToUpper(suf)
+		}
+		c := stem + suf + scene[len(stem):]
+		if _, err := gameFile(c); err == nil {
+			return c
+		}
+	}
+	return ""
+}
+
 func gameFile(path string) ([]byte, error) {
 	paks, err := openGamePaks()
 	if err != nil {
@@ -875,6 +896,12 @@ func handleModelMesh(w http.ResponseWriter, r *http.Request) {
 	if err := buildMesh(p, picks, r.URL.Query().Get("seed"), lod, out, identity(), 0); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
+	}
+	if len(out.idx) == 0 {
+		if lz := lodZeroScene(p); lz != "" {
+			out = &meshOut{only: out.only, onlyDepth: out.onlyDepth}
+			_ = buildMesh(lz, picks, r.URL.Query().Get("seed"), lod, out, identity(), 0)
+		}
 	}
 	if len(out.idx) == 0 {
 		http.Error(w, "the model has no geometry", http.StatusNotFound)

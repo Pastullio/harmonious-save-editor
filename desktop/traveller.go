@@ -1750,7 +1750,22 @@ func modelGLBParts(scene, seed, picksJSON, look, name string, place *mat4, only 
 		return nil, err
 	}
 	if len(out.parts) == 0 {
-		return nil, fmt.Errorf("the model has no geometry")
+		// a LOD switch scene (the frigates': combatfrigate.scene.mbin holds no mesh of its own): use its first LOD
+		lod := lodZeroScene(scene)
+		if lod == "" {
+			return nil, fmt.Errorf("the model has no geometry")
+		}
+		scene = lod
+		out = &meshOut{only: only, onlyDepth: depth, collect: true, byRef: byRef, animate: byRef}
+		if byRef {
+			out.piece = "Hull"
+		}
+		if err := buildMesh(scene, picks, seed, 0, out, identity(), 0); err != nil {
+			return nil, err
+		}
+		if len(out.parts) == 0 {
+			return nil, fmt.Errorf("the model has no geometry")
+		}
 	}
 	if name == "" {
 		name = strings.TrimSuffix(path.Base(scene), ".scene.mbin")
