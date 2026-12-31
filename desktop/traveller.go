@@ -159,6 +159,7 @@ var trav struct {
 	look   string // the save's colours and texture choices (travLook as JSON)
 	tools  []toolRef
 	ships  []toolRef // the save's starships (not corvettes), for the add-on's "Add a starship" backdrop
+	fleet  []toolRef // the save's freighter, then its frigates: the add-on's own list (owner 2026-12-31)
 	dock   []toolRef // the Dock Yard's starships, newest version of each, not in the open save (owner 2026-12-08)
 	// one ship version the Dock Yard sent to Blender ("Send to Blender"), handed to the add-on's next check-in
 	sendShip   toolRef
@@ -257,6 +258,7 @@ func toolNames() []string {
 
 func shipNames() []string { return refNames(trav.ships) }
 func dockNames() []string { return refNames(trav.dock) }
+func fleetNames() []string { return refNames(trav.fleet) }
 
 func refNames(l []toolRef) []string {
 	out := []string{}
@@ -319,7 +321,7 @@ func handleLiveStarship(w http.ResponseWriter, r *http.Request) {
 	sendShipGLB(w, t)
 }
 
-// liveShipRef: the ship a request names by ?i=&from=save|dock|send
+// liveShipRef: the ship a request names by ?i=&from=save|dock|fleet|send
 func liveShipRef(r *http.Request) (toolRef, bool) {
 	q := r.URL.Query()
 	i, err := strconv.Atoi(q.Get("i"))
@@ -329,6 +331,10 @@ func liveShipRef(r *http.Request) (toolRef, bool) {
 	case "dock":
 		if err == nil && i >= 0 && i < len(trav.dock) {
 			return trav.dock[i], true
+		}
+	case "fleet":
+		if err == nil && i >= 0 && i < len(trav.fleet) {
+			return trav.fleet[i], true
 		}
 	case "send":
 		if err == nil && i == trav.sendShipID && trav.sendShip.Scene != "" {
@@ -561,6 +567,7 @@ func handleLiveTraveller(w http.ResponseWriter, r *http.Request) {
 			Look   json.RawMessage `json:"look"`
 			Tools  []toolRef       `json:"tools"`
 			Ships  []toolRef       `json:"ships"`
+			Fleet  []toolRef       `json:"fleet"`
 			Shared []sharedTrav    `json:"shared"`
 		}
 		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&v); err != nil {
@@ -568,7 +575,7 @@ func handleLiveTraveller(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		trav.Lock()
-		trav.groups, trav.name, trav.look, trav.tools, trav.ships, trav.shared = v.Groups, strings.TrimSpace(v.Name), string(v.Look), v.Tools, v.Ships, v.Shared
+		trav.groups, trav.name, trav.look, trav.tools, trav.ships, trav.fleet, trav.shared = v.Groups, strings.TrimSpace(v.Name), string(v.Look), v.Tools, v.Ships, v.Fleet, v.Shared
 		trav.Unlock()
 		writeJSON(w, map[string]any{"ok": true})
 		return

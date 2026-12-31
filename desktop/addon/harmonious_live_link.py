@@ -10,7 +10,7 @@
 bl_info = {
     "name": "Harmonious LiveLink",
     "author": "Pastullio the Harmonious",
-    "version": (1, 44, 0),
+    "version": (1, 45, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > LiveLink",
     "description": "Send your corvette build to Harmonious DryDock every time you save",
@@ -67,7 +67,7 @@ def editor_address():
 # ---------------------------------------------------------------- is the editor linked?
 # Every few seconds the add-on asks the editor whether LiveLink is on and for which corvette; the panel shows it,
 # and the editor sees Blender check in.
-LINK = {"state": "none", "target": "", "slot": -1, "corvettes": [], "kind": "corvette", "base": None, "traveller": "", "exports": "", "addon": "", "tools": [], "ships": [], "dock": [], "ship_want": None, "blends": [], "shared": [], "want": None}
+LINK = {"state": "none", "target": "", "slot": -1, "corvettes": [], "kind": "corvette", "base": None, "traveller": "", "exports": "", "addon": "", "tools": [], "ships": [], "dock": [], "fleet": [], "ship_want": None, "blends": [], "shared": [], "want": None}
 
 
 def newer_addon():
@@ -95,7 +95,7 @@ def check_link_now():
                     slot=int(info.get("slot", -1)), corvettes=info.get("corvettes") or LINK["corvettes"],
                     kind=info.get("kind") or "corvette", base=info.get("base"),
                     traveller=info.get("traveller") or "", exports=info.get("exports") or "", addon=info.get("addon") or "",
-                    tools=list(info.get("tools") or []), ships=list(info.get("ships") or []), dock=list(info.get("dock") or []), blends=list(info.get("blends") or []),
+                    tools=list(info.get("tools") or []), ships=list(info.get("ships") or []), dock=list(info.get("dock") or []), fleet=list(info.get("fleet") or []), blends=list(info.get("blends") or []),
                     shared=[str(x) for x in info.get("travellers") or []])
         if isinstance(info.get("import"), dict):   # DryDock's "Add to Blender": link_timer brings it in on the main thread
             LINK["want"] = info["import"]
@@ -4299,7 +4299,8 @@ class HARMONIOUS_OT_add_starship(bpy.types.Operator):
     bl_options = {"REGISTER", "UNDO"}
     # SAVE: the open save's starships; DOCK: the Dock Yard's (newest version of each, add-on 1.40.0); SEND: the one
     # version the Dock Yard's Send to Blender picked (send_id from the check-in)
-    source: bpy.props.EnumProperty(items=(("SAVE", "Save", ""), ("DOCK", "Dock Yard", ""), ("SEND", "Sent", "")), default="SAVE", options={"SKIP_SAVE"})
+    # FLEET: the save's freighter and frigates (add-on 1.45.0, owner 2026-12-31: their own list, not with the starships)
+    source: bpy.props.EnumProperty(items=(("SAVE", "Save", ""), ("DOCK", "Dock Yard", ""), ("FLEET", "Fleet", ""), ("SEND", "Sent", "")), default="SAVE", options={"SKIP_SAVE"})
     send_id: bpy.props.IntProperty(default=0, options={"SKIP_SAVE", "HIDDEN"})
 
     def execute(self, context):
@@ -4310,7 +4311,7 @@ class HARMONIOUS_OT_add_starship(bpy.types.Operator):
         if self.source == "SEND":
             i, names, frm = self.send_id, None, "send"
         else:
-            prop, key, frm = ("harmonious_dock_ship", "dock", "dock") if self.source == "DOCK" else ("harmonious_ship", "ships", "save")
+            prop, key, frm = {"DOCK": ("harmonious_dock_ship", "dock", "dock"), "FLEET": ("harmonious_fleet", "fleet", "fleet")}.get(self.source, ("harmonious_ship", "ships", "save"))
             try:
                 i = int(getattr(context.scene, prop))
             except (TypeError, ValueError):
@@ -4345,6 +4346,8 @@ class HARMONIOUS_OT_add_starship(bpy.types.Operator):
                 holder[SHIP_SW] = json.dumps(info.get("swatches") or [])
         except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError):
             pass
+        if self.source == "FLEET":   # a freighter is kilometres long, past Blender's 1 km view
+            see_far(context, holder)
         set_status("%s is in the scene (move it by its empty)" % holder.name)
         redraw()
         return {"FINISHED"}
@@ -4701,6 +4704,38 @@ class HARMONIOUS_OT_ship_swatch(bpy.types.Operator):
 
 
 _DOCK_ITEMS = []
+_FLEET_ITEMS = []
+
+
+def fleet_items(self, context):
+    global _FLEET_ITEMS
+    _FLEET_ITEMS = [(str(i), n or "Ship %d" % (i + 1), "Bring %s in as a backdrop" % (n or "this ship")) for i, n in enumerate(LINK.get("fleet") or [])] or [("-1", "No freighter or frigates (open a save in DryDock)", "")]
+    return _FLEET_ITEMS
+
+
+def see_far(context, holder):
+    """Let the 3D views and the scene's camera draw as far as a big backdrop reaches (a capital freighter is ~3.5 km
+    and lands a few km behind the traveller; Blender stops drawing at 1 km). Only ever raised, never lowered."""
+    objs = [o for o in holder.all_objects if o.type == "MESH"]
+    box = _bounds(objs) if objs else None
+    if not box:
+        return
+    lo, hi = box
+    far = 0.0
+    for c in (lo, hi):
+        far = max(far, c.length)
+    far = max(far * 2.0 + (hi - lo).length, 2000.0)
+    for win in context.window_manager.windows:
+        for area in win.screen.areas:
+            if area.type == "VIEW_3D":
+                for sp in area.spaces:
+                    if sp.type == "VIEW_3D":
+                        sp.clip_end = max(sp.clip_end, far)
+                        sp.clip_start = max(sp.clip_start, 0.05)
+    cam = context.scene.camera
+    if cam is not None and cam.type == "CAMERA":
+        cam.data.clip_end = max(cam.data.clip_end, far)
+
 
 
 def dock_items(self, context):
@@ -5036,6 +5071,13 @@ class HARMONIOUS_PT_import(LiveLinkPanel, bpy.types.Panel):
         add = row.row(align=True)
         add.enabled = bool(LINK.get("ships"))
         add.operator(HARMONIOUS_OT_add_starship.bl_idname, text="Add", icon="ADD").source = "SAVE"
+        col = box.column(align=True)
+        col.label(text="Your freighter or a frigate")
+        row = col.row(align=True)
+        row.prop(scene, "harmonious_fleet", text="")
+        add = row.row(align=True)
+        add.enabled = bool(LINK.get("fleet"))
+        add.operator(HARMONIOUS_OT_add_starship.bl_idname, text="Add", icon="ADD").source = "FLEET"
         if LINK.get("dock"):
             col = box.column(align=True)
             col.label(text="A starship from the Dock Yard")
@@ -6011,6 +6053,8 @@ def register():
         description="One of the starships in the save open in DryDock")
     bpy.types.Scene.harmonious_ship_colours = bpy.props.CollectionProperty(type=HarmoniousShipColour)
     bpy.types.Scene.harmonious_colour_ship = bpy.props.StringProperty(name="Colours of", default="")
+    bpy.types.Scene.harmonious_fleet = bpy.props.EnumProperty(name="Freighter or frigate", items=fleet_items,
+        description="Your freighter (its outside) or one of your frigates, from the save open in DryDock. A capital freighter is a few kilometres long")
     bpy.types.Scene.harmonious_dock_ship = bpy.props.EnumProperty(name="Dock Yard starship", items=dock_items,
         description="A starship kept in DryDock's Dock Yard (its newest version). For an older version, open the ship in the Dock Yard and press Send to Blender")
     bpy.types.Scene.harmonious_quality = bpy.props.EnumProperty(name="Quality", default="QUICK", items=(
@@ -6135,6 +6179,7 @@ def unregister():
     del bpy.types.Scene.harmonious_tool
     del bpy.types.Scene.harmonious_ship
     del bpy.types.Scene.harmonious_dock_ship
+    del bpy.types.Scene.harmonious_fleet
     del bpy.types.Scene.harmonious_ship_colours
     del bpy.types.Scene.harmonious_colour_ship
     for cls in reversed(CLASSES):

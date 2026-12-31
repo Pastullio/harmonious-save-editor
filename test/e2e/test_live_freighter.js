@@ -1,8 +1,9 @@
 const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const path = require('path'); const fs = require('fs'); const http = require('http'); const { spawn } = require('child_process');
-// The freighter's outside and the frigates go to Blender with the starships (owner 2026-12-30, a player: "I care about
-// the Outside", then "Frigates too?"). The synthetic save gets a capital freighter and three frigates here; with a game
+// The freighter's outside and the frigates go to Blender in a list of their own (owner 2026-12-30, a player: "I care about
+// the Outside", then "Frigates too?"; owner 2026-12-31: their own button). The synthetic save gets a capital freighter and three frigates here; with a game
 // folder holding the freighter models (HSE_GAME or the third argument) the freighter's model is built too.
 // Usage: node test/e2e/test_live_freighter.js <fixture dir from test/make_fixture.py> <scratch dir> [PCBANKS with freighter models]
+// (HSE_TEST_PYTHON=<python with bpy> also runs the add-on's side, test/e2e/fleet_blender.py)
 const [FX, SP, GAME] = process.argv.slice(2); const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails.push(n); };
 (async () => {
   const cfg = path.join(SP, 'lfcfg'), root = path.join(SP, 'lfroot'), home = path.join(SP, 'lfhome');
@@ -31,12 +32,26 @@ const [FX, SP, GAME] = process.argv.slice(2); const fails = []; const ok = (n, c
     ok('frigates are named like the Freighter page names them', want.frigs[0].name === 'Combat frigate 1' && want.frigs[1].name === 'Old Whale (frigate)');
     const lj = JSON.parse(fs.readFileSync(path.join(cfg, 'HarmoniousSaveEditor', 'live.json'), 'utf8'));
     const get = (pth, raw) => new Promise((res) => http.get({ host: '127.0.0.1', port: lj.port, path: pth, headers: { 'X-Live-Token': lj.token } }, (r) => { const c = []; r.on('data', (d) => c.push(d)); r.on('end', () => { const s = Buffer.concat(c); res(raw ? { code: r.statusCode, body: s } : JSON.parse(String(s))); }); }));
-    let info = {}; for (let t = 0; t < 20; t++) { await p.waitForTimeout(300); info = await get('/api/live/build?addon=1.44.0'); if ((info.ships || []).length > want.ships) break; }
-    const names = info.ships || []; console.log('     Blender lists', JSON.stringify(names));
-    ok('Blender lists the starships, then the freighter, then the frigates', names.length === want.ships + 4 && names[want.ships] === 'Iron Cathedral (freighter)' && names[want.ships + 2] === 'Old Whale (frigate)');
+    let info = {}; for (let t = 0; t < 20; t++) { await p.waitForTimeout(300); info = await get('/api/live/build?addon=1.45.0'); if ((info.fleet || []).length) break; }
+    const names = info.fleet || []; console.log('     Blender lists', JSON.stringify(names));
+    ok('Blender lists the freighter, then the frigates, in a list of their own', names.length === 4 && names[0] === 'Iron Cathedral (freighter)' && names[2] === 'Old Whale (frigate)');
+    ok('the starship list keeps only starships', (info.ships || []).length === want.ships && !(info.ships || []).some((n) => /freighter|frigate/.test(n)));
     if (GAME || process.env.HSE_GAME) {
-      const r = await get('/api/live/starship?i=' + want.ships + '&from=save', true);
+      const r = await get('/api/live/starship?i=0&from=fleet', true);
       ok('the freighter\'s model is built (' + r.body.length + ' bytes)', r.code === 200 && r.body.slice(0, 4).toString() === 'glTF' && r.body.length > 1e6);
+    }
+    // the add-on's own list, in Blender (bpy: HSE_TEST_PYTHON)
+    if (process.env.HSE_TEST_PYTHON) {
+      const r = require('child_process').spawnSync(process.env.HSE_TEST_PYTHON, ['-u', path.join(__dirname, 'fleet_blender.py'), path.join(__dirname, '../../desktop/addon'), (GAME || process.env.HSE_GAME) ? '1' : '0'], { encoding: 'utf8', timeout: 300000, env: { ...process.env, HSE_LIVE_FILE: path.join(cfg, 'HarmoniousSaveEditor', 'live.json') } });
+      const m = /RESULT (.*)/.exec(r.stdout || ''); const b = m ? JSON.parse(m[1]) : {};
+      if (!m) console.log((r.stdout || '').slice(-800), (r.stderr || '').slice(-800));
+      console.log('     Blender:', JSON.stringify({ ...b, ships: undefined }));
+      ok('the add-on lists the freighter and frigates', (b.fleet || []).length === 4 && b.items && b.items[0] === 'Iron Cathedral (freighter)');
+      ok('Import draws their own row with its own Add', b.has_row && (b.fleet_ops || []).includes('FLEET') && !b.draw_error);
+      if (GAME || process.env.HSE_GAME) {
+        ok('Add brings the freighter in as a backdrop', (b.add || [])[0] === 'FINISHED' && (b.backdrops || []).includes('Iron Cathedral (freighter)') && b.objects > 10);
+        ok('the camera then draws as far as the freighter reaches', b.clip && b.clip[1] > 3000 && b.clip[1] > b.clip[0]);
+      }
     }
     // colours sent back from Blender for the freighter stay in Blender
     await p.evaluate(() => { shipColoursDialog({ ref: { name: 'Iron Cathedral (freighter)', scene: 'MODELS/COMMON/SPACECRAFT/INDUSTRIAL/CAPITALFREIGHTER_PROC.SCENE.MBIN' }, colours: [{ p: 'x', a: 'y', rgb: [1, 0, 0] }] }); }); await p.waitForFunction(() => $('#dlg').open);

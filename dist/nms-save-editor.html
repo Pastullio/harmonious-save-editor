@@ -3094,12 +3094,12 @@ async function travellerShare() {
   // and its starships (not corvettes: those come from their .blend), for the add-on's "Add a starship" backdrop
   const shipsOut = [];
   try { for (const it of coverItems().filter((x) => x.kind === 'ship' && x.scene)) shipsOut.push({ name: it.name, scene: it.scene, seed: it.seed || '', picks: { ...(it.picks || {}), ...(await partsOf(it.key)) }, look: shipLook(it.i) }); } catch (_) {}
-  // and the freighter's outside, last so the starships keep their places (owner 2026-12-30, a player: "I care about the
-  // Outside"); older add-ons list it with the starships too
-  try { const fr = freighterRef(); if (fr) shipsOut.push({ ...fr, picks: await partsOf('freighter|' + fr.seed) }); } catch (_) {}
-  // and the frigates (the same player, "Frigates too? That would be S tier"), after the freighter
-  try { for (const f of frigateRefs()) shipsOut.push(f); } catch (_) {}
-  api('/api/live/traveller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name: groups.length ? travellerName() : '', look: groups.length ? travellerLook() : null, tools, ships: shipsOut, shared }) }).catch(() => {});
+  // the freighter's outside and the frigates, a list of their own in Blender (owner 2026-12-30, a player: "I care about
+  // the Outside", "Frigates too?"; owner 2026-12-31: their own button, not in the starship list)
+  const fleet = [];
+  try { const fr = freighterRef(); if (fr) fleet.push({ ...fr, picks: await partsOf('freighter|' + fr.seed) }); } catch (_) {}
+  try { for (const f of frigateRefs()) fleet.push(f); } catch (_) {}
+  api('/api/live/traveller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ groups, name: groups.length ? travellerName() : '', look: groups.length ? travellerLook() : null, tools, ships: shipsOut, fleet, shared }) }).catch(() => {});
   setTimeout(() => dockShare().catch(() => {}), 1500);   // and the Dock Yard's, a moment later (it reads the library)
   // build (or find) the textured traveller in the background now, so the Exosuit card doesn't wait for it later
   if (groups.length) setTimeout(() => { if (S.save && !document.hidden) api(travGlbUrl(groups, travellerName(), travellerLook())).then((r) => r.arrayBuffer()).catch(() => {}); }, 4000);
