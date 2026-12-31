@@ -1,5 +1,17 @@
 [
  {
+  "version": "2026.12.31.1931",
+  "date": "2026-12-31",
+  "notes": [
+   "Freighter and frigates in Blender have their own list: Import › Backdrops › Your freighter or a frigate (LiveLink 1.45.0: install the add-on again)",
+   "Frigates now come into Blender with their full model (they said the model has no geometry)",
+   "The pirate Dreadnought no longer comes in as a smooth drop: its shield bubble is left out",
+   "Models no longer look split or hollow in Blender: walls the game draws from both sides now show from both sides",
+   "Adding a freighter raises Blender's view distance so the whole ship shows",
+   "Freighter colours stay in Blender for now"
+  ]
+ },
+ {
   "version": "2026.12.30.2138",
   "date": "2026-12-30",
   "notes": [

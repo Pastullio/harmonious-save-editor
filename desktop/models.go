@@ -65,6 +65,27 @@ func openGamePaks() ([]*hgpak, error) {
 	return gamePaks, nil
 }
 
+// lodZeroScene: the first LOD of a scene that only switches between LODs, by the game's two spellings
+// (combatfrigate -> combatfrigatelod0, livingfrigate_proc -> livingfrigate_proc_lod0), or "" when there is none
+func lodZeroScene(scene string) string {
+	low := strings.ToLower(scene)
+	if !strings.HasSuffix(low, ".scene.mbin") || strings.Contains(low, "lod0") {
+		return ""
+	}
+	stem := scene[:len(scene)-len(".scene.mbin")]
+	up := scene != low
+	for _, suf := range []string{"lod0", "_lod0"} {
+		if up {
+			suf = strings.ToUpper(suf)
+		}
+		c := stem + suf + scene[len(stem):]
+		if _, err := gameFile(c); err == nil {
+			return c
+		}
+	}
+	return ""
+}
+
 func gameFile(path string) ([]byte, error) {
 	paks, err := openGamePaks()
 	if err != nil {
@@ -363,7 +384,7 @@ func optionOf(name string) (string, string) {
 // effect meshes (engine glow, lights, shadow planes, decals, pulses) draw as solid slabs in a hologram
 // (ENGINEJET, AFTERBURN: a starship's exhaust jets, long cones behind the engines that drew as solid shapes bigger than
 // the ship, owner 2026-11-24; VFX, PULSELINE: eject and pulse effects)
-var effectMaterialRe = regexp.MustCompile(`SHADOW|HOVER_ENGINE|RADIALPULSE|GLOW|LIGHT|DECAL|SCROLLINGBAR|ENTRANCEMARKER|FLAME|BEAM|ENGINEJET|AFTERBURN|VFX|PULSELINE`)
+var effectMaterialRe = regexp.MustCompile(`SHADOW|HOVER_ENGINE|RADIALPULSE|GLOW|LIGHT|DECAL|SCROLLINGBAR|FREIGHTERSHIELD|BLINKSCROLL|ENTRANCEMARKER|FLAME|BEAM|ENGINEJET|AFTERBURN|VFX|PULSELINE`)
 
 func skipMaterial(m string) bool {
 	if i := strings.LastIndexAny(m, `\/`); i >= 0 {
@@ -538,12 +559,23 @@ func (o *meshOut) add(s *meshStream, m mat4) {
 			float32(m[8]*x+m[9]*y+m[10]*z+m[11]))
 	}
 	nv := uint32(len(s.pos) / 3)
+	flip := m.mirrors()
 	for k := 0; k+2 < len(s.idx); k += 3 {
 		a, b, c := s.idx[k], s.idx[k+1], s.idx[k+2]
 		if a < nv && b < nv && c < nv {
+			if flip {
+				b, c = c, b
+			}
 			o.idx = append(o.idx, base+a, base+b, base+c)
 		}
 	}
+}
+
+// mirrors: the transform turns the model inside out (a negative scale, as the game uses for the mirrored half of a
+// part: the pirate Dreadnought's deck sides, a player 2026-12-31), so its triangles must be wound the other way or
+// they face inwards and vanish in Blender, which hides back faces
+func (m mat4) mirrors() bool {
+	return m[0]*(m[5]*m[10]-m[6]*m[9])-m[1]*(m[4]*m[10]-m[6]*m[8])+m[2]*(m[4]*m[9]-m[5]*m[8]) < 0
 }
 
 func (o *meshOut) setPivot(piece string, m mat4) {
@@ -875,6 +907,12 @@ func handleModelMesh(w http.ResponseWriter, r *http.Request) {
 	if err := buildMesh(p, picks, r.URL.Query().Get("seed"), lod, out, identity(), 0); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
+	}
+	if len(out.idx) == 0 {
+		if lz := lodZeroScene(p); lz != "" {
+			out = &meshOut{only: out.only, onlyDepth: out.onlyDepth}
+			_ = buildMesh(lz, picks, r.URL.Query().Get("seed"), lod, out, identity(), 0)
+		}
 	}
 	if len(out.idx) == 0 {
 		http.Error(w, "the model has no geometry", http.StatusNotFound)

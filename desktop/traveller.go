@@ -159,6 +159,7 @@ var trav struct {
 	look   string // the save's colours and texture choices (travLook as JSON)
 	tools  []toolRef
 	ships  []toolRef // the save's starships (not corvettes), for the add-on's "Add a starship" backdrop
+	fleet  []toolRef // the save's freighter, then its frigates: the add-on's own list (owner 2026-12-31)
 	dock   []toolRef // the Dock Yard's starships, newest version of each, not in the open save (owner 2026-12-08)
 	// one ship version the Dock Yard sent to Blender ("Send to Blender"), handed to the add-on's next check-in
 	sendShip   toolRef
@@ -255,8 +256,9 @@ func toolNames() []string {
 	return out
 }
 
-func shipNames() []string { return refNames(trav.ships) }
-func dockNames() []string { return refNames(trav.dock) }
+func shipNames() []string  { return refNames(trav.ships) }
+func dockNames() []string  { return refNames(trav.dock) }
+func fleetNames() []string { return refNames(trav.fleet) }
 
 func refNames(l []toolRef) []string {
 	out := []string{}
@@ -319,7 +321,7 @@ func handleLiveStarship(w http.ResponseWriter, r *http.Request) {
 	sendShipGLB(w, t)
 }
 
-// liveShipRef: the ship a request names by ?i=&from=save|dock|send
+// liveShipRef: the ship a request names by ?i=&from=save|dock|fleet|send
 func liveShipRef(r *http.Request) (toolRef, bool) {
 	q := r.URL.Query()
 	i, err := strconv.Atoi(q.Get("i"))
@@ -329,6 +331,10 @@ func liveShipRef(r *http.Request) (toolRef, bool) {
 	case "dock":
 		if err == nil && i >= 0 && i < len(trav.dock) {
 			return trav.dock[i], true
+		}
+	case "fleet":
+		if err == nil && i >= 0 && i < len(trav.fleet) {
+			return trav.fleet[i], true
 		}
 	case "send":
 		if err == nil && i == trav.sendShipID && trav.sendShip.Scene != "" {
@@ -561,6 +567,7 @@ func handleLiveTraveller(w http.ResponseWriter, r *http.Request) {
 			Look   json.RawMessage `json:"look"`
 			Tools  []toolRef       `json:"tools"`
 			Ships  []toolRef       `json:"ships"`
+			Fleet  []toolRef       `json:"fleet"`
 			Shared []sharedTrav    `json:"shared"`
 		}
 		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&v); err != nil {
@@ -568,7 +575,7 @@ func handleLiveTraveller(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		trav.Lock()
-		trav.groups, trav.name, trav.look, trav.tools, trav.ships, trav.shared = v.Groups, strings.TrimSpace(v.Name), string(v.Look), v.Tools, v.Ships, v.Shared
+		trav.groups, trav.name, trav.look, trav.tools, trav.ships, trav.fleet, trav.shared = v.Groups, strings.TrimSpace(v.Name), string(v.Look), v.Tools, v.Ships, v.Fleet, v.Shared
 		trav.Unlock()
 		writeJSON(w, map[string]any{"ok": true})
 		return
@@ -630,7 +637,7 @@ func handleTravellerGLB(w http.ResponseWriter, r *http.Request) {
 }
 
 // travellerGLBVersion changes whenever travellerGLB writes something different, so older cached files are rebuilt.
-const travellerGLBVersion = 2 // 2: one mesh per outfit piece
+const travellerGLBVersion = 3 // 2: one mesh per outfit piece; 3: double-sided materials
 
 // travellerGLBCached keeps each finished traveller in the app folder's "traveller" cache (owner 2026-11-16: the
 // Exosuit page took 20-30 s every start while the textures and the save's colour layers were worked out again).
@@ -927,9 +934,13 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 			pr.joints = append(pr.joints, jj[:]...)
 			pr.weights = append(pr.weights, ww[:]...)
 		}
+		flip := m.mirrors()
 		for k := 0; k+2 < len(s.idx); k += 3 {
 			a, b, c := s.idx[k], s.idx[k+1], s.idx[k+2]
 			if int(a) < nv && int(b) < nv && int(c) < nv {
+				if flip {
+					b, c = c, b
+				}
 				pr.idx = append(pr.idx, base+a, base+b, base+c)
 			}
 		}
@@ -970,6 +981,9 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		Name   string         `json:"name"`
 		PBR    map[string]any `json:"pbrMetallicRoughness"`
 		Normal any            `json:"normalTexture,omitempty"`
+		// the game draws its models' faces from both sides; some (the pirate Dreadnought's deck walls, a player
+		// 2026-12-31) are wound inwards and vanished in Blender, which hides back faces of single-sided materials
+		DoubleSided bool `json:"doubleSided"`
 	}
 	type gTex struct {
 		Index int `json:"index"`
@@ -1079,7 +1093,7 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 			piecePrims[pr.piece] = append(piecePrims[pr.piece], g)
 			continue
 		}
-		gm := gMat{Name: pr.material, PBR: map[string]any{"baseColorFactor": []float32{0.55, 0.57, 0.6, 1}, "metallicFactor": 0.1, "roughnessFactor": 0.7}}
+		gm := gMat{Name: pr.material, DoubleSided: true, PBR: map[string]any{"baseColorFactor": []float32{0.55, 0.57, 0.6, 1}, "metallicFactor": 0.1, "roughnessFactor": 0.7}}
 		if lk := looks[pr.matPath]; lk != nil {
 			if t := texFor(lk.diffuse); t != nil {
 				gm.PBR["baseColorTexture"] = t
@@ -1750,7 +1764,22 @@ func modelGLBParts(scene, seed, picksJSON, look, name string, place *mat4, only 
 		return nil, err
 	}
 	if len(out.parts) == 0 {
-		return nil, fmt.Errorf("the model has no geometry")
+		// a LOD switch scene (the frigates': combatfrigate.scene.mbin holds no mesh of its own): use its first LOD
+		lod := lodZeroScene(scene)
+		if lod == "" {
+			return nil, fmt.Errorf("the model has no geometry")
+		}
+		scene = lod
+		out = &meshOut{only: only, onlyDepth: depth, collect: true, byRef: byRef, animate: byRef}
+		if byRef {
+			out.piece = "Hull"
+		}
+		if err := buildMesh(scene, picks, seed, 0, out, identity(), 0); err != nil {
+			return nil, err
+		}
+		if len(out.parts) == 0 {
+			return nil, fmt.Errorf("the model has no geometry")
+		}
 	}
 	if name == "" {
 		name = strings.TrimSuffix(path.Base(scene), ".scene.mbin")
