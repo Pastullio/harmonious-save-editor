@@ -1,9 +1,9 @@
 {
-  "version": "2026.12.30.2138",
-  "date": "2026-12-30",
-  "size": 17193984,
-  "sha256": "19e93a4a7238942f51c0f229878903470c4ce26053ddfc0b360d35de8fa3b44e",
-  "notes": "Backups window: see every backup of a save, open one to look around, or put it back (the clock button in the sidebar)\nDock Yard: Compare versions shows what changed between two versions of a ship (stats, technology, colours, corvette parts)\nTurntable clips: make a spinning video or GIF of any ship, multi-tool, exocraft or your traveller\nPath of Light, a new flashlight mod on the Mods page: colour, brightness, beam width and daylight use\nBlender: your freighter (the outside) and your frigates can be added as backdrops, in the same list as your starships\nBlender: starships whose landing gear moves in the game come in landed, with Landing gear Down / Up buttons\nBlender: Gek, Vy'keen and Korvax heads now follow ready-made and saved poses\nLiveLink add-on 1.44.0: install the new add-on in Blender (DryDock offers it when Blender checks in)",
-  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.30.2138/HarmoniousSaveEditor.exe",
+  "version": "2026.12.31.1931",
+  "date": "2026-12-31",
+  "size": 17201664,
+  "sha256": "4f75906f22e295d19712e7991d1ded911a7ba24191f805e3e768c49587758f05",
+  "notes": "Freighter and frigates in Blender have their own list: Import › Backdrops › Your freighter or a frigate (LiveLink 1.45.0: install the add-on again)\nFrigates now come into Blender with their full model (they said the model has no geometry)\nThe pirate Dreadnought no longer comes in as a smooth drop: its shield bubble is left out\nModels no longer look split or hollow in Blender: walls the game draws from both sides now show from both sides\nAdding a freighter raises Blender's view distance so the whole ship shows\nFreighter colours stay in Blender for now",
+  "url": "https://github.com/Pastullio/harmonious-save-editor/releases/download/v2026.12.31.1931/HarmoniousSaveEditor.exe",
   "mirror": "https://raw.githubusercontent.com/Pastullio/harmonious-save-editor/main/dist/Harmonious%20Save%20Editor.exe"
 }
