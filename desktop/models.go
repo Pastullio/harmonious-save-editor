@@ -559,12 +559,23 @@ func (o *meshOut) add(s *meshStream, m mat4) {
 			float32(m[8]*x+m[9]*y+m[10]*z+m[11]))
 	}
 	nv := uint32(len(s.pos) / 3)
+	flip := m.mirrors()
 	for k := 0; k+2 < len(s.idx); k += 3 {
 		a, b, c := s.idx[k], s.idx[k+1], s.idx[k+2]
 		if a < nv && b < nv && c < nv {
+			if flip {
+				b, c = c, b
+			}
 			o.idx = append(o.idx, base+a, base+b, base+c)
 		}
 	}
+}
+
+// mirrors: the transform turns the model inside out (a negative scale, as the game uses for the mirrored half of a
+// part: the pirate Dreadnought's deck sides, a player 2026-12-31), so its triangles must be wound the other way or
+// they face inwards and vanish in Blender, which hides back faces
+func (m mat4) mirrors() bool {
+	return m[0]*(m[5]*m[10]-m[6]*m[9])-m[1]*(m[4]*m[10]-m[6]*m[8])+m[2]*(m[4]*m[9]-m[5]*m[8]) < 0
 }
 
 func (o *meshOut) setPivot(piece string, m mat4) {

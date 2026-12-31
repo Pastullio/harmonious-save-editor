@@ -256,8 +256,8 @@ func toolNames() []string {
 	return out
 }
 
-func shipNames() []string { return refNames(trav.ships) }
-func dockNames() []string { return refNames(trav.dock) }
+func shipNames() []string  { return refNames(trav.ships) }
+func dockNames() []string  { return refNames(trav.dock) }
 func fleetNames() []string { return refNames(trav.fleet) }
 
 func refNames(l []toolRef) []string {
@@ -637,7 +637,7 @@ func handleTravellerGLB(w http.ResponseWriter, r *http.Request) {
 }
 
 // travellerGLBVersion changes whenever travellerGLB writes something different, so older cached files are rebuilt.
-const travellerGLBVersion = 2 // 2: one mesh per outfit piece
+const travellerGLBVersion = 3 // 2: one mesh per outfit piece; 3: double-sided materials
 
 // travellerGLBCached keeps each finished traveller in the app folder's "traveller" cache (owner 2026-11-16: the
 // Exosuit page took 20-30 s every start while the textures and the save's colour layers were worked out again).
@@ -934,9 +934,13 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 			pr.joints = append(pr.joints, jj[:]...)
 			pr.weights = append(pr.weights, ww[:]...)
 		}
+		flip := m.mirrors()
 		for k := 0; k+2 < len(s.idx); k += 3 {
 			a, b, c := s.idx[k], s.idx[k+1], s.idx[k+2]
 			if int(a) < nv && int(b) < nv && int(c) < nv {
+				if flip {
+					b, c = c, b
+				}
 				pr.idx = append(pr.idx, base+a, base+b, base+c)
 			}
 		}
@@ -977,6 +981,9 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 		Name   string         `json:"name"`
 		PBR    map[string]any `json:"pbrMetallicRoughness"`
 		Normal any            `json:"normalTexture,omitempty"`
+		// the game draws its models' faces from both sides; some (the pirate Dreadnought's deck walls, a player
+		// 2026-12-31) are wound inwards and vanished in Blender, which hides back faces of single-sided materials
+		DoubleSided bool `json:"doubleSided"`
 	}
 	type gTex struct {
 		Index int `json:"index"`
@@ -1086,7 +1093,7 @@ func writeGLB(name string, parts []meshPart, joints []tJoint, byIndex map[int]in
 			piecePrims[pr.piece] = append(piecePrims[pr.piece], g)
 			continue
 		}
-		gm := gMat{Name: pr.material, PBR: map[string]any{"baseColorFactor": []float32{0.55, 0.57, 0.6, 1}, "metallicFactor": 0.1, "roughnessFactor": 0.7}}
+		gm := gMat{Name: pr.material, DoubleSided: true, PBR: map[string]any{"baseColorFactor": []float32{0.55, 0.57, 0.6, 1}, "metallicFactor": 0.1, "roughnessFactor": 0.7}}
 		if lk := looks[pr.matPath]; lk != nil {
 			if t := texFor(lk.diffuse); t != nil {
 				gm.PBR["baseColorTexture"] = t
