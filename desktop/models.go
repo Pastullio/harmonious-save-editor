@@ -383,8 +383,9 @@ func optionOf(name string) (string, string) {
 
 // effect meshes (engine glow, lights, shadow planes, decals, pulses) draw as solid slabs in a hologram
 // (ENGINEJET, AFTERBURN: a starship's exhaust jets, long cones behind the engines that drew as solid shapes bigger than
-// the ship, owner 2026-11-24; VFX, PULSELINE: eject and pulse effects)
-var effectMaterialRe = regexp.MustCompile(`SHADOW|HOVER_ENGINE|RADIALPULSE|GLOW|LIGHT|DECAL|SCROLLINGBAR|FREIGHTERSHIELD|BLINKSCROLL|ENTRANCEMARKER|FLAME|BEAM|ENGINEJET|AFTERBURN|VFX|PULSELINE`)
+// the ship, owner 2026-11-24; VFX, PULSELINE: eject and pulse effects; GRAVITYVOLUME, COLLISION_MAT: the
+// frigates' invisible gravity and collision boxes, which came in as big blocks over the deck)
+var effectMaterialRe = regexp.MustCompile(`SHADOW|HOVER_ENGINE|RADIALPULSE|GLOW|LIGHT|DECAL|SCROLLINGBAR|FREIGHTERSHIELD|BLINKSCROLL|ENTRANCEMARKER|FLAME|BEAM|ENGINEJET|AFTERBURN|VFX|PULSELINE|GRAVITYVOLUME|COLLISION_MAT`)
 
 func skipMaterial(m string) bool {
 	if i := strings.LastIndexAny(m, `\/`); i >= 0 {
@@ -663,6 +664,9 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 		}
 		defer func() { out.actx = prevCtx }()
 	}
+	var lodNodes []string // scenes drawn at the LODNODE locator (see LOCATOR below)
+	var lodAt mat4
+	lodSeen := false
 	var chain []*sceneNode // the nodes from this scene's root down to the one being walked
 	var geo *geomStreams
 	names := map[string]bool{} // picks["_names"]: option node names joined with "|" (a companion's Descriptors)
@@ -710,6 +714,16 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 			}
 		case "COLLISION", "LIGHT":
 			return
+		case "LOCATOR":
+			// a frigate's close-up parts (repair vents, cargo bays, the engine reactor) aren't in its LOD scenes: the
+			// type's data entity names <type>LODNODE.SCENE.MBIN, drawn at the LOCATOR called LODNODE (a player
+			// 2027-01-01: the combat, pirate, industrial and support frigates had a hole where the vent goes)
+			if a := n.Attrs["ATTACHMENT"]; a != "" {
+				lodNodes = append(lodNodes, entityLodNodes(a)...)
+			}
+			if strings.EqualFold(n.Name, "LODNODE") {
+				lodAt, lodSeen = m, true
+			}
 		case "MESH":
 			if geo != nil {
 				s := geo.byName[strings.ToUpper(n.Name)]
@@ -858,7 +872,30 @@ func buildMesh(scenePath string, picks map[string]string, seed string, lod int, 
 		}
 	}
 	walk(root, parent, nil)
+	if lodSeen && depth < 12 {
+		for _, ref := range lodNodes {
+			_ = buildMesh(ref, picks, seed, lod, out, lodAt, depth+1)
+		}
+	}
 	return nil
+}
+
+var entityLodRe = regexp.MustCompile(`(?i)MODELS[/\\][A-Z0-9_/\\]*LODNODE\.SCENE\.MBIN`)
+
+// entityLodNodes: the LODNODE scenes an entity file names (a frigate type's data entity)
+func entityLodNodes(entity string) []string {
+	if !strings.HasSuffix(strings.ToUpper(entity), "DATA.ENTITY.MBIN") {
+		return nil
+	}
+	b, err := gameFile(entity)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, m := range entityLodRe.FindAll(b, -1) {
+		out = append(out, string(m))
+	}
+	return out
 }
 
 // ------------------------------------------------------------------ handlers
