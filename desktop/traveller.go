@@ -637,7 +637,7 @@ func handleTravellerGLB(w http.ResponseWriter, r *http.Request) {
 }
 
 // travellerGLBVersion changes whenever travellerGLB writes something different, so older cached files are rebuilt.
-const travellerGLBVersion = 3 // 2: one mesh per outfit piece; 3: double-sided materials
+const travellerGLBVersion = 4 // 2: one mesh per outfit piece; 3: double-sided materials; 4: scene rotations turned Z, X, Y
 
 // travellerGLBCached keeps each finished traveller in the app folder's "traveller" cache (owner 2026-11-16: the
 // Exosuit page took 20-30 s every start while the textures and the save's colour layers were worked out again).

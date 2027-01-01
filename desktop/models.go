@@ -494,11 +494,15 @@ func identity() mat4 { return mat4{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 
 func transformOf(t [9]float32) mat4 {
 	rx, ry, rz := float64(t[0])*math.Pi/180, float64(t[1])*math.Pi/180, float64(t[2])*math.Pi/180
 	cx, sx, cy, sy, cz, sz := math.Cos(rx), math.Sin(rx), math.Cos(ry), math.Sin(ry), math.Cos(rz), math.Sin(rz)
-	// R = Rz * Ry * Rx, then scale
+	// R = Ry * Rx * Rz (turned round Z first, then X, then Y), then scale. It was Rz * Ry * Rx, which is the same for
+	// a part turned round one axis only but threw parts turned round two or three out of place (a player 2027-01-01:
+	// the Dreadnought's girders and fins stuck out of its sides; the Nomad lost a part, the Minotaur an armour plate).
+	// Checked on the player's skeleton: with this order the scene's joints land on the geometry's bind pose (0.5 mm,
+	// 0.15 degrees on average, against 0.93 m and 137 degrees before).
 	r := [9]float64{
-		cz * cy, cz*sy*sx - sz*cx, cz*sy*cx + sz*sx,
-		sz * cy, sz*sy*sx + cz*cx, sz*sy*cx - cz*sx,
-		-sy, cy * sx, cy * cx,
+		cy*cz + sy*sx*sz, -cy*sz + sy*sx*cz, sy * cx,
+		cx * sz, cx * cz, -sx,
+		-sy*cz + cy*sx*sz, sy*sz + cy*sx*cz, cy * cx,
 	}
 	s := [3]float64{float64(t[3]), float64(t[4]), float64(t[5])}
 	for i, v := range s {
