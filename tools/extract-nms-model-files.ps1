@@ -1,4 +1,4 @@
-# Harmonious Save Editor: collect the No Man's Sky model files needed to render real ships and
+﻿# Harmonious Save Editor: collect the No Man's Sky model files needed to render real ships and
 # multi-tools from the game's own models.
 #
 # Finds your No Man's Sky install through Steam, downloads HGPAKtool (MIT licence, by monkeyman192,
@@ -12,7 +12,7 @@ param(
     [string]$GameDir = '',      # the "No Man's Sky" folder, if it can't be found automatically
     [string]$HgpakTool = '',    # a hgpaktool.exe you already have
     [string]$OutDir = '',       # where the zip goes (default: your Desktop)
-    [string]$Sets = 'fighters,multitools', # which model folders: fighters, multitools, freighters, exocraft, corvettes, baseparts, creatures, player
+    [string]$Sets = 'fighters,multitools', # which model folders: fighters, multitools, freighters, frigates, exocraft, corvettes, baseparts, creatures, player
     [string]$Patterns = ''      # extra file patterns, comma separated (e.g. '*creatures/flyingsnake/*'), when only a few files are needed
 )
 
@@ -93,6 +93,9 @@ try {
         fighters   = 'models/common/spacecraft/fighters'
         multitools = 'models/common/weapons/multitool'
         freighters = 'models/common/spacecraft/industrial'
+        # frigates (a player 2027-01-01: the combat, pirate, industrial and support frigates had a hole where the
+        # repair vent goes), with the pirate frigate's steam vent and the frigates' animations
+        frigates   = 'models/common/spacecraft/frigates|models/effects/smoke/piratefrigatesteamvent'
         exocraft   = 'models/common/vehicles'
         # corvette modules; the base-building parts (walls, pipes, lights…) corvettes also use are a separate set,
         # so each zip stays under the chat's upload limit
@@ -114,6 +117,7 @@ try {
         # base parts: only their scenes (part sizes for the corvette hologram), which keeps the zip small
         $exts = if ($set.Trim() -eq 'baseparts') { @('*.scene.mbin') } elseif ($set.Trim() -eq 'creatures') { @('*.scene.mbin', '*.descriptor.mbin') } elseif ($set.Trim() -eq 'player') { @('*.scene.mbin', '*.descriptor.mbin', '*.geometry.mbin.pc', '*.geometry.data.mbin.pc', '*.material.mbin') } else { @('*.scene.mbin', '*.descriptor.mbin', '*.geometry.mbin.pc', '*.geometry.data.mbin.pc') }
         if ($set.Trim() -eq 'creatures') { $args2 += @('-f', '*metadata/simulation/ecosystem/*.mbin') }
+        if ($set.Trim() -eq 'frigates') { $exts += @('*.anim.mbin', '*.entity.mbin', '*.material.mbin') }
         # which parts and colours each look in the save stands for (descriptor groups, palettes, texture options)
         if ($set.Trim() -eq 'player') { $args2 += @('-f', '*metadata/gamestate/playerdata/*.mbin') }
         foreach ($folder in ($f -split '\|')) {
