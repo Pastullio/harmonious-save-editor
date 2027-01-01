@@ -390,7 +390,9 @@ func skipMaterial(m string) bool {
 	if i := strings.LastIndexAny(m, `\/`); i >= 0 {
 		m = m[i+1:]
 	}
-	return effectMaterialRe.MatchString(strings.ToUpper(m))
+	// TRIMLIGHTS is a ship's own plating with light strips painted on, not a light: the Dreadnought's main body, bridge,
+	// gun towers and turrets wear it (a player 2026-12-31: a whole band of the hull was missing in Blender)
+	return effectMaterialRe.MatchString(strings.ReplaceAll(strings.ToUpper(m), "TRIMLIGHT", "TRIM"))
 }
 
 func skipReference(path string) bool {
